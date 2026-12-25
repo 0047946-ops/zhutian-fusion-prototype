@@ -113,3 +113,5 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 .compareText{display:block;margin-top:3px;font-size:12px;color:#d8c99e}
 .compareText .up{color:#7dff9a;font-weight:700}.compareText .down{color:#ff9a8a;font-weight:700}
 #lootList{max-height:360px}
+.negativeAffix{color:#ff5f4d;font-weight:800;background:rgba(255,60,40,.12);border:1px solid rgba(255,95,77,.45);border-radius:4px;padding:0 3px}
+.negativeWarning{color:#ff8a7a;font-weight:800}

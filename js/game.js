@@ -44,6 +44,7 @@
     it.rarity = rarity.id; it.rarityName = rarity.name; it.color = rarity.color;
     if (typeof it.rollPct !== 'number') it.rollPct = legacyRoll(it);
     if (!Array.isArray(it.affixes)) it.affixes = [];
+    it.affixes.forEach((a) => { if (a && a.value < 0) a.negative = true; });
     if (typeof it.name === 'string') it.name = it.name.replace(/裂痕長劍/g, '裂痕單手劍'); // 舊名正名為單手劍
     it.weaponType = itemKind(it);
     // 穿戴部位與套裝部位分開：白胚子不做套裝，但一樣有部位、可以穿戴。
@@ -238,7 +239,7 @@
     const weapon = stanceForEquipped(equipped, weaponOverride || S.weapon);
     const eq = equipmentBonuses(equipped, weapon);
     const str = st.str + eq.str, vit = st.vit + eq.vit;
-    const mfPanel = Math.max(0, st.cha - 10) * 1.5 + (S.mfGem ? D.mfGemPanel : 0) + eq.mfPanel;
+    const mfPanel = clamp(Math.max(0, st.cha - 10) * 1.5 + (S.mfGem ? D.mfGemPanel : 0) + eq.mfPanel, -50, 999); // 負掉寶詞綴實際扣除
     return {
       maxHp: Math.round((60 + vit * 5 + (S.level - 1) * 8 + eq.hp) * (1 + eq.hpPct)),
       maxShield: Math.round(16 + st.spi * 3 + (S.level - 1) * 2 + eq.shield),
@@ -249,7 +250,7 @@
       block: weapon === 'shield' ? clamp(eq.block, 0, 0.45) : 0,
       stance: weapon,
       lifesteal: eq.lifesteal,
-      attackSpeed: eq.attackSpeed,
+      attackSpeed: clamp(eq.attackSpeed, -0.35, 1.5),
       resistances: eq.resistances,
       speed: 175 + st.dex * 2.2 + eq.moveSpeed,
       effectiveStats: Object.assign({}, st, { str, vit }),
@@ -406,7 +407,22 @@
   }
 
   function affixText(a) {
-    return a.name + ' +' + a.value + a.unit + '（' + a.min + '～' + a.max + a.unit + '，Roll ' + a.roll + '%' + (a.roll >= 95 ? '・滿Roll' : '') + '）';
+    const signed = (a.value > 0 ? '+' : '') + a.value;
+    return (a.value < 0 ? '【負詞綴】' : '') + a.name + ' ' + signed + a.unit +
+      '（' + a.min + '～' + a.max + a.unit + '，Roll ' + a.roll + '%' + (a.value >= 0 && a.roll >= 95 ? '・滿Roll' : '') + '）';
+  }
+  function affixHtml(a) {
+    const text = affixText(a);
+    return a.value < 0 ? '<span class="negativeAffix">' + text + '</span>' : text;
+  }
+  function negativeAffixScore(it) {
+    const weight = { '力量': 1, '體質': 1, '暴擊': 1.5, '吸血': 1.5, '掉寶': 0.7, '火抗': 0.5, '冰抗': 0.5, '毒抗': 0.5, '攻速': 1.2, '護盾': 0.4 };
+    return (it.affixes || []).filter((a) => a.value < 0)
+      .reduce((sum, a) => sum + Math.abs(a.value) * (weight[a.name] || 1), 0);
+  }
+  function negativeAffixText(it) {
+    const negatives = (it.affixes || []).filter((a) => a.value < 0);
+    return negatives.length ? negatives.map(affixText).join('、') : '';
   }
   function itemRollText(it) {
     const roll = Math.round(it.rollPct || 0);
@@ -423,8 +439,15 @@
     const affixTextAll = it.affixes && it.affixes.length ? it.affixes.map(affixText).join('、') : it.affix;
     return setText + '｜' + affixTextAll + '｜' + itemRollText(it);
   }
+  function itemDetailHtml(it) {
+    const plain = itemDetailText(it);
+    if (!it.affixes || !it.affixes.length) return plain;
+    const affixPlain = it.affixes.map(affixText).join('、');
+    const affixHtmlAll = it.affixes.map(affixHtml).join('、');
+    return plain.replace(affixPlain, affixHtmlAll);
+  }
   function itemLineHtml(it) {
-    return '<span class="r-' + it.rarity + '">' + it.rarityName + '｜' + it.name + '</span>（' + itemDetailText(it) + '）';
+    return '<span class="r-' + it.rarity + '">' + it.rarityName + '｜' + it.name + '</span>（' + itemDetailHtml(it) + '）';
   }
   function ownedSetPartsByRarity(rarityId) {
     const owned = new Set();
@@ -498,6 +521,11 @@
       const shown = (diff > 0 ? '+' : '') + (Math.round(diff * 10) / 10);
       return '<span class="' + (diff > 0 ? 'up' : 'down') + '">' + label + ' ' + shown + '</span>';
     }).filter(Boolean);
+    [['fire', '火抗'], ['ice', '冰抗'], ['poison', '毒抗']].forEach(([key, label]) => {
+      const diff = (after.resistances[key] || 0) - (before.resistances[key] || 0);
+      if (Math.abs(diff) < 0.05) return;
+      parts.push('<span class="' + (diff > 0 ? 'up' : 'down') + '">' + label + ' ' + (diff > 0 ? '+' : '') + diff + '</span>');
+    });
     return parts.length ? parts.join('、') : '面板無變化';
   }
   function itemCompareText(it, current) {
@@ -508,7 +536,9 @@
     const stanceText = before.stance !== after.stance
       ? '｜姿態 ' + stanceLabel(before.stance) + ' → ' + stanceLabel(after.stance) : '｜姿態 ' + stanceLabel(after.stance);
     const targetPart = D.setParts.find((part) => part.id === cand.targetSlot);
-    return '穿戴比較（' + (targetPart ? targetPart.label : it.equipPartLabel) + removedText + stanceText + '）：' + panelDiffText(before, after);
+    const negativeText = negativeAffixText(it);
+    return '穿戴比較（' + (targetPart ? targetPart.label : it.equipPartLabel) + removedText + stanceText + '）：' + panelDiffText(before, after) +
+      (negativeText ? '｜<span class="negativeWarning">注意負詞綴：' + negativeText + '</span>' : '');
   }
   function resonanceText() {
     const counts = derived().equipBonuses.setCounts;
@@ -590,6 +620,106 @@
       if (shieldIdx >= 0) equipItem(shieldIdx); // 有盾自動配上，完整劍盾姿態
     }
   }
+  let lastOneClickText = '';
+  function oneClickCandidatePool() {
+    const pool = [];
+    D.setParts.forEach((part) => { if (S.equipped[part.id]) pool.push(normalizeItem(S.equipped[part.id])); });
+    (S.loot || []).forEach((it) => pool.push(normalizeItem(it)));
+    return pool;
+  }
+  function buildOneClickLoadout(pool, setName, stance) {
+    const loadout = emptyEquipped();
+    const sortCandidates = (items) => items.slice().sort((a, b) => {
+      const aSet = setName && a.setName === setName ? 1 : 0;
+      const bSet = setName && b.setName === setName ? 1 : 0;
+      if (aSet !== bSet) return bSet - aSet; // 同套裝優先
+      const aAdjusted = (a.rollPct || 0) - negativeAffixScore(a) * 4;
+      const bAdjusted = (b.rollPct || 0) - negativeAffixScore(b) * 4;
+      if (bAdjusted !== aAdjusted) return bAdjusted - aAdjusted; // 最高Roll補，但負詞綴扣分
+      return (b.value || 0) - (a.value || 0);
+    });
+    const candidatesFor = (partId) => pool.filter((it) => {
+      if (partId === 'weapon') return itemKind(it) === (stance === 'greatsword' ? 'greatsword' : 'oneHand');
+      if (partId === 'shield') return stance === 'shield' && itemKind(it) === 'shield';
+      if (partId === 'ringLeft' || partId === 'ringRight') return itemFamily(it) === 'ring';
+      if (partId === 'earringLeft' || partId === 'earringRight') return itemFamily(it) === 'earring';
+      return it.equipPart === partId;
+    });
+    ['ring', 'earring'].forEach((family) => {
+      const topTwo = sortCandidates(candidatesFor(familySlots(family)[0])).slice(0, 2);
+      familySlots(family).forEach((slot, i) => { loadout[slot] = topTwo[i] || null; });
+    });
+    D.setParts.forEach((part) => {
+      if (part.id.startsWith('ring') || part.id.startsWith('earring')) return;
+      loadout[part.id] = sortCandidates(candidatesFor(part.id))[0] || null;
+    });
+    const selected = Object.values(loadout).filter(Boolean);
+    return {
+      equipped: loadout, stance, setName,
+      setCount: setName ? selected.filter((it) => it.setName === setName).length : 0,
+      filled: selected.length,
+      negativeTotal: selected.reduce((sum, it) => sum + negativeAffixScore(it), 0),
+      severeNegatives: selected.filter((it) => negativeAffixScore(it) >= 4),
+      rollTotal: selected.reduce((sum, it) => sum + (it.rollPct || 0), 0),
+      panel: panelScore(derived(loadout, stance))
+    };
+  }
+  function oneClickEquip() {
+    if (!S.created) { showCreate(); return; }
+    const pool = oneClickCandidatePool();
+    if (!pool.length) { toast('背包與已穿戴都沒有裝備，先刷圖掉落'); return; }
+    const before = derived();
+    const setNames = Array.from(new Set(pool.map((it) => it.setName).filter(Boolean)));
+    if (!setNames.length) setNames.push(null);
+    const options = [];
+    setNames.forEach((setName) => {
+      options.push(buildOneClickLoadout(pool, setName, 'shield'));
+      options.push(buildOneClickLoadout(pool, setName, 'greatsword'));
+    });
+    // 初級預設不做屬性流派：同套裝件數最多優先，其次填滿部位，再比面板。
+    options.sort((a, b) => (b.setCount - a.setCount) || (b.filled - a.filled) ||
+      (b.panel - a.panel) || (b.rollTotal - a.rollTotal));
+    const best = options[0];
+    const selected = new Set(Object.values(best.equipped).filter(Boolean));
+    S.loot = pool.filter((it) => !selected.has(it));
+    S.loot.forEach((it) => {
+      const family = itemFamily(it);
+      if (family) {
+        it.equipPart = family; it.equipPartLabel = familyLabel(family);
+        if (it.rarity !== 'white') { it.setPart = family; it.setPartLabel = it.equipPartLabel; }
+      }
+    });
+    S.equipped = best.equipped;
+    D.setParts.forEach((part) => {
+      const it = S.equipped[part.id];
+      if (!it) return;
+      it.equipPart = part.id; it.equipPartLabel = part.label;
+      if (it.rarity !== 'white') { it.setPart = part.id; it.setPartLabel = part.label; }
+    });
+    S.weapon = best.stance;
+    const after = derived(); applyMaxDelta(before, after);
+    const diff = panelDiffText(before, after);
+    const negativeWarning = (best.negativeTotal >= 8 || best.severeNegatives.length)
+      ? '警告：同套裝優先穿上，但負詞綴偏重（總負分 ' + Math.round(best.negativeTotal * 10) / 10 + '）：' +
+        Object.values(best.equipped).filter((it) => it && negativeAffixScore(it) > 0)
+          .map((it) => it.name + ' ' + negativeAffixText(it)).join('；') + '。可手動換掉嚴重件。'
+      : best.negativeTotal > 0 ? '含輕微負詞綴（總負分 ' + Math.round(best.negativeTotal * 10) / 10 + '），已在面板差異扣除。' : '';
+    lastOneClickText = '一鍵換裝完成：' + (best.setName ? best.setName + ' ' + best.setCount + '/12件' : '無套裝，最高Roll補齊') +
+      '｜已填 ' + best.filled + '/12部位｜姿態 ' + stanceLabel(after.stance) +
+      '｜換裝前後面板差異：' + diff.replace(/<[^>]+>/g, '') + '。' + negativeWarning + '屬性流派未預設，進階可手動調整。';
+    const resultHtml = '一鍵換裝完成：' + (best.setName ? best.setName + ' ' + best.setCount + '/12件' : '無套裝，最高Roll補齊') +
+      '｜已填 ' + best.filled + '/12部位｜姿態 ' + stanceLabel(after.stance) +
+      '<br>換裝前後面板差異：' + diff +
+      (negativeWarning ? '<br><span class="negativeWarning">' + negativeWarning + '</span>' : '') +
+      '<br>屬性流派未預設，進階可手動調整。';
+    const resultEl = $('oneClickResult');
+    if (resultEl) resultEl.innerHTML = resultHtml;
+    toast('一鍵換裝完成：' + (best.setName || '最高Roll') + '・' + stanceLabel(after.stance) +
+      (best.negativeTotal >= 8 || best.severeNegatives.length ? '・注意負詞綴偏重' : ''));
+    log(lastOneClickText);
+    save(false); refreshUI();
+    if (resultEl) resultEl.innerHTML = resultHtml;
+  }
   function starterEquipment() {
     // 新騎士起始單手劍＋盾牌（白胚子），一開始就是坦克姿態；雙手巨劍靠掉落／打造取得。
     const mk = (baseName, partId) => normalizeItem({
@@ -644,7 +774,7 @@
       ['攻擊', Math.round(d.attack * 10) / 10], ['防禦', Math.round(d.defence * 10) / 10],
       ['HP上限', d.maxHp], ['護盾上限', d.maxShield], ['暴擊', Math.round(d.crit * 100) + '%'],
       ['格擋', Math.round(d.block * 100) + '%'], ['MP上限', d.maxMp], ['移速', Math.round(d.speed)],
-      ['吸血', Math.round(d.lifesteal * 1000) / 10 + '%'], ['攻速', '+' + Math.round(d.attackSpeed * 100) + '%'],
+      ['吸血', Math.round(d.lifesteal * 1000) / 10 + '%'], ['攻速', (d.attackSpeed >= 0 ? '+' : '') + Math.round(d.attackSpeed * 100) + '%'],
       ['火/冰/毒抗', d.resistances.fire + '/' + d.resistances.ice + '/' + d.resistances.poison],
       ['面板掉寶', Math.round(d.mfPanel)]
     ].map(([label, value]) => '<div>' + label + '<b>' + value + '</b></div>').join('');
@@ -981,11 +1111,25 @@
         value: Math.round(def.min + (max - def.min) * roll / 100)
       });
     }
+    // 負詞綴取捨：最多1條、低機率、小幅度；白胚子0%，新手不被壓垮。
+    const negativeChance = (D.negativeAffixChance || {})[rarityId] || 0;
+    if (pool.length && Math.random() < negativeChance) {
+      const def = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      const severity = Math.floor(rand(0, 101));
+      const magnitude = def.unit === '%' ? 1 + Math.floor(severity / 51) // 百分比 -1～-2
+        : def.name === '護盾' ? 2 + Math.floor(severity / 34) // 護盾 -2～-4
+        : 1 + Math.floor(severity / 34); // 屬性/抗性 -1～-3
+      result.push({
+        name: def.name, min: def.unit === '%' ? -2 : def.name === '護盾' ? -4 : -3, max: -1,
+        unit: def.unit, roll: severity, value: -magnitude, negative: true
+      });
+    }
     return result;
   }
   function makeItem(rarity, source) {
     const affixes = rollAffixes(rarity.id);
-    const rollPct = Math.round(affixes.reduce((sum, a) => sum + a.roll, 0) / affixes.length);
+    const positiveAffixes = affixes.filter((a) => a.value >= 0);
+    const rollPct = Math.round(positiveAffixes.reduce((sum, a) => sum + a.roll, 0) / Math.max(1, positiveAffixes.length));
     const part = choice(D.setParts); // 每件都有穿戴部位；套裝全色白除外，部位隨機重複
     const baseName = choice(part.items);
     const special = {
@@ -1144,7 +1288,8 @@
       if (S.materials < D.blacksmith.rerollCost) { toast('鍛造材料不足，洗煉需要 ' + D.blacksmith.rerollCost); return; }
       S.materials -= D.blacksmith.rerollCost;
       it.affixes = rollAffixes(it.rarity);
-      it.rollPct = Math.round(it.affixes.reduce((sum, a) => sum + a.roll, 0) / it.affixes.length);
+      const positiveAffixes = it.affixes.filter((a) => a.value >= 0);
+      it.rollPct = Math.round(positiveAffixes.reduce((sum, a) => sum + a.roll, 0) / Math.max(1, positiveAffixes.length));
       toast('洗煉完成：' + it.name + '（' + itemRollText(it) + '）');
       log('鐵匠洗煉：' + it.name + '（' + itemDetailText(it) + '）');
       save(false); refreshUI(); showBlacksmith();
@@ -1195,8 +1340,8 @@
     if (!inMap || player.hp <= 0) return;
     let dmg = Math.max(1, raw - derived().defence * 0.45);
     const resist = element && derived().resistances[element]
-      ? clamp(derived().resistances[element] / 100, 0, 0.60) : 0; // 裝備火/冰/毒抗：每點約1%減傷
-    if (resist) dmg *= 1 - resist;
+      ? clamp(derived().resistances[element] / 100, -0.30, 0.60) : 0; // 裝備火/冰/毒抗：每點約1%減傷，負抗性增傷
+    if (resist) dmg *= 1 - resist; // 負抗性 resist<0，傷害放大
     const eliteNear = monsters.some((m) => m.role === 'elite' && dist(player, m) < 150);
     if (eliteNear) dmg *= 1.12;
     const blocked = derived().block > 0 && Math.random() < derived().block; // 盾牌格擋：成功該次傷害減半
@@ -1207,7 +1352,7 @@
     floater(player.x, player.y - 46, '-' + Math.round(dmg) + (element ? ' ' + f.elementName : ''), element ? f.elementColor : '#ff8f7d');
     if (source) log(source + ' 造成 ' + Math.round(dmg) + ' 傷害' + (element ? '（' + f.elementName + '屬性攻擊）' : ''));
     // 屬性怪攻擊效果：火/毒持續、冰緩速、雷干擾出手、暗侵蝕護盾。
-    if (element && player.hp > 0 && Math.random() < 0.55 * (1 - resist)) {
+    if (element && player.hp > 0 && Math.random() < clamp(0.55 * (1 - resist), 0.05, 0.85)) {
       player.elementT = player.elementT || {};
       player.elementT[element] = Math.max(player.elementT[element] || 0, (element === 'ice' ? 1.8 : 2.5) * (1 - resist));
       if (element === 'lightning') { player.atkCd += 0.18; player.skillCd += 0.18; }
@@ -1889,6 +2034,7 @@
   $('skillBtn').addEventListener('click', castSkill);
   $('potionBtn').addEventListener('click', () => drinkPotion('hp', true));
   $('weaponBtn').addEventListener('click', switchWeaponStance);
+  $('oneClickEquipBtn').addEventListener('click', oneClickEquip);
   $('autoBtn').addEventListener('click', () => { auto = !auto; toast('自動戰鬥' + (auto ? '開啟，會優先切怪物法師' : '關閉')); refreshUI(); });
   $('panelToggle').addEventListener('click', () => { $('sidePanel').classList.toggle('collapsed'); setTimeout(fitCanvas, 230); });
   $('teleportBtn').addEventListener('click', showTeleport);

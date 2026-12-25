@@ -93,6 +93,8 @@
 
       <section class="card">
         <h2>已穿戴裝備</h2>
+        <button id="oneClickEquipBtn" type="button" class="primary">一鍵換裝（同套裝優先）</button>
+        <div id="oneClickResult" class="muted">初級預設：同套裝件數最多先穿，缺部位用最高 Roll 補；不預設屬性流派，進階再手動調整。</div>
         <div id="equippedList"></div>
         <div id="panelSummary" class="panelSummary"></div>
         <p class="muted">十二部位：頭盔／胸甲／主手武器／盾牌／手套／腰帶／鞋子／項鍊／左戒指／右戒指／左耳環／右耳環。單手劍＋盾牌是坦克姿態（格擋／護盾／防禦），雙手巨劍是輸出姿態（攻擊／暴擊，穿上盾牌自動回背包）；戒指耳環穿戴自動放空邊、兩邊滿比較換較弱邊。穿戴後面板即時更新、戰鬥實際吃詞綴；同套裝穿 3／6／9／12 件觸發共鳴。</p>
@@ -102,7 +104,7 @@
         <h2>戰利品／背包（點穿戴換裝）</h2>
         <p class="muted">光柱顯示勾選（七色，只控制光柱、不分解）：</p>
         <div id="lootFilterColors" class="filterColors"></div>
-        <p class="muted">不自動分解，全部拾取進背包，玩家自行判斷。普通五層最高史詩（紫），第五層守關王史詩約5%、傳奇0%；橘傳說困難以上；金神話靠融合，不直接掉。各層掉火／冰／雷／毒／暗屬性材料。白胚子是鐵匠材料，藍綠滿Roll也是極品。</p>
+        <p class="muted">不自動分解，全部拾取進背包，玩家自行判斷。普通五層最高史詩（紫），第五層守關王史詩約5%、傳奇0%；橘傳說困難以上；金神話靠融合，不直接掉。各層掉火／冰／雷／毒／暗屬性材料。白胚子是鐵匠材料，藍綠滿Roll也是極品。負詞綴是取捨：紅字標示、面板實際扣除，最多1條且幅度小，白胚子不帶。</p>
         <label class="check"><input id="mfGem" type="checkbox"> 鑲打寶石（面板掉寶 +10，邊際遞減，佔洞概念）</label>
         <div id="lootInfo" class="muted"></div>
         <ul id="lootList"></ul>

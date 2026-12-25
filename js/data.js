@@ -70,6 +70,8 @@ window.FUSION_DATA = {
     { name: '攻速', min: 2, max: 7, unit: '%' }, { name: '護盾', min: 4, max: 12, unit: '' }
   ],
   affixes: ['力量', '體質', '暴擊', '吸血', '掉寶', '火抗', '冰抗', '毒抗', '攻速', '護盾'],
+  // 負詞綴是取捨設計：低機率、小幅度、最多1條；白胚子不帶，避免新手被壓垮。
+  negativeAffixChance: { white: 0, blue: 0.05, green: 0.08, yellow: 0.15, purple: 0.20, orange: 0.25, gold: 0.30 },
   blacksmith: { forgeBlueCost: 6, forgeYellowCost: 15, rerollCost: 8 }, // 單位：鍛造材料（白胚子分解取得）
   mfGemPanel: 10 // 打寶石面板MF +10（由+25下修），實際倍率走邊際遞減公式
 };
