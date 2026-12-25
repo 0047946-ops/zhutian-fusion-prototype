@@ -225,11 +225,17 @@
     });
     // 套裝共鳴（十二部位已穿戴件數）：3/6/9/12件累計生效。
     // 雙手巨劍穿不了盾，同套最多11件；單手劍＋盾才湊得到12件全套，這是姿態取捨。
-    Object.values(b.setCounts).forEach((count) => {
-      if (count >= 3) { b.attackPct += 0.03; b.hpPct += 0.03; }
-      if (count >= 6) { b.crit += 0.03; b.lifesteal += 0.02; }
-      if (count >= 9) { b.attackPct += 0.05; b.hpPct += 0.05; b.defence += 3; }
-      if (count >= 12) { b.attackPct += 0.04; b.hpPct += 0.04; b.crit += 0.02; b.block += 0.04; }
+    // 藍裝定位是單項特化（上限+20%），共鳴刻意弱於綠專門套裝與黃六詞綴工藝套，
+    // 避免全藍靠共鳴直接碾過普通守關；綠/黃維持完整共鳴，紫以上同完整共鳴。
+    const rarityBySetName = {};
+    Object.keys(D.setsByRarity).forEach((rarity) => { rarityBySetName[D.setsByRarity[rarity]] = rarity; });
+    Object.keys(b.setCounts).forEach((setName) => {
+      const count = b.setCounts[setName];
+      const scale = rarityBySetName[setName] === 'blue' ? 0.42 : 1;
+      if (count >= 3) { b.attackPct += 0.03 * scale; b.hpPct += 0.03 * scale; }
+      if (count >= 6) { b.crit += 0.03 * scale; b.lifesteal += 0.02 * scale; }
+      if (count >= 9) { b.attackPct += 0.05 * scale; b.hpPct += 0.05 * scale; b.defence += 3 * scale; }
+      if (count >= 12) { b.attackPct += 0.04 * scale; b.hpPct += 0.04 * scale; b.crit += 0.02 * scale; b.block += 0.04 * scale; }
     });
     return b;
   }
@@ -260,7 +266,7 @@
       mf: 1 + 0.7 * Math.log(1 + mfPanel / 100)
     };
   }
-  function xpNeed() { const n = S.level - 1; return 420 + n * 260 + n * n * 8; } // 放慢：一輪普通約升1～2級，後期遞減
+  function xpNeed() { const n = S.level - 1; return 500 + n * 320 + n * n * 13; } // 微調放慢：中段需求約+30%，普通全破期望15～20級，不再幾輪衝等
   function xpSafetyMultiplier(monsterLevel) {
     // 經驗安全帶：等級差±5全額，超出每級-10%，保底20%，防虐菜也防越級蹭。
     const excess = Math.max(0, Math.abs(S.level - monsterLevel) - 5);
@@ -318,20 +324,38 @@
     const skillTotal = (main + chain + split) * defFactor + dot * defFactor;
     return { avg: (skillTotal + basic * 2) / 3, basic, skillTotal };
   }
-  function targetHitsFor(role) {
+  function underLevelGap(monsterLevel) {
+    // 越級壓制：怪物高玩家3級內不壓制（層級曲線平滑，第三層越2級仍可挑戰），
+    // 超出部分每級增加下數與傷害壓力。12級打Lv20守關王 gap=5，明顯吃力；
+    // 18級打守關王 gap=0，回到正常預期下數與壓力，黃/綠裝可穩定通關。
+    return Math.max(0, (monsterLevel || S.level) - S.level - 3);
+  }
+  function targetHitsFor(role, monsterLevel) {
     // 強玩家下數略減、弱玩家略增但不爆增：戰力指數每偏離 1，下數只動 8%，夾在 0.88~1.08。
     const power = (mapAdaptation || computeAdaptation()).power;
     const adj = clamp(1 - (power - 1) * 0.08, 0.88, 1.08);
-    return TARGET_HITS[role] * adj;
+    // 第五層守關王專屬下數：王56下（一般小王25下）、精英16下、群落小怪略厚；
+    // 再乘越級壓制，12級全藍打王預期約65下（實際動作含連鎖分裂約32下命中王），
+    // 戰鬥拉長到藥水見底；18級黃/綠裝回到約53下預期，穩定但要喝水走位。
+    const gatekeeper = currentFloor === 5;
+    const baseHits = gatekeeper
+      ? ({ front: 5, ranged: 5, mage: 4, elite: 16, boss: 56 }[role] || TARGET_HITS[role])
+      : TARGET_HITS[role];
+    const underMult = 1 + Math.min(0.45, underLevelGap(monsterLevel) * 0.045);
+    return baseHits * adj * underMult;
   }
-  function pressureAttack(role, baseAtk, ad) {
+  function pressureAttack(role, baseAtk, ad, monsterLevel) {
     // 怪物傷害壓力地板：單擊淨傷害（扣玩家防禦後）約佔玩家血盾池的固定比例，強者略高、弱者略低。
     // 適應縮放保留，地板優先取大，避免只厚血不痛、強玩家無感。
+    // 第五層守關王群落壓力整體提高，再乘越級壓制：低等級挑戰血條狂噴，高等級黃/綠裝站得住。
     if (role === 'mage') return baseAtk * ad.atk; // 法師靠增益，不靠直傷
     const d = derived();
-    const pct = { front: 0.014, ranged: 0.020, elite: 0.030, boss: 0.050 }[role] || 0.014;
+    const pct = currentFloor === 5
+      ? ({ front: 0.030, ranged: 0.042, elite: 0.060, boss: 0.110 }[role] || 0.030)
+      : ({ front: 0.014, ranged: 0.020, elite: 0.030, boss: 0.050 }[role] || 0.014);
     const adj = clamp(1 + (ad.power - 1) * 0.10, 0.90, 1.12);
-    const floorRaw = (d.maxHp + d.maxShield) * pct * adj + d.defence * 0.45;
+    const underMult = 1 + Math.min(0.50, underLevelGap(monsterLevel) * 0.055);
+    const floorRaw = (d.maxHp + d.maxShield) * pct * adj * underMult + d.defence * 0.45;
     return Math.max(baseAtk * ad.atk, floorRaw);
   }
   function hasSupport(id) { return S.supports.includes(id); }
@@ -909,7 +933,7 @@
     spawnWave(); refreshUI();
     const f = floorData();
     log('傳送進普通第' + f.floor + '層 ' + f.name + '（怪物 Lv' + f.minLevel + (f.maxLevel > f.minLevel ? '～' + f.maxLevel : ' 守關王') + '，' + f.elementName + '屬性）｜適應倍率 血x' + mapAdaptation.hp.toFixed(2) + ' 攻x' + mapAdaptation.atk.toFixed(2) + ' 防x' + mapAdaptation.def.toFixed(2) +
-      '｜預期下數 前排約' + targetHitsFor('front').toFixed(1) + '下 法師約' + targetHitsFor('mage').toFixed(1) + '下 精英約' + targetHitsFor('elite').toFixed(1) + '下 ' + (f.floor === 5 ? '守關王' : '小王') + '約' + targetHitsFor('boss').toFixed(1) + '下');
+      '｜預期下數 前排約' + targetHitsFor('front', f.maxLevel - 3).toFixed(1) + '下 法師約' + targetHitsFor('mage', f.maxLevel - 2).toFixed(1) + '下 精英約' + targetHitsFor('elite', f.maxLevel - 1).toFixed(1) + '下 ' + (f.floor === 5 ? '守關王' : '小王') + '約' + targetHitsFor('boss', f.maxLevel).toFixed(1) + '下');
   }
   function totalWaves() { return currentFloor === 5 ? 1 : 3; }
   function spawnWave() {
@@ -981,12 +1005,12 @@
     // 血量預期下數地板優先：HP = 預期單次有效傷害 × 目標下數，與適應縮放血量取大。
     // 只乘適應倍率跟不上強玩家輸出，會被秒刀；地板直接錨定下數，全層適用。
     const expected = expectedActionDamage(def);
-    const targetHits = targetHitsFor(role);
+    const targetHits = targetHitsFor(role, level);
     const floorHp = Math.round(expected.avg * targetHits);
     const scaledHp = Math.max(Math.round(base.hp * ad.hp), floorHp);
     monsters.push({
       role, name: base.name, x: back ? rand(720, 875) : rand(560, 800), y: 150 + i * 52 + rand(-18, 18),
-      r: base.r, hp: scaledHp, maxHp: scaledHp, atk: pressureAttack(role, base.atk, ad), def,
+      r: base.r, hp: scaledHp, maxHp: scaledHp, atk: pressureAttack(role, base.atk, ad, level), def,
       speed: base.speed, xp: base.xp, monsterLevel: base.level, color: base.color,
       element: f.element, elementName: f.elementName, elementColor: f.elementColor,
       atkCd: rand(0.3, 1), buffCd: rand(1.2, 2.2), buffT: 0, buffStacks: 0, shield: 0,
@@ -1051,8 +1075,9 @@
         S.elementUse[g.element]++;
       });
     }
-    const lifestealRate = (opts.lifesteal && hasSupport('lifesteal') ? 0.12 : 0) +
-      (opts.noLifesteal ? 0 : derived().lifesteal); // 裝備吸血詞綴普攻/技能都生效
+    const lifestealRate = ((opts.lifesteal && hasSupport('lifesteal') ? 0.12 : 0) +
+      (opts.noLifesteal ? 0 : derived().lifesteal)) * (currentFloor === 5 ? 0.5 : 1);
+    // 裝備吸血詞綴普攻/技能都生效；第五層暗影侵蝕使吸血效果減半，不能靠吸血站樁磨守關王
     if (lifestealRate > 0 && dmg > 0) {
       const heal = dmg * lifestealRate; player.hp = clamp(player.hp + heal, 0, derived().maxHp);
       if (heal >= 1) floater(player.x, player.y - 42, '+' + Math.round(heal), '#7dff9a');
@@ -1343,7 +1368,7 @@
       ? clamp(derived().resistances[element] / 100, -0.30, 0.60) : 0; // 裝備火/冰/毒抗：每點約1%減傷，負抗性增傷
     if (resist) dmg *= 1 - resist; // 負抗性 resist<0，傷害放大
     const eliteNear = monsters.some((m) => m.role === 'elite' && dist(player, m) < 150);
-    if (eliteNear) dmg *= 1.12;
+    if (eliteNear) dmg *= currentFloor === 5 ? 1.30 : 1.12; // 守關精英光環更強，先切精英或拉開距離
     const blocked = derived().block > 0 && Math.random() < derived().block; // 盾牌格擋：成功該次傷害減半
     if (blocked) { dmg *= 0.5; floater(player.x, player.y - 62, '格擋', '#9fd8ff'); }
     if (player.shield > 0) { const absorbed = Math.min(player.shield, dmg * 0.65); player.shield -= absorbed; dmg -= absorbed; }
@@ -1480,7 +1505,7 @@
     }
     const len = Math.hypot(mx, my);
     if (len > 0.05 && S.created) {
-      const slow = (monsters.some((m) => m.role === 'elite' && dist(player, m) < 145) ? 0.78 : 1) * (player.elementT && player.elementT.ice > 0 ? 0.68 : 1);
+      const slow = (monsters.some((m) => m.role === 'elite' && dist(player, m) < 145) ? (currentFloor === 5 ? 0.70 : 0.78) : 1) * (player.elementT && player.elementT.ice > 0 ? 0.68 : 1);
       player.x = clamp(player.x + mx / Math.max(1, len) * d.speed * slow * dt, 36, W - 36);
       player.y = clamp(player.y + my / Math.max(1, len) * d.speed * slow * dt, 92, H - 42);
       if (Math.abs(mx) > 0.1) player.face = mx > 0 ? 1 : -1;
@@ -1503,8 +1528,10 @@
       if (m.role === 'mage') {
         if (dd < 250) { m.x = clamp(m.x + (m.x - player.x) / Math.max(1, dd) * m.speed * speedMul * dt, 60, W - 50); m.y = clamp(m.y + (m.y - player.y) / Math.max(1, dd) * m.speed * speedMul * dt, 92, H - 50); }
         if (m.buffCd <= 0) {
-          m.buffCd = 3.2;
-          monsters.forEach((ally) => { if (ally !== m) { ally.buffT = 4; ally.buffStacks++; ally.shield = Math.min(45, ally.shield + 12); } });
+          // 第五層怪物法師增益更勤、更厚：不先切法師，守關王群落會疊到打不動。
+          const gatekeeper = currentFloor === 5;
+          m.buffCd = gatekeeper ? 2.2 : 3.2;
+          monsters.forEach((ally) => { if (ally !== m) { ally.buffT = gatekeeper ? 5 : 4; ally.buffStacks++; ally.shield = Math.min(gatekeeper ? 140 : 45, ally.shield + (gatekeeper ? 50 : 12)); } });
           effects.push({ type: 'ring', x: m.x, y: m.y, r: 18, t: 0, color: '#c792ff' });
           floater(m.x, m.y - 44, '群體增益！先殺法師', '#e3b3ff');
           log('怪物法師施放群體增益：友軍攻擊／速度／護盾提升');
@@ -1515,14 +1542,19 @@
         m.x = clamp(m.x, 50, W - 45); m.y = clamp(m.y, 92, H - 45);
         if (m.atkCd <= 0 && dd < 390) {
           m.atkCd = 1.55;
-          projectiles.push({ friendly: false, x: m.x, y: m.y, vx: (player.x - m.x) / dd * 285, vy: (player.y - m.y) / dd * 285, r: 6, dmg: m.atk * (m.buffT > 0 ? 1.25 : 1), color: m.elementColor || '#b7d977', element: m.element, source: m.name, t: 0 });
+          projectiles.push({ friendly: false, x: m.x, y: m.y, vx: (player.x - m.x) / dd * 285, vy: (player.y - m.y) / dd * 285, r: 6, dmg: m.atk * (m.buffT > 0 ? (currentFloor === 5 ? 1.38 : 1.25) : 1), color: m.elementColor || '#b7d977', element: m.element, source: m.name, t: 0 });
         }
       } else {
         const range = m.r + player.r + 8;
         if (dd > range) { m.x += (player.x - m.x) / dd * m.speed * speedMul * dt; m.y += (player.y - m.y) / dd * m.speed * speedMul * dt; }
-        else if (m.atkCd <= 0) { m.atkCd = m.role === 'boss' ? 1.05 : 1.25; hurtPlayer(m.atk * (m.buffT > 0 ? 1.28 : 1), m.name, m.element); }
+        else if (m.atkCd <= 0) {
+          const enraged = currentFloor === 5 && m.role === 'boss' && m.hp < m.maxHp * 0.55; // 守關王半血狂暴：攻速與傷害提高
+          m.atkCd = m.role === 'boss' ? (enraged ? 0.75 : currentFloor === 5 ? 0.92 : 1.05) : 1.25;
+          hurtPlayer(m.atk * (m.buffT > 0 ? (currentFloor === 5 ? 1.42 : 1.28) : 1) * (enraged ? 1.3 : 1), m.name, m.element);
+        }
         if (m.role === 'boss' && !m.summoned && m.hp < m.maxHp * 0.55) {
           m.summoned = true; spawnMonster('front', 1); spawnMonster('mage', 4);
+          if (currentFloor === 5) spawnMonster('ranged', 5); // 守關王半血多召遠程，逼走位不能站樁喝水
           toast((currentFloor === 5 ? '守關王' : '小王') + '召喚群落，怪物法師進場'); log((currentFloor === 5 ? '守關王' : '小王') + '半血召喚前排與怪物法師');
         }
       }

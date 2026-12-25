@@ -31,7 +31,7 @@ window.FUSION_DATA = {
   rarities: [
     { id: 'white', name: '白色・普通', short: '白', color: '#eeeeee', value: 6, func: '純淨鍛造胚子／鐵匠材料，不做套裝' },
     { id: 'green', name: '綠色・套裝', short: '綠', color: '#57e389', value: 55, func: '專門套裝共鳴，3/6/9/12件觸發機制' },
-    { id: 'blue', name: '藍色・魔法', short: '藍', color: '#6db7ff', value: 16, func: '單項特化，詞綴上限比黃裝高20%，可套裝' },
+    { id: 'blue', name: '藍色・魔法', short: '藍', color: '#6db7ff', value: 16, func: '單項特化，詞綴上限比黃裝高20%，套裝共鳴弱於綠/黃' },
     { id: 'yellow', name: '黃色・稀有', short: '黃', color: '#ffe36e', value: 45, func: '六詞綴工藝基底，可洗煉灌注' },
     { id: 'purple', name: '紫色・史詩', short: '紫', color: '#cf8cff', value: 130, func: '技能改造詞綴，改變技能型態' },
     { id: 'orange', name: '橘色・傳說', short: '橘', color: '#ff9d3d', value: 420, func: '核心傳奇特效，困難以上掉落' },
