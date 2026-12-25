@@ -98,3 +98,18 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 .forgeBtns{display:flex;gap:6px;flex:0 0 auto}
 .forgeBtns button{padding:6px 9px;font-size:12px}
 .floorCard{min-height:150px}.floorCard b{color:#ffe2a0}
+
+/* 裝備穿戴：已穿戴四部位、面板摘要、背包比較與穿戴按鈕 */
+.equippedRow{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;padding:7px 8px;border:1px solid #39301f;border-radius:10px;background:#0e0d0b;margin-bottom:6px;line-height:1.45;font-size:13px}
+.equippedRow .slot{color:#f4c95d;font-weight:800;text-align:center}
+.equippedRow.empty{opacity:.62}
+.panelSummary{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:9px}
+.panelSummary div{background:#0e0d0b;border:1px solid #39301f;border-radius:9px;padding:6px;text-align:center;font-size:12px;color:#bfb49a}
+.panelSummary b{display:block;color:#ffe2a0;font-size:15px;margin-top:2px}
+.resonanceLine{font-size:12px;color:#9fe8b4;line-height:1.55;margin-top:7px}
+.lootActions{display:flex;gap:6px;margin-top:5px}
+.lootActions button{flex:1;min-height:36px;font-weight:700}
+.equipBtn{background:#6d4c12;border-color:#e3bd62}
+.compareText{display:block;margin-top:3px;font-size:12px;color:#d8c99e}
+.compareText .up{color:#7dff9a;font-weight:700}.compareText .down{color:#ff9a8a;font-weight:700}
+#lootList{max-height:360px}
