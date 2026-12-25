@@ -410,13 +410,14 @@
     toast('第 ' + wave + ' 波群落出現');
   }
   function spawnMonster(role, i) {
-    // 經驗階級倍率：小怪1x（24）、精英3x（72）、首領8x（192）；怪物等級供安全帶計算。
+    // 普通第一圖怪物等級帶 Lv1～5：前排/遠程隨波次 Lv1～3、法師 Lv2～4、精英 Lv4、小王 Lv5。
+    // 經驗階級倍率：小怪1x（24）、精英3x（72）、首領8x（192）；Lv1 玩家全圖都在 ±5 安全帶內拿全額經驗。
     const base = {
-      front: { name: '前排骸兵', hp: 72, atk: 9, def: 6, speed: 62, r: 23, xp: 24, level: 5 + wave * 2, color: '#9aa3ad' },
-      ranged: { name: '遠程腐弓手', hp: 48, atk: 12, def: 4, speed: 52, r: 20, xp: 24, level: 5 + wave * 2, color: '#b7d977' },
-      mage: { name: '怪物法師', hp: 42, atk: 5, def: 3, speed: 48, r: 21, xp: 24, level: 6 + wave * 2, color: '#c792ff' },
-      elite: { name: '光環精英', hp: 150, atk: 14, def: 10, speed: 58, r: 28, xp: 72, level: 8 + wave * 2, color: '#ffb84d' },
-      boss: { name: '小王・灰燼督軍', hp: 430, atk: 20, def: 14, speed: 54, r: 38, xp: 192, level: 15, color: '#ff6b57' }
+      front: { name: '前排骸兵', hp: 72, atk: 9, def: 6, speed: 62, r: 23, xp: 24, level: wave, color: '#9aa3ad' },
+      ranged: { name: '遠程腐弓手', hp: 48, atk: 12, def: 4, speed: 52, r: 20, xp: 24, level: wave, color: '#b7d977' },
+      mage: { name: '怪物法師', hp: 42, atk: 5, def: 3, speed: 48, r: 21, xp: 24, level: wave + 1, color: '#c792ff' },
+      elite: { name: '光環精英', hp: 150, atk: 14, def: 10, speed: 58, r: 28, xp: 72, level: 4, color: '#ffb84d' },
+      boss: { name: '小王・灰燼督軍', hp: 430, atk: 20, def: 14, speed: 54, r: 38, xp: 192, level: 5, color: '#ff6b57' }
     }[role];
     const back = role === 'mage' || role === 'ranged';
     const ad = mapAdaptation || computeAdaptation();

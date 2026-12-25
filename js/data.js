@@ -12,7 +12,7 @@ window.FUSION_DATA = {
     ice: { name: '寒冰輔助', desc: '緩速敵人，武器轉冰藍', color: '#8fe8ff', element: 'ice' }
   },
   difficulties: [
-    { id: 'normal', name: '普通', level: '1～20', map: '灰燼地牢・一層', unlocked: true, note: '教學群落：前排、遠程、怪物法師、精英、小王' },
+    { id: 'normal', name: '普通', level: '1～20', map: '灰燼地牢・一層（怪物 Lv1～5）', unlocked: true, note: '教學群落：前排、遠程、怪物法師、精英、小王' },
     { id: 'hard', name: '困難', level: '20～40', map: '未開放', unlocked: false, note: '通關普通後解鎖' },
     { id: 'nightmare', name: '惡夢', level: '40～60', map: '未開放', unlocked: false, note: '通關困難後解鎖' },
     { id: 'hell', name: '地獄', level: '60～80', map: '未開放', unlocked: false, note: '通關惡夢後解鎖' },
