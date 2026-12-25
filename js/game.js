@@ -1,0 +1,1426 @@
+(function () {
+  'use strict';
+  const D = window.FUSION_DATA;
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('game');
+  const ctx = canvas.getContext('2d');
+  const SAVE_KEY = 'fusion-knight-prototype-v1';
+  const W = 960, H = 540;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const choice = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  function rarityOf(id) { return D.rarities.find((r) => r.id === id) || D.rarities[0]; }
+  function setNameOf(rarityId) { return D.setsByRarity[rarityId] || ''; } // 白色無套裝，其餘全色可套裝
+  function partFromName(name) {
+    return D.setParts.find((part) => part.items.some((base) => (name || '').includes(base))) || null;
+  }
+  function legacyRoll(it) {
+    const text = (it.name || '') + (it.affix || '');
+    let h = 0; for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 997;
+    return 35 + (h % 56); // 舊存檔無Roll欄位：穩定推估35~90%，不冒充滿Roll
+  }
+  function normalizeItem(it) {
+    if (!it || typeof it !== 'object') return it;
+    const rarity = rarityOf(it.rarity);
+    it.rarity = rarity.id; it.rarityName = rarity.name; it.color = rarity.color;
+    if (typeof it.rollPct !== 'number') it.rollPct = legacyRoll(it);
+    if (!Array.isArray(it.affixes)) it.affixes = [];
+    if (it.rarity !== 'white') {
+      it.setName = it.setName || setNameOf(it.rarity);
+      const part = D.setParts.find((x) => x.id === it.setPart) || partFromName(it.name) || D.setParts[0];
+      it.setPart = part.id; it.setPartLabel = part.label;
+      if (!it.name.includes(it.setName)) it.name = it.setName + '・' + it.name.replace(/^灰燼守望套・/, '');
+    } else {
+      delete it.setName; delete it.setPart; delete it.setPartLabel;
+      if (typeof it.materialValue !== 'number') it.materialValue = 2 + Math.floor(it.rollPct / 34);
+    }
+    return it;
+  }
+
+  function defaultState() {
+    return {
+      created: false, name: '騎士', mode: 'open', level: 1, xp: 0, coins: 120, materials: 0,
+      stats: Object.assign({}, D.knightStats), freePoints: 0,
+      behavior: { str: 0, vit: 0, dex: 0, spi: 0, int: 0, cha: 0 },
+      behaviorXp: { str: 0, vit: 0, dex: 0, spi: 0, int: 0, cha: 0 },
+      weapon: 'shield', supports: ['chain', 'lifesteal', 'crit', 'split'],
+      skillCasts: 0, kills: 0, mageKills: 0, clears: 0, deaths: 0,
+      hpPotions: 8, mpPotions: 6, hpThreshold: 50, mpThreshold: 30,
+      beamFilterColors: { white: true, green: true, blue: true, yellow: true, purple: true, orange: true, gold: true }, mfGem: false, loot: [], setFragments: 0, elementUse: { fire: 0, poison: 0, ice: 0 }
+    };
+  }
+  let S = defaultState();
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      S = Object.assign(defaultState(), parsed);
+      S.stats = Object.assign({}, D.knightStats, parsed.stats || {});
+      S.behavior = Object.assign(defaultState().behavior, parsed.behavior || {});
+      S.behaviorXp = Object.assign(defaultState().behaviorXp, parsed.behaviorXp || {});
+      S.elementUse = Object.assign({ fire: 0, poison: 0, ice: 0 }, parsed.elementUse || {});
+      if (!Array.isArray(S.supports) || S.supports.length !== 4) S.supports = defaultState().supports;
+      if (!Array.isArray(S.loot)) S.loot = [];
+      S.beamFilterColors = Object.assign(defaultState().beamFilterColors, parsed.beamFilterColors || {});
+      delete S.lootFilter; delete S.lootFilterColors; // 移除自動分解：舊勾選不遷移，光柱預設全顯示，存檔 key 不變
+      S.loot = S.loot.map(normalizeItem); // 舊裝備補套裝/Roll欄位，進度保留
+    }
+  } catch (e) { console.warn('存檔讀取失敗，使用新狀態', e); }
+
+  const player = { x: 210, y: 330, r: 30, hp: 120, mp: 48, shield: 40, face: 1, atkCd: 0, skillCd: 0, potionCd: 0, hurtT: 0, swingT: 0 };
+  let monsters = [], projectiles = [], drops = [], effects = [], floaters = [];
+  let inMap = false, wave = 0, mapLoot = [], mapKills = 0, auto = false, moveTarget = null;
+  let mapAdaptation = null; // 本輪遇強則強/遇弱則弱倍率（進圖時依玩家戰力計算）
+  let actionSeq = 0; // 玩家動作編號：同一招的連鎖/分裂/持續傷害對同一隻怪只算一下
+  let mapHitStats = {}; // 本輪各角色預期下數 vs 實際下數（結算顯示）
+  const TARGET_HITS = { front: 4, ranged: 4, mage: 3, elite: 10, boss: 25 }; // 預期下數地板目標
+  const ROLE_NAMES = { front: '前排', ranged: '遠程', mage: '怪物法師', elite: '精英', boss: '小王' };
+  let keys = {}, joy = { x: 0, y: 0, active: false };
+  let last = performance.now(), toastTimer = 0;
+
+  function derived() {
+    const st = S.stats;
+    return {
+      maxHp: Math.round(60 + st.vit * 5 + (S.level - 1) * 8),
+      maxShield: Math.round(16 + st.spi * 3 + (S.level - 1) * 2),
+      maxMp: Math.round(24 + st.spi * 3 + (S.level - 1) * 3),
+      attack: 8 + st.str * 1.15 + (S.level - 1) * 1.4 + (S.weapon === 'greatsword' ? 7 : 0),
+      defence: 3 + st.vit * 0.45 + (S.weapon === 'shield' ? 6 : 0),
+      crit: 0.08 + st.dex * 0.004 + (hasSupport('crit') ? 0.16 : 0),
+      speed: 175 + st.dex * 2.2,
+      // 面板MF：魅力每點+1.5、打寶石+10；實際倍率邊際遞減，面板100約1.49倍。
+      mfPanel: Math.max(0, st.cha - 10) * 1.5 + (S.mfGem ? D.mfGemPanel : 0),
+      mf: 1 + 0.7 * Math.log(1 + (Math.max(0, st.cha - 10) * 1.5 + (S.mfGem ? D.mfGemPanel : 0)) / 100)
+    };
+  }
+  function xpNeed() { const n = S.level - 1; return 420 + n * 260 + n * n * 8; } // 放慢：一輪普通約升1～2級，後期遞減
+  function xpSafetyMultiplier(monsterLevel) {
+    // 經驗安全帶：等級差±5全額，超出每級-10%，保底20%，防虐菜也防越級蹭。
+    const excess = Math.max(0, Math.abs(S.level - monsterLevel) - 5);
+    return Math.max(0.2, 1 - excess * 0.1);
+  }
+  function elementResist(el) {
+    // 常用屬性累積後怪物長抗性：用滿約84次達45%上限；換未常用屬性即無抗性（解除）。
+    return clamp((S.elementUse[el] - 12) / 160, 0, 0.45);
+  }
+  function equippedResist() {
+    const els = elements(); if (!els.length) return 0;
+    return els.reduce((sum, g) => sum + elementResist(g.element), 0) / els.length;
+  }
+  function resistLabel() {
+    const names = { fire: '抗火', poison: '抗毒', ice: '抗冰' };
+    const parts = elements().map((g) => ({ n: names[g.element], r: elementResist(g.element) })).filter((x) => x.r >= 0.05);
+    return parts.length ? parts.map((x) => x.n + Math.round(x.r * 100) + '%').join(' ') : '';
+  }
+  function computeAdaptation() {
+    // 遇強則強、遇弱則弱：綜合等級已含在攻/防/血盾成長；縮放幅度小於玩家成長，強者仍打得較快。
+    const d = derived();
+    const power = Math.pow(d.attack / 23, 0.45) * Math.pow((d.maxHp + d.maxShield) / 160, 0.30) * Math.pow(d.defence / 14, 0.25);
+    return {
+      power,
+      hp: clamp(0.85 + (power - 1) * 0.38, 0.72, 1.55),
+      atk: clamp(0.88 + (power - 1) * 0.30, 0.78, 1.42),
+      def: clamp(0.86 + (power - 1) * 0.34, 0.75, 1.50)
+    };
+  }
+  function expectedActionDamage(monsterDef) {
+    // 預期單次有效傷害：輪替模型 = 每 3 個動作 1 次裂地斬 + 2 次普攻（冷卻/MP 近似）。
+    // 裂地斬含主目標、連鎖期望分攤（2 跳總傷的 18% 計入單目標）、分裂期望（約 1 支劍氣命中主目標）、
+    // 暴擊期望、屬性抗性後（技能屬性部分吃 35% 抗性、持續傷害吃全抗性且只計 55% 實現率）。
+    const d = derived();
+    const critMult = hasSupport('crit') ? 1.85 : 1.55;
+    const critExp = 1 + d.crit * (critMult - 1);
+    const defFactor = 100 / (100 + Math.max(0, monsterDef || 0));
+    const basic = d.attack * 1.05 * critExp * defFactor; // 普攻隨機 0.95~1.15 期望 1.05
+    const skillBase = skillDamage(false);
+    const resistFactor = 1 - equippedResist() * 0.35;
+    const main = skillBase * critExp * resistFactor;
+    const chain = hasSupport('chain') ? skillBase * 0.18 * critExp * resistFactor : 0;
+    const split = hasSupport('split') ? skillBase * 0.30 * critExp * resistFactor : 0;
+    let dot = 0;
+    elements().forEach((g) => {
+      if (g.element === 'fire' || g.element === 'poison') dot += d.attack * 1.12 * (1 - elementResist(g.element)) * 0.55;
+    });
+    const skillTotal = (main + chain + split) * defFactor + dot * defFactor;
+    return { avg: (skillTotal + basic * 2) / 3, basic, skillTotal };
+  }
+  function targetHitsFor(role) {
+    // 強玩家下數略減、弱玩家略增但不爆增：戰力指數每偏離 1，下數只動 8%，夾在 0.88~1.08。
+    const power = (mapAdaptation || computeAdaptation()).power;
+    const adj = clamp(1 - (power - 1) * 0.08, 0.88, 1.08);
+    return TARGET_HITS[role] * adj;
+  }
+  function pressureAttack(role, baseAtk, ad) {
+    // 怪物傷害壓力地板：單擊淨傷害（扣玩家防禦後）約佔玩家血盾池的固定比例，強者略高、弱者略低。
+    // 適應縮放保留，地板優先取大，避免只厚血不痛、強玩家無感。
+    if (role === 'mage') return baseAtk * ad.atk; // 法師靠增益，不靠直傷
+    const d = derived();
+    const pct = { front: 0.014, ranged: 0.020, elite: 0.030, boss: 0.050 }[role] || 0.014;
+    const adj = clamp(1 + (ad.power - 1) * 0.10, 0.90, 1.12);
+    const floorRaw = (d.maxHp + d.maxShield) * pct * adj + d.defence * 0.45;
+    return Math.max(baseAtk * ad.atk, floorRaw);
+  }
+  function hasSupport(id) { return S.supports.includes(id); }
+  function elements() { return S.supports.map((id) => D.supports[id]).filter((g) => g && g.element); }
+  function weaponColor() {
+    const els = elements();
+    if (els.length >= 2) return '#c792ff';
+    if (els.length === 1) return els[0].color;
+    return S.weapon === 'greatsword' ? '#ffd36e' : '#d9e6ff';
+  }
+  function save(show) {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (show) toast('已存檔到本機瀏覽器'); }
+    catch (e) { toast('存檔失敗：瀏覽器不允許 localStorage'); }
+  }
+  function log(msg) {
+    const el = $('log'); const div = document.createElement('div'); div.textContent = msg;
+    el.prepend(div); while (el.children.length > 40) el.lastChild.remove();
+  }
+  function toast(msg) {
+    const el = $('toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+  function objective(msg) { $('objective').textContent = msg; }
+  function floater(x, y, text, color) { floaters.push({ x, y, text, color: color || '#fff', t: 0 }); }
+
+  let gemPickerSlot = 0;
+  const gemGlyph = { none: '○', chain: '⚡', lifesteal: '♥', crit: '◎', split: '✦', fire: '炎', poison: '毒', ice: '冰' };
+  function buildSupportUI() {
+    const wrap = $('supportSlots'); wrap.innerHTML = '';
+    const board = document.createElement('div'); board.className = 'gemBoard';
+    const slots = document.createElement('div'); slots.className = 'gemSlots';
+    S.supports.forEach((value, i) => {
+      const gem = D.supports[value];
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'gemSlot';
+      btn.setAttribute('aria-label', '輔助寶石槽 ' + (i + 1) + '：' + gem.name + '，點選更換');
+      btn.innerHTML = '<span class="gemOrb" style="background:radial-gradient(circle at 35% 30%,#fff,' + gem.color + ' 48%,#14100a);color:' + gem.color + '">' + (gemGlyph[value] || '◆') + '</span>' +
+        '<small>輔助 ' + (i + 1) + '<br>' + gem.name.replace('輔助', '') + '</small>';
+      btn.addEventListener('click', () => openGemPicker(i));
+      slots.appendChild(btn);
+    });
+    board.appendChild(slots); wrap.appendChild(board);
+  }
+  function openGemPicker(slot) {
+    gemPickerSlot = slot;
+    $('gemPickerTitle').textContent = '選擇輔助寶石・槽 ' + (slot + 1) + '（1帶4）';
+    const grid = $('gemPickerGrid'); grid.innerHTML = '';
+    Object.keys(D.supports).forEach((id) => {
+      const gem = D.supports[id];
+      const duplicate = id !== 'none' && S.supports.some((v, j) => j !== slot && v === id);
+      const btn = document.createElement('button'); btn.type = 'button';
+      btn.className = 'gemChoice' + (S.supports[slot] === id ? ' selected' : '');
+      btn.disabled = duplicate;
+      btn.innerHTML = '<span class="gemOrb" style="background:radial-gradient(circle at 35% 30%,#fff,' + gem.color + ' 48%,#14100a);color:' + gem.color + '">' + (gemGlyph[id] || '◆') + '</span>' +
+        '<b>' + gem.name + '</b><small>' + (duplicate ? '已鑲在其他槽' : gem.desc) + '</small>';
+      btn.addEventListener('click', () => {
+        S.supports[slot] = id; save(false); buildSupportUI(); refreshUI(); closeGemPicker();
+        toast('寶石連結已更新：' + gem.name); log('換輔助 ' + (slot + 1) + '：' + gem.name);
+      });
+      grid.appendChild(btn);
+    });
+    $('gemPicker').classList.remove('hidden');
+  }
+  function closeGemPicker() { $('gemPicker').classList.add('hidden'); }
+  function buildLootFilterUI() {
+    const wrap = $('lootFilterColors'); wrap.innerHTML = '';
+    D.rarities.forEach((r) => {
+      const label = document.createElement('label'); label.title = r.name + '：' + r.func;
+      label.innerHTML = '<input type="checkbox" data-filter-color="' + r.id + '"><i style="background:' + r.color + ';color:' + r.color + '"></i>' + r.short;
+      const input = label.querySelector('input'); input.checked = !!S.beamFilterColors[r.id];
+      input.addEventListener('change', () => { S.beamFilterColors[r.id] = input.checked; save(false); refreshUI(); });
+      wrap.appendChild(label);
+    });
+  }
+
+  function affixText(a) {
+    return a.name + ' +' + a.value + a.unit + '（' + a.min + '～' + a.max + a.unit + '，Roll ' + a.roll + '%' + (a.roll >= 95 ? '・滿Roll' : '') + '）';
+  }
+  function itemRollText(it) {
+    const roll = Math.round(it.rollPct || 0);
+    return 'Roll ' + roll + '%' + (roll >= 95 ? '・極品' : '');
+  }
+  function itemDetailText(it) {
+    const setText = it.rarity === 'white'
+      ? '鍛造胚子材料價值 ' + (it.materialValue || 2) + ' 鍛造材料'
+      : it.setName + '・' + it.setPartLabel + '部位・共鳴（2/3/4件）';
+    const affixTextAll = it.affixes && it.affixes.length ? it.affixes.map(affixText).join('、') : it.affix;
+    return setText + '｜' + affixTextAll + '｜' + itemRollText(it);
+  }
+  function itemLineHtml(it) {
+    return '<span class="r-' + it.rarity + '">' + it.rarityName + '｜' + it.name + '</span>（' + itemDetailText(it) + '）';
+  }
+  function ownedSetPartsByRarity(rarityId) {
+    const owned = new Set();
+    (S.loot || []).forEach((it) => { if (it.rarity === rarityId && it.setPart) owned.add(it.setPart); });
+    return owned;
+  }
+  function setProgressTextFor(rarityId) {
+    const owned = ownedSetPartsByRarity(rarityId);
+    const parts = D.setParts.map((part) => (owned.has(part.id) ? '✓' : '○') + part.label).join(' ');
+    return setNameOf(rarityId) + ' ' + owned.size + '/4（' + parts + '）' + (owned.size >= 4 ? '・4件共鳴' : '');
+  }
+  function allSetProgressText() {
+    return ['green', 'blue', 'yellow', 'purple'].map(setProgressTextFor).join('｜') +
+      '｜橘傳說套（困難以上）／金神話套（融合）正式版追求';
+  }
+
+  function refreshUI() {
+    const d = derived();
+    player.hp = clamp(player.hp, 0, d.maxHp); player.mp = clamp(player.mp, 0, d.maxMp); player.shield = clamp(player.shield, 0, d.maxShield);
+    $('hpFill').style.width = (player.hp / d.maxHp * 100) + '%';
+    $('mpFill').style.width = (player.mp / d.maxMp * 100) + '%';
+    $('xpFill').style.width = clamp(S.xp / xpNeed() * 100, 0, 100) + '%';
+    $('hpOrbFill').style.height = (player.hp / d.maxHp * 100) + '%';
+    $('mpOrbFill').style.height = (player.mp / d.maxMp * 100) + '%';
+    $('hpOrbText').textContent = Math.ceil(player.hp) + '/' + d.maxHp;
+    $('mpOrbText').textContent = Math.ceil(player.mp) + '/' + d.maxMp;
+    $('hpText').textContent = 'HP ' + Math.ceil(player.hp) + ' / ' + d.maxHp;
+    $('shieldFill').style.width = (d.maxShield ? player.shield / d.maxShield * 100 : 0) + '%';
+    $('shieldText').textContent = '盾 ' + Math.ceil(player.shield) + ' / ' + d.maxShield;
+    $('mpText').textContent = 'MP ' + Math.ceil(player.mp) + ' / ' + d.maxMp;
+    $('xpText').textContent = 'Lv' + S.level + '　EXP ' + Math.floor(S.xp) + ' / ' + xpNeed();
+    $('hudInfo').textContent = S.created ? (S.name + ' Lv' + S.level + ' 騎士｜金幣 ' + S.coins + '｜鍛造材料 ' + S.materials) : '未創角';
+    $('weaponBtn').textContent = S.weapon === 'shield' ? '切換雙手劍' : '切換劍盾';
+    $('autoBtn').textContent = '自動戰鬥：' + (auto ? '開' : '關');
+    $('potionBtn').textContent = '喝紅水（' + S.hpPotions + '）';
+    $('skillMeta').textContent = '熟練 ' + S.skillCasts + ' 次' + proficiencyLabel();
+    const names = S.supports.map((id) => D.supports[id].name).join('＋');
+    $('buildSummary').textContent = '裂地斬＋' + names + '｜預估技能傷害約 ' + Math.round(skillDamage(false)) + '｜暴擊 ' + Math.round(d.crit * 100) + '%';
+    $('statGrid').innerHTML = Object.keys(D.statNames).map((k) =>
+      '<div class="stat"><span>' + D.statNames[k] + '</span><b>' + (Math.round(S.stats[k] * 10) / 10) + '</b></div>').join('');
+    let fp = '<p class="muted">自由點：' + S.freePoints + '（每級 +2）</p>';
+    if (S.freePoints > 0) {
+      fp += '<div class="pointBtns">' + Object.keys(D.statNames).map((k) =>
+        '<button type="button" data-point="' + k + '">' + D.statNames[k] + ' +1</button>').join('') + '</div>';
+    }
+    $('freePoints').innerHTML = fp;
+    document.querySelectorAll('[data-point]').forEach((btn) => btn.addEventListener('click', () => {
+      if (S.freePoints <= 0) return;
+      S.freePoints--; S.stats[btn.dataset.point]++; save(false); refreshUI(); toast(D.statNames[btn.dataset.point] + ' +1');
+    }));
+    $('behaviorBox').textContent = '行為成長：' + Object.keys(D.statNames).map((k) => D.statNames[k] + ' +' + S.behavior[k].toFixed(1)).join('、') +
+      '。揮砍長力量、挨打長體質、移動閃避長敏捷、施技長智力／精神、撿寶長魅力。';
+    $('hpPotionRange').value = S.hpThreshold; $('mpPotionRange').value = S.mpThreshold;
+    $('hpPotionOut').textContent = S.hpThreshold + '%'; $('mpPotionOut').textContent = S.mpThreshold + '%';
+    $('potionInfo').textContent = '紅水 ' + S.hpPotions + ' 瓶、藍水 ' + S.mpPotions + ' 瓶。系統偵測低於門檻自動喝，手動鈕可緊急喝。';
+    document.querySelectorAll('[data-filter-color]').forEach((input) => { input.checked = !!S.beamFilterColors[input.dataset.filterColor]; });
+    $('mfGem').checked = S.mfGem;
+    $('lootInfo').textContent = '不自動分解，全部進背包自行判斷；勾選只控制光柱顯示。面板MF ' + Math.round(d.mfPanel) +
+      '（魅力＋打寶石+10），實際掉寶倍率 ' + d.mf.toFixed(2) + 'x（1+0.7ln遞減，面板100約1.49x），只加數量與黃以下升階，綠紫橘閘門不突破。' +
+      '普通最高史詩：小王紫約5%、精英約1%，橘0%（困難以上），金融合不直接掉。綠套只精英約2%、小王約8%。套裝全色白除外：' +
+      allSetProgressText() + '。綠套碎片 ' + (S.setFragments || 0) + '/' + D.setFragmentCost + '。紫自動拾取，其餘走近拾取。';
+    $('lootList').innerHTML = S.loot.slice(0, 20).map((it, idx) =>
+      '<li>' + itemLineHtml(it) + ' <button type="button" class="miniBtn" data-manual-decompose="' + idx + '">手動分解</button></li>').join('') ||
+      '<li class="muted">尚無裝備掉落</li>';
+    document.querySelectorAll('[data-manual-decompose]').forEach((btn) => btn.addEventListener('click', () => manualDecompose(Number(btn.dataset.manualDecompose))));
+  }
+  function proficiencyLabel() {
+    if (S.skillCasts >= 10000) return '・滿級';
+    if (S.skillCasts >= 2000) return '・3級';
+    if (S.skillCasts >= 500) return '・2級';
+    if (S.skillCasts >= 100) return '・1級';
+    return '・下一階 100 次';
+  }
+
+  function showModal(html, footerHtml) {
+    $('modalContent').innerHTML = html;
+    $('modalContent').dataset.view = '';
+    $('modalContent').scrollTop = 0;
+    const footer = $('modalFooter');
+    footer.innerHTML = footerHtml || '';
+    footer.classList.toggle('hidden', !footerHtml);
+    $('modalClose').classList.toggle('hidden', !S.created); // 未創角時不給叉叉，選明牌/盲盒即關閉
+    $('modal').classList.remove('hidden');
+  }
+  function hideModal() { $('modal').classList.add('hidden'); $('modalFooter').innerHTML = ''; }
+
+  function showCreate() {
+    showModal(
+      '<h1>創建騎士</h1><p>測試雛形只開放騎士。六維總和 60；明牌照騎士面板，盲盒亂數配比、賭形狀不賭強弱。</p>' +
+      '<label>角色名稱<input id="createName" type="text" maxlength="12" value="Zhang"></label>' +
+      '<div class="choiceGrid">' +
+      '<button class="choice" id="createOpen" type="button"><strong>明牌騎士</strong><p>力13 體12 敏9 精8 智8 魅10<br>HP120、護盾40、MP48，穩定掌控。</p></button>' +
+      '<button class="choice" id="createBlind" type="button"><strong>盲盒騎士</strong><p>總和60亂數分布，創角後揭曉。<br>可能力高、魅高或精神高，行為成長慢慢扳。</p></button>' +
+      '</div><p class="muted">存檔只存在這台裝置的瀏覽器 localStorage，不上傳、不發布。</p>'
+    );
+    $('createOpen').addEventListener('click', () => createCharacter('open'));
+    $('createBlind').addEventListener('click', () => createCharacter('blind'));
+  }
+  function blindStats() {
+    const keys = Object.keys(D.knightStats); const stats = {};
+    keys.forEach((k) => { stats[k] = 6; });
+    let left = 60 - 36;
+    while (left > 0) { const k = choice(keys); if (stats[k] < 18) { stats[k]++; left--; } }
+    return stats;
+  }
+  function createCharacter(mode) {
+    const name = ($('createName').value || '騎士').trim().slice(0, 12) || '騎士';
+    S = defaultState(); S.created = true; S.name = name; S.mode = mode;
+    S.stats = mode === 'open' ? Object.assign({}, D.knightStats) : blindStats();
+    resetPlayer(true); buildSupportUI(); buildLootFilterUI(); save(false); hideModal(); refreshUI();
+    objective('村莊：點傳送商人進普通地圖，點鐵匠分解白胚子／打造／洗煉。');
+    toast(mode === 'open' ? '明牌騎士創建完成' : '盲盒揭曉：' + Object.keys(D.statNames).map((k) => D.statNames[k] + S.stats[k]).join(' '));
+    log('創角完成：' + name + '（' + (mode === 'open' ? '明牌' : '盲盒') + '）');
+  }
+  function resetPlayer(full) {
+    const d = derived(); player.x = 210; player.y = 330;
+    if (full) { player.hp = d.maxHp; player.mp = d.maxMp; player.shield = d.maxShield; }
+    player.atkCd = 0; player.skillCd = 0; player.potionCd = 0; moveTarget = null;
+  }
+
+  function showTeleport() {
+    if (!S.created) { showCreate(); return; }
+    const cards = D.difficulties.map((d) =>
+      '<button type="button" class="diff ' + (d.unlocked ? '' : 'locked') + '" data-diff="' + d.id + '">' +
+      '<b>' + d.name + (d.unlocked ? '' : ' 🔒') + '</b><small>建議等級 ' + d.level + '<br>' + d.map + '<br>' + d.note + '</small></button>').join('');
+    showModal('<h2>傳送商人</h2><p>一開始只能打普通。通關一階，才解鎖下一階。原型只有普通一張圖：灰燼地牢・一層。</p>' +
+      '<div class="diffGrid">' + cards + '</div>' +
+      '<p class="muted">打法提示：怪物法師躲後排放群體增益，先切後排殺它；精英光環會削弱你；小王在最後一波。</p>',
+      '<button id="closeModal" type="button" class="modalBigBtn">回村莊</button>');
+    document.querySelectorAll('[data-diff]').forEach((btn) => btn.addEventListener('click', () => {
+      const d = D.difficulties.find((x) => x.id === btn.dataset.diff);
+      if (!d.unlocked) { toast(d.name + '尚未解鎖：' + d.note); return; }
+      hideModal(); startMap();
+    }));
+    $('closeModal').addEventListener('click', hideModal);
+  }
+
+  function startMap() {
+    inMap = true; wave = 0; mapLoot = []; mapKills = 0; mapHitStats = {};
+    mapAdaptation = computeAdaptation();
+    monsters = []; projectiles = []; drops = []; effects = [];
+    resetPlayer(false); player.x = 150; player.y = 330;
+    const d = derived(); player.hp = Math.max(player.hp, d.maxHp * 0.85); player.mp = d.maxMp; player.shield = d.maxShield;
+    spawnWave(); refreshUI();
+    log('傳送進灰燼地牢・一層（普通）｜適應倍率 血x' + mapAdaptation.hp.toFixed(2) + ' 攻x' + mapAdaptation.atk.toFixed(2) + ' 防x' + mapAdaptation.def.toFixed(2) +
+      '｜預期下數 前排約' + targetHitsFor('front').toFixed(1) + '下 法師約' + targetHitsFor('mage').toFixed(1) + '下 精英約' + targetHitsFor('elite').toFixed(1) + '下 小王約' + targetHitsFor('boss').toFixed(1) + '下');
+  }
+  function spawnWave() {
+    wave++;
+    const packs = [
+      ['front', 'front', 'ranged', 'mage'],
+      ['front', 'front', 'front', 'ranged', 'mage', 'elite'],
+      ['front', 'front', 'ranged', 'ranged', 'mage', 'elite', 'boss']
+    ];
+    const pack = packs[Math.min(wave - 1, packs.length - 1)];
+    pack.forEach((role, i) => spawnMonster(role, i));
+    const ad = mapAdaptation || computeAdaptation(); const rl = resistLabel();
+    objective('普通・灰燼地牢 第 ' + wave + ' / 3 波｜適應 血x' + ad.hp.toFixed(2) + ' 攻x' + ad.atk.toFixed(2) + (rl ? '｜怪已' + rl + '，換屬性可解除' : '') + '：先殺怪物法師。');
+    toast('第 ' + wave + ' 波群落出現');
+  }
+  function spawnMonster(role, i) {
+    // 經驗階級倍率：小怪1x（24）、精英3x（72）、首領8x（192）；怪物等級供安全帶計算。
+    const base = {
+      front: { name: '前排骸兵', hp: 72, atk: 9, def: 6, speed: 62, r: 23, xp: 24, level: 5 + wave * 2, color: '#9aa3ad' },
+      ranged: { name: '遠程腐弓手', hp: 48, atk: 12, def: 4, speed: 52, r: 20, xp: 24, level: 5 + wave * 2, color: '#b7d977' },
+      mage: { name: '怪物法師', hp: 42, atk: 5, def: 3, speed: 48, r: 21, xp: 24, level: 6 + wave * 2, color: '#c792ff' },
+      elite: { name: '光環精英', hp: 150, atk: 14, def: 10, speed: 58, r: 28, xp: 72, level: 8 + wave * 2, color: '#ffb84d' },
+      boss: { name: '小王・灰燼督軍', hp: 430, atk: 20, def: 14, speed: 54, r: 38, xp: 192, level: 15, color: '#ff6b57' }
+    }[role];
+    const back = role === 'mage' || role === 'ranged';
+    const ad = mapAdaptation || computeAdaptation();
+    const def = base.def * ad.def;
+    // 血量預期下數地板優先：HP = 預期單次有效傷害 × 目標下數，與適應縮放血量取大。
+    // 只乘適應倍率（血x1.20）跟不上強玩家輸出，會被秒刀；地板直接錨定下數。
+    const expected = expectedActionDamage(def);
+    const targetHits = targetHitsFor(role);
+    const floorHp = Math.round(expected.avg * targetHits);
+    const scaledHp = Math.max(Math.round(base.hp * ad.hp), floorHp);
+    monsters.push({
+      role, name: base.name, x: back ? rand(720, 875) : rand(560, 800), y: 150 + i * 52 + rand(-18, 18),
+      r: base.r, hp: scaledHp, maxHp: scaledHp, atk: pressureAttack(role, base.atk, ad), def,
+      speed: base.speed, xp: base.xp, monsterLevel: base.level, color: base.color,
+      atkCd: rand(0.3, 1), buffCd: rand(1.2, 2.2), buffT: 0, buffStacks: 0, shield: 0,
+      dot: { fire: 0, poison: 0, ice: 0 }, dotAction: {}, dotT: 0, summoned: false, hitT: 0,
+      expectedHits: targetHits, expectedDamage: expected.avg, hitsTaken: 0, lastActionId: 0
+    });
+  }
+
+  function behaviorGain(key, amount) {
+    S.behaviorXp[key] += amount;
+    const need = 30 + S.behavior[key] * 18;
+    if (S.behaviorXp[key] >= need) {
+      S.behaviorXp[key] -= need; S.behavior[key] = Math.round((S.behavior[key] + 0.1) * 10) / 10;
+      S.stats[key] = Math.round((S.stats[key] + 0.1) * 10) / 10;
+      floater(player.x, player.y - 48, D.statNames[key] + '行為成長 +0.1', '#ffe36e');
+    }
+  }
+  function gainXp(amount) {
+    S.xp += amount;
+    while (S.xp >= xpNeed()) {
+      S.xp -= xpNeed(); S.level++; S.freePoints += 2;
+      const d = derived(); player.hp = d.maxHp; player.mp = d.maxMp; player.shield = d.maxShield;
+      toast('升級 Lv' + S.level + '，自由點 +2'); log('升級 Lv' + S.level + '，自由點 +2');
+      effects.push({ type: 'ring', x: player.x, y: player.y, r: 20, t: 0, color: '#f4c95d' });
+    }
+  }
+  function skillDamage(isCrit) {
+    let dmg = derived().attack * (S.weapon === 'greatsword' ? 2.15 : 1.75);
+    if (hasSupport('split')) dmg *= 1.12;
+    if (elements().length) dmg *= 1 + elements().length * 0.08;
+    if (isCrit) dmg *= hasSupport('crit') ? 1.85 : 1.55;
+    return dmg;
+  }
+  function nearestMonster(maxDist, preferMage) {
+    let best = null, bestScore = Infinity;
+    monsters.forEach((m) => {
+      const d = dist(player, m); if (d > maxDist) return;
+      const score = d - (preferMage && m.role === 'mage' ? 90 : 0) - (m.role === 'boss' ? 25 : 0);
+      if (score < bestScore) { bestScore = score; best = m; }
+    });
+    return best;
+  }
+  function damageMonster(m, raw, opts) {
+    opts = opts || {};
+    if (!monsters.includes(m)) return 0;
+    let dmg = raw * rand(0.9, 1.1);
+    dmg *= 100 / (100 + (m.def || 0)); // 怪物防禦（已含適應縮放）
+    if (opts.element) dmg *= 1 - elementResist(opts.element); // 持續屬性傷害吃抗性
+    else if (opts.applyElements && elements().length) dmg *= 1 - equippedResist() * 0.35; // 技能屬性部分吃抗性
+    const isCrit = opts.canCrit && Math.random() < derived().crit;
+    if (isCrit && !opts.critApplied) dmg *= hasSupport('crit') ? 1.85 : 1.55;
+    if (opts.actionId && m.lastActionId !== opts.actionId) { m.lastActionId = opts.actionId; m.hitsTaken = (m.hitsTaken || 0) + 1; }
+    if (m.shield > 0) { const absorbed = Math.min(m.shield, dmg); m.shield -= absorbed; dmg -= absorbed; }
+    m.hp -= dmg; m.hitT = 0.12;
+    floater(m.x, m.y - m.r - 8, Math.round(dmg) + (isCrit ? ' 暴擊' : ''), isCrit ? '#ffe36e' : (opts.color || '#fff'));
+    if (opts.applyElements) {
+      elements().forEach((g) => {
+        const dur = (g.element === 'ice' ? 2.5 : 3.5) * (1 - elementResist(g.element) * 0.6);
+        m.dot[g.element] = Math.max(m.dot[g.element], dur);
+        if (!m.dotAction) m.dotAction = {};
+        m.dotAction[g.element] = opts.actionId || m.lastActionId;
+        S.elementUse[g.element]++;
+      });
+    }
+    if (opts.lifesteal && hasSupport('lifesteal')) {
+      const heal = dmg * 0.12; player.hp = clamp(player.hp + heal, 0, derived().maxHp);
+      floater(player.x, player.y - 42, '+' + Math.round(heal), '#7dff9a');
+    }
+    if (m.hp <= 0) killMonster(m);
+    return dmg;
+  }
+  function killMonster(m) {
+    monsters = monsters.filter((x) => x !== m);
+    S.kills++; mapKills++; if (m.role === 'mage') S.mageKills++;
+    const hs = mapHitStats[m.role] || (mapHitStats[m.role] = { count: 0, expected: 0, actual: 0 });
+    hs.count++; hs.expected += m.expectedHits || TARGET_HITS[m.role] || 4; hs.actual += Math.max(1, m.hitsTaken || 1);
+    const xpMult = xpSafetyMultiplier(m.monsterLevel || S.level);
+    const xpGain = Math.max(1, Math.round(m.xp * xpMult));
+    gainXp(xpGain); S.coins += Math.round(rand(4, 12) * (m.role === 'boss' ? 12 : m.role === 'elite' ? 4 : 1));
+    behaviorGain('str', m.role === 'boss' ? 8 : 2);
+    rollDrop(m);
+    if (m.role === 'boss') grantSetFragment();
+    log('擊殺 ' + m.name + ' Lv' + (m.monsterLevel || '?') + '，經驗 +' + xpGain +
+      (xpMult < 1 ? '（安全帶外 x' + xpMult.toFixed(1) + '，等級差±5全額）' : '（安全帶內全額）'));
+    effects.push({ type: 'burst', x: m.x, y: m.y, r: 8, t: 0, color: m.color });
+    if (inMap && monsters.length === 0) {
+      if (wave < 3) setTimeout(() => { if (inMap && monsters.length === 0) spawnWave(); }, 700);
+      else finishMap(true);
+    }
+    save(false); refreshUI();
+  }
+  function setProgressText() {
+    // 綠套保底進度（碎片兌換只補綠套缺件）；全色套裝進度見 allSetProgressText。
+    return setProgressTextFor('green') + '｜套裝碎片 ' + (S.setFragments || 0) + '/' + D.setFragmentCost +
+      (ownedSetPartsByRarity('green').size >= 4 ? '｜已集齊' : '｜小王掉碎片，滿' + D.setFragmentCost + '自動換缺件');
+  }
+  function rollAffixes(rarityId) {
+    const counts = { white: 1, green: 2, blue: 1, yellow: 6, purple: 3, orange: 3, gold: 6 };
+    const pool = D.affixRanges.slice();
+    const result = [];
+    for (let i = 0; i < (counts[rarityId] || 1) && pool.length; i++) {
+      const def = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      // 藍裝單項上限比黃裝基準高20%；綠藍滿Roll一樣是極品。
+      const max = rarityId === 'blue' ? Math.ceil(def.max * 1.2) : def.max;
+      const roll = Math.floor(rand(0, 101));
+      result.push({
+        name: def.name, min: def.min, max, unit: def.unit, roll,
+        value: Math.round(def.min + (max - def.min) * roll / 100)
+      });
+    }
+    return result;
+  }
+  function makeItem(rarity, source) {
+    const affixes = rollAffixes(rarity.id);
+    const rollPct = Math.round(affixes.reduce((sum, a) => sum + a.roll, 0) / affixes.length);
+    const part = rarity.id === 'white' ? null : choice(D.setParts); // 套裝全色白除外，部位隨機重複
+    const baseName = part ? choice(part.items) : choice(D.lootBases);
+    const special = {
+      white: '底材固有・鍛造胚子（鐵匠材料）',
+      green: '套裝共鳴（2/3/4件）',
+      blue: '單項特化（上限+20%）・套裝共鳴',
+      yellow: '六詞綴工藝基底・套裝共鳴',
+      purple: '技能改造・' + choice(['劍氣旋繞', '裂地擴散', '連鎖延伸']) + '・套裝共鳴',
+      orange: '核心傳奇特效・套裝共鳴',
+      gold: '神話祝福（融合）・套裝共鳴'
+    }[rarity.id];
+    const item = {
+      rarity: rarity.id, rarityName: rarity.name, color: rarity.color,
+      setName: part ? setNameOf(rarity.id) : undefined,
+      setPart: part ? part.id : undefined, setPartLabel: part ? part.label : undefined,
+      name: part ? setNameOf(rarity.id) + '・' + baseName : baseName,
+      affixes, rollPct,
+      affix: special + (source ? '・' + source : ''),
+      materialValue: rarity.id === 'white' ? 2 + Math.floor(rollPct / 34) : undefined,
+      value: rarity.value
+    };
+    return item;
+  }
+  function grantSetFragment() {
+    S.setFragments = (S.setFragments || 0) + 1;
+    log('小王掉落綠套碎片（' + S.setFragments + '/' + D.setFragmentCost + '）');
+    while (S.setFragments >= D.setFragmentCost) {
+      const owned = ownedSetPartsByRarity('green');
+      const missing = D.setParts.filter((part) => !owned.has(part.id));
+      if (!missing.length) break;
+      S.setFragments -= D.setFragmentCost;
+      const part = choice(missing);
+      const item = makeItem(rarityOf('green'), '碎片兌換');
+      item.setPart = part.id; item.setPartLabel = part.label;
+      item.name = setNameOf('green') + '・' + part.item;
+      S.loot.unshift(item); S.loot = S.loot.slice(0, 300); mapLoot.push(item);
+      toast('綠套碎片兌換：' + item.name); log('綠套碎片兌換缺少部位：' + part.label + '｜' + setProgressText());
+    }
+  }
+  function rollRarity(m, capYellow) {
+    // 七色順序：白、綠、藍、黃、紫、橘、金。普通圖最高史詩紫，橘0%，金永不直接掉。
+    // 綠套只精英約2%、小王約8%。MF只升階黃以下（白權重降、藍黃權重升），綠紫權重不加成，閘門不突破。
+    const table = {
+      front:  [54, 0, 29, 17, 0, 0, 0],
+      ranged: [54, 0, 29, 17, 0, 0, 0],
+      mage:   [42, 0, 33, 25, 0, 0, 0],
+      elite:  [20, 2, 32, 45, 1, 0, 0],
+      boss:   [0, 8, 22, 65, 5, 0, 0]
+    };
+    const weights = (table[m.role] || table.front).slice();
+    const mf = derived().mf;
+    weights[0] /= mf;              // 白升階出去
+    weights[2] *= Math.sqrt(mf);   // 藍小幅升階
+    weights[3] *= mf;              // 黃升階上限到此為止
+    if (capYellow) { weights[1] = 0; weights[4] = 0; weights[5] = 0; weights[6] = 0; }
+    const total = weights.reduce((a, b) => a + b, 0); let roll = Math.random() * total;
+    for (let i = 0; i < weights.length; i++) { roll -= weights[i]; if (roll <= 0) return D.rarities[i]; }
+    return D.rarities[0];
+  }
+  function spawnDrop(m, rarity) {
+    const item = makeItem(rarity);
+    drops.push({ x: m.x + rand(-18, 18), y: m.y + rand(-10, 18), item, t: 0 });
+    if (rarity.id === 'purple' || rarity.id === 'green' || item.rollPct >= 95) {
+      toast(rarity.name + '掉落：' + item.name + '（' + itemRollText(item) + '）');
+    }
+  }
+  function rollDrop(m) {
+    const mf = derived().mf;
+    const baseChance = m.role === 'boss' ? 1 : m.role === 'elite' ? 0.85 : m.role === 'mage' ? 0.65 : 0.38;
+    // MF加數量只走額外掉落且只到黃色以下；主掉落機率不放大，避免綠紫每殺機率被MF突破閘門。
+    if (Math.random() <= baseChance) spawnDrop(m, rollRarity(m, false));
+    const extraChance = (mf - 1) * 0.35;
+    if (extraChance > 0 && Math.random() <= extraChance) spawnDrop(m, rollRarity(m, true));
+  }
+  function pickupDrop(drop) {
+    // 不自動分解：全部拾取進背包，玩家看Roll/套裝/材料價值自行判斷。
+    const it = normalizeItem(drop.item);
+    S.loot.unshift(it); S.loot = S.loot.slice(0, 300); mapLoot.push(it);
+    floater(drop.x, drop.y - 24, it.rarityName + ' ' + it.name + ' ' + itemRollText(it), it.color);
+    log('拾取 ' + it.rarityName + ' ' + it.name + '（' + itemDetailText(it) + '）');
+    behaviorGain('cha', 1.2); save(false); refreshUI();
+  }
+  function decomposeGain(it) {
+    if (it.rarity === 'white') return { materials: it.materialValue || 2, coins: 3 };
+    return { materials: Math.max(1, Math.round((it.value || 10) / 12)), coins: Math.round((it.value || 10) / 3) };
+  }
+  function manualDecompose(index) {
+    const it = S.loot[index]; if (!it) return;
+    if (it.rollPct >= 95 && !confirm(it.name + ' 是極品（Roll ' + Math.round(it.rollPct) + '%），確定手動分解？')) return;
+    const gain = decomposeGain(it);
+    S.loot.splice(index, 1); S.materials += gain.materials; S.coins += gain.coins;
+    toast('手動分解 ' + it.name + '：鍛造材料 +' + gain.materials + '、金幣 +' + gain.coins);
+    log('玩家手動分解：' + it.rarityName + ' ' + it.name + '（' + itemDetailText(it) + '）→ 鍛造材料 +' + gain.materials);
+    save(false); refreshUI();
+    if (!$('modal').classList.contains('hidden') && $('modalContent').dataset.view === 'blacksmith') showBlacksmith();
+  }
+  function showBlacksmith() {
+    if (!S.created) { showCreate(); return; }
+    const whites = S.loot.filter((it) => it.rarity === 'white');
+    const whiteMaterials = whites.reduce((sum, it) => sum + (it.materialValue || 2), 0);
+    const rows = S.loot.slice(0, 14).map((it, idx) =>
+      '<div class="forgeRow">' + itemLineHtml(it) +
+      '<span class="forgeBtns">' +
+      ((it.rarity === 'blue' || it.rarity === 'yellow')
+        ? '<button type="button" data-reroll="' + idx + '">洗煉（' + D.blacksmith.rerollCost + '材料）</button>' : '') +
+      '<button type="button" data-forge-decompose="' + idx + '">分解</button></span></div>').join('') ||
+      '<p class="muted">背包尚無裝備。白胚子刷圖掉落，分解成鍛造材料。</p>';
+    showModal('<h2>村莊鐵匠</h2><p>白胚子不做套裝，是鐵匠打造材料；其餘顏色皆可套裝，藍綠滿Roll也是極品，分解前自己看清楚。</p>' +
+      '<p>鍛造材料 <b>' + S.materials + '</b>｜背包白胚子 <b>' + whites.length + '</b> 件（全分解約 +' + whiteMaterials + ' 材料）｜金幣 ' + S.coins + '</p>' +
+      '<div class="forgeActions">' +
+      '<button type="button" id="forgeDecomposeWhites">分解全部白胚子</button>' +
+      '<button type="button" id="forgeBlue">打造藍色胚子（' + D.blacksmith.forgeBlueCost + '材料）</button>' +
+      '<button type="button" id="forgeYellow">打造黃色胚子（' + D.blacksmith.forgeYellowCost + '材料）</button></div>' +
+      '<p class="muted">打造產出隨機部位與Roll，藍裝單項上限+20%、黃裝六詞綴，皆帶套裝共鳴標示。洗煉只限藍／黃裝，重Roll詞綴與Roll值，部位不變。</p>' +
+      '<h3>背包裝備（前14件）</h3><div class="reportLoot">' + rows + '</div>',
+      '<button id="forgeClose" type="button" class="primary modalBigBtn">回村莊</button>');
+    $('modalContent').dataset.view = 'blacksmith';
+    $('forgeClose').addEventListener('click', hideModal);
+    $('forgeDecomposeWhites').addEventListener('click', () => {
+      const list = S.loot.filter((it) => it.rarity === 'white');
+      if (!list.length) { toast('背包沒有白胚子'); return; }
+      const gain = list.reduce((sum, it) => sum + (it.materialValue || 2), 0);
+      S.loot = S.loot.filter((it) => it.rarity !== 'white');
+      S.materials += gain; S.coins += list.length * 3;
+      toast('分解白胚子 ' + list.length + ' 件：鍛造材料 +' + gain);
+      log('鐵匠分解白胚子 ' + list.length + ' 件 → 鍛造材料 +' + gain);
+      save(false); refreshUI(); showBlacksmith();
+    });
+    const forge = (rarityId, cost) => {
+      if (S.materials < cost) { toast('鍛造材料不足，需要 ' + cost + '（先分解白胚子）'); return; }
+      S.materials -= cost;
+      const item = makeItem(rarityOf(rarityId), '鐵匠打造');
+      S.loot.unshift(item); S.loot = S.loot.slice(0, 300);
+      toast('打造完成：' + item.name + '（' + itemRollText(item) + '）');
+      log('鐵匠打造：' + item.rarityName + ' ' + item.name + '（' + itemDetailText(item) + '）');
+      save(false); refreshUI(); showBlacksmith();
+    };
+    $('forgeBlue').addEventListener('click', () => forge('blue', D.blacksmith.forgeBlueCost));
+    $('forgeYellow').addEventListener('click', () => forge('yellow', D.blacksmith.forgeYellowCost));
+    document.querySelectorAll('[data-forge-decompose]').forEach((btn) =>
+      btn.addEventListener('click', () => manualDecompose(Number(btn.dataset.forgeDecompose))));
+    document.querySelectorAll('[data-reroll]').forEach((btn) => btn.addEventListener('click', () => {
+      const it = S.loot[Number(btn.dataset.reroll)]; if (!it) return;
+      if (S.materials < D.blacksmith.rerollCost) { toast('鍛造材料不足，洗煉需要 ' + D.blacksmith.rerollCost); return; }
+      S.materials -= D.blacksmith.rerollCost;
+      it.affixes = rollAffixes(it.rarity);
+      it.rollPct = Math.round(it.affixes.reduce((sum, a) => sum + a.roll, 0) / it.affixes.length);
+      toast('洗煉完成：' + it.name + '（' + itemRollText(it) + '）');
+      log('鐵匠洗煉：' + it.name + '（' + itemDetailText(it) + '）');
+      save(false); refreshUI(); showBlacksmith();
+    }));
+  }
+
+  function basicAttack() {
+    if (!S.created || player.atkCd > 0) return;
+    player.atkCd = S.weapon === 'greatsword' ? 0.58 : 0.42; player.swingT = 0.18;
+    behaviorGain('str', 0.7);
+    const target = nearestMonster(S.weapon === 'greatsword' ? 118 : 96, false);
+    effects.push({ type: 'slash', x: player.x + player.face * 34, y: player.y, r: S.weapon === 'greatsword' ? 58 : 42, t: 0, color: weaponColor(), face: player.face });
+    if (!target) return;
+    player.face = target.x >= player.x ? 1 : -1;
+    damageMonster(target, derived().attack * rand(0.95, 1.15), { canCrit: true, color: weaponColor(), actionId: ++actionSeq });
+    refreshUI();
+  }
+  function castSkill() {
+    if (!S.created || player.skillCd > 0) return;
+    const cost = 10;
+    if (player.mp < cost) { toast('MP 不足，藍水系統偵測或手動補給'); return; }
+    player.mp -= cost; player.skillCd = 0.9; player.swingT = 0.28; S.skillCasts++;
+    const actionId = ++actionSeq;
+    behaviorGain('int', 0.8); behaviorGain('spi', 0.5);
+    const target = nearestMonster(360, true);
+    const color = weaponColor();
+    effects.push({ type: 'quake', x: target ? target.x : player.x + player.face * 90, y: target ? target.y : player.y, r: 24, t: 0, color });
+    if (!target) { refreshUI(); return; }
+    player.face = target.x >= player.x ? 1 : -1;
+    const isCrit = Math.random() < derived().crit;
+    damageMonster(target, skillDamage(isCrit), { canCrit: false, critApplied: true, applyElements: true, lifesteal: true, color, actionId });
+    if (hasSupport('chain')) {
+      const others = monsters.filter((m) => m !== target && Math.hypot(m.x - target.x, m.y - target.y) < 190).slice(0, 2);
+      others.forEach((m) => {
+        effects.push({ type: 'beam', x: target.x, y: target.y, x2: m.x, y2: m.y, t: 0, color: '#7dd7ff' });
+        damageMonster(m, skillDamage(false) * 0.55, { canCrit: true, applyElements: true, lifesteal: true, color: '#7dd7ff', actionId });
+      });
+    }
+    if (hasSupport('split')) {
+      for (let i = 0; i < 3; i++) {
+        const angle = Math.atan2(target.y - player.y, target.x - player.x) + (i - 1) * 0.28;
+        projectiles.push({ friendly: true, x: player.x, y: player.y - 8, vx: Math.cos(angle) * 430, vy: Math.sin(angle) * 430, r: 7, dmg: skillDamage(false) * 0.38, color, t: 0, actionId });
+      }
+    }
+    save(false); refreshUI();
+  }
+  function hurtPlayer(raw, source) {
+    if (!inMap || player.hp <= 0) return;
+    let dmg = Math.max(1, raw - derived().defence * 0.45);
+    const eliteNear = monsters.some((m) => m.role === 'elite' && dist(player, m) < 150);
+    if (eliteNear) dmg *= 1.12;
+    if (player.shield > 0) { const absorbed = Math.min(player.shield, dmg * 0.65); player.shield -= absorbed; dmg -= absorbed; }
+    player.hp -= dmg; player.hurtT = 0.18; behaviorGain('vit', 1);
+    floater(player.x, player.y - 46, '-' + Math.round(dmg), '#ff8f7d');
+    if (source) log(source + ' 造成 ' + Math.round(dmg) + ' 傷害');
+    if (player.hp <= 0) finishMap(false);
+    refreshUI();
+  }
+  function drinkPotion(kind, manual) {
+    if (player.potionCd > 0 && !manual) return false;
+    const d = derived();
+    if (kind === 'hp') {
+      if (S.hpPotions <= 0 || player.hp >= d.maxHp) return false;
+      S.hpPotions--; player.hp = clamp(player.hp + d.maxHp * 0.45, 0, d.maxHp);
+      floater(player.x, player.y - 52, '紅水 +' + Math.round(d.maxHp * 0.45), '#ff7d8a');
+    } else {
+      if (S.mpPotions <= 0 || player.mp >= d.maxMp) return false;
+      S.mpPotions--; player.mp = clamp(player.mp + d.maxMp * 0.55, 0, d.maxMp);
+      floater(player.x, player.y - 52, '藍水 +' + Math.round(d.maxMp * 0.55), '#7db7ff');
+    }
+    player.potionCd = 1.1; behaviorGain('spi', 0.4);
+    toast((manual ? '手動' : '系統偵測自動') + '喝' + (kind === 'hp' ? '紅水' : '藍水'));
+    save(false); refreshUI(); return true;
+  }
+  function autoPotionCheck() {
+    if (!inMap || player.potionCd > 0) return;
+    const d = derived();
+    if (player.hp / d.maxHp * 100 <= S.hpThreshold) drinkPotion('hp', false);
+    else if (player.mp / d.maxMp * 100 <= S.mpThreshold) drinkPotion('mp', false);
+  }
+  function finishMap(cleared) {
+    if (!inMap) return;
+    drops.slice().forEach((drop) => pickupDrop(drop));
+    inMap = false; auto = false;
+    if (cleared) { S.clears++; S.coins += 80; } else { S.deaths++; }
+    const topElement = Object.keys(S.elementUse).sort((a, b) => S.elementUse[b] - S.elementUse[a])[0];
+    const ad = mapAdaptation || computeAdaptation();
+    const resistText = ['fire', 'poison', 'ice'].map((el) => ({ fire: '抗火', poison: '抗毒', ice: '抗冰' }[el]) + Math.round(elementResist(el) * 100) + '%').join('、');
+    const evo = '本輪適應倍率（遇強則強／遇弱則弱）：玩家戰力指數 ' + ad.power.toFixed(2) + '，怪物血量x' + ad.hp.toFixed(2) + '、攻擊x' + ad.atk.toFixed(2) + '、防禦x' + ad.def.toFixed(2) + '（縮放小於你的成長，變強仍打得較快）。' +
+      '<br>怪物屬性抗性：' + resistText + '。' +
+      (S.elementUse[topElement] > 0
+        ? '你常用' + ({ fire: '火焰', poison: '劇毒', ice: '寒冰' }[topElement]) + '，換未常用屬性即可解除對應抗性壓制。'
+        : '試著鑲火焰／劇毒／寒冰輔助，怪物會記得你的屬性流派。');
+    const hitRows = Object.keys(ROLE_NAMES).filter((role) => mapHitStats[role]).map((role) => {
+      const hs = mapHitStats[role];
+      return '<div>' + ROLE_NAMES[role] + ' x' + hs.count + '｜預期約 ' + (hs.expected / hs.count).toFixed(1) + ' 下｜實際平均 ' + (hs.actual / hs.count).toFixed(1) + ' 下</div>';
+    }).join('');
+    const hitTotals = Object.values(mapHitStats).reduce((a, hs) => ({ count: a.count + hs.count, expected: a.expected + hs.expected, actual: a.actual + hs.actual }), { count: 0, expected: 0, actual: 0 });
+    const hitHtml = hitTotals.count
+      ? '<h3>預期下數 vs 實際下數</h3><div class="reportLoot">' + hitRows +
+        '<div><b>全體平均｜預期約 ' + (hitTotals.expected / hitTotals.count).toFixed(1) + ' 下｜實際平均 ' + (hitTotals.actual / hitTotals.count).toFixed(1) + ' 下</b></div></div>' +
+        '<p class="muted">下數 = 玩家動作數（普攻/裂地斬各算一下，同招連鎖分裂持續傷害不重複計）。血量以預期下數地板錨定，不再只乘適應倍率。</p>'
+      : '';
+    const lootHtml = mapLoot.length
+      ? mapLoot.map((it) => '<div>' + itemLineHtml(it) + '</div>').join('')
+      : '<div class="muted">本輪沒有裝備掉落。</div>';
+    showModal('<h2>戰鬥結算報告</h2><p>' + (cleared ? '清圖成功，普通地圖完成。困難仍是原型鎖定，正式版通關後解鎖。' : '你倒下了，回村休整。掉落保留，不扣經驗（原型規則）。') + '</p>' +
+      '<p>擊殺 ' + mapKills + '｜怪物法師擊殺累計 ' + S.mageKills + '｜裂地斬熟練 ' + S.skillCasts + ' 次｜金幣 ' + S.coins + '｜鍛造材料 ' + S.materials + '</p>' +
+      '<h3>本輪戰利品（全部進背包，未自動分解）</h3><p>' + allSetProgressText() + '<br>' + setProgressText() + '</p><div class="reportLoot">' + lootHtml + '</div>' + hitHtml + '<p>' + evo + '</p>',
+      '<button id="reportVillage" type="button" class="primary modalBigBtn">回村莊</button><button id="reportAgain" type="button" class="modalBigBtn">再刷一次</button>');
+    monsters = []; projectiles = []; drops = [];
+    resetPlayer(true); objective('村莊：找傳送商人再刷普通，找鐵匠處理白胚子，或在右側面板換 1帶4 搭配。');
+    $('reportVillage').addEventListener('click', hideModal);
+    $('reportAgain').addEventListener('click', () => { hideModal(); startMap(); });
+    save(false); refreshUI();
+  }
+
+  function update(dt) {
+    player.atkCd = Math.max(0, player.atkCd - dt); player.skillCd = Math.max(0, player.skillCd - dt);
+    player.potionCd = Math.max(0, player.potionCd - dt); player.hurtT = Math.max(0, player.hurtT - dt); player.swingT = Math.max(0, player.swingT - dt);
+    const d = derived();
+    player.mp = clamp(player.mp + dt * (1.2 + S.stats.spi * 0.08), 0, d.maxMp);
+    player.shield = clamp(player.shield + dt * 0.7, 0, d.maxShield);
+
+    let mx = joy.x, my = joy.y;
+    if (keys.arrowleft || keys.a) mx -= 1; if (keys.arrowright || keys.d) mx += 1;
+    if (keys.arrowup || keys.w) my -= 1; if (keys.arrowdown || keys.s) my += 1;
+    if (auto && inMap && monsters.length) {
+      const target = nearestMonster(9999, true);
+      if (target) {
+        const dd = dist(player, target);
+        if (dd > (S.weapon === 'greatsword' ? 92 : 76)) { mx = (target.x - player.x) / dd; my = (target.y - player.y) / dd; }
+        else { mx = 0; my = 0; if (player.skillCd <= 0 && player.mp >= 10) castSkill(); else basicAttack(); }
+      }
+    } else if (moveTarget && Math.abs(mx) + Math.abs(my) < 0.05) {
+      const dd = Math.hypot(moveTarget.x - player.x, moveTarget.y - player.y);
+      if (dd < 8) moveTarget = null; else { mx = (moveTarget.x - player.x) / dd; my = (moveTarget.y - player.y) / dd; }
+    }
+    const len = Math.hypot(mx, my);
+    if (len > 0.05 && S.created) {
+      const slow = monsters.some((m) => m.role === 'elite' && dist(player, m) < 145) ? 0.78 : 1;
+      player.x = clamp(player.x + mx / Math.max(1, len) * d.speed * slow * dt, 36, W - 36);
+      player.y = clamp(player.y + my / Math.max(1, len) * d.speed * slow * dt, 92, H - 42);
+      if (Math.abs(mx) > 0.1) player.face = mx > 0 ? 1 : -1;
+      behaviorGain('dex', dt * 0.55);
+    }
+
+    monsters.slice().forEach((m) => {
+      m.hitT = Math.max(0, m.hitT - dt); m.atkCd -= dt; m.buffCd -= dt; m.buffT = Math.max(0, m.buffT - dt);
+      m.dotT += dt;
+      if (m.dotT >= 0.5) {
+        m.dotT = 0;
+        ['fire', 'poison'].forEach((el) => {
+          if (m.dot[el] > 0) { m.dot[el] -= 0.5; damageMonster(m, derived().attack * 0.16, { element: el, color: el === 'fire' ? '#ff7a2f' : '#62e66f', actionId: (m.dotAction || {})[el] }); }
+        });
+        if (m.dot.ice > 0) m.dot.ice -= 0.5;
+      }
+      if (!monsters.includes(m)) return;
+      const dd = dist(player, m);
+      const speedMul = (m.dot.ice > 0 ? 0.55 : 1) * (m.buffT > 0 ? 1.12 : 1);
+      if (m.role === 'mage') {
+        if (dd < 250) { m.x = clamp(m.x + (m.x - player.x) / Math.max(1, dd) * m.speed * speedMul * dt, 60, W - 50); m.y = clamp(m.y + (m.y - player.y) / Math.max(1, dd) * m.speed * speedMul * dt, 92, H - 50); }
+        if (m.buffCd <= 0) {
+          m.buffCd = 3.2;
+          monsters.forEach((ally) => { if (ally !== m) { ally.buffT = 4; ally.buffStacks++; ally.shield = Math.min(45, ally.shield + 12); } });
+          effects.push({ type: 'ring', x: m.x, y: m.y, r: 18, t: 0, color: '#c792ff' });
+          floater(m.x, m.y - 44, '群體增益！先殺法師', '#e3b3ff');
+          log('怪物法師施放群體增益：友軍攻擊／速度／護盾提升');
+        }
+      } else if (m.role === 'ranged') {
+        if (dd < 230) { m.x -= (player.x - m.x) / Math.max(1, dd) * m.speed * speedMul * dt; m.y -= (player.y - m.y) / Math.max(1, dd) * m.speed * speedMul * dt; }
+        else if (dd > 330) { m.x += (player.x - m.x) / dd * m.speed * speedMul * dt; m.y += (player.y - m.y) / dd * m.speed * speedMul * dt; }
+        m.x = clamp(m.x, 50, W - 45); m.y = clamp(m.y, 92, H - 45);
+        if (m.atkCd <= 0 && dd < 390) {
+          m.atkCd = 1.55;
+          projectiles.push({ friendly: false, x: m.x, y: m.y, vx: (player.x - m.x) / dd * 285, vy: (player.y - m.y) / dd * 285, r: 6, dmg: m.atk * (m.buffT > 0 ? 1.25 : 1), color: '#b7d977', t: 0 });
+        }
+      } else {
+        const range = m.r + player.r + 8;
+        if (dd > range) { m.x += (player.x - m.x) / dd * m.speed * speedMul * dt; m.y += (player.y - m.y) / dd * m.speed * speedMul * dt; }
+        else if (m.atkCd <= 0) { m.atkCd = m.role === 'boss' ? 1.05 : 1.25; hurtPlayer(m.atk * (m.buffT > 0 ? 1.28 : 1), m.name); }
+        if (m.role === 'boss' && !m.summoned && m.hp < m.maxHp * 0.55) {
+          m.summoned = true; spawnMonster('front', 1); spawnMonster('mage', 4);
+          toast('小王召喚群落，怪物法師進場'); log('小王半血召喚前排與怪物法師');
+        }
+      }
+    });
+
+    projectiles = projectiles.filter((p) => {
+      p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.x < -30 || p.x > W + 30 || p.y < 40 || p.y > H + 30 || p.t > 2.2) return false;
+      if (p.friendly) {
+        const hit = monsters.find((m) => Math.hypot(m.x - p.x, m.y - p.y) < m.r + p.r);
+        if (hit) { damageMonster(hit, p.dmg, { canCrit: true, applyElements: true, lifesteal: true, color: p.color, actionId: p.actionId }); return false; }
+      } else if (Math.hypot(player.x - p.x, player.y - p.y) < player.r + p.r) {
+        hurtPlayer(p.dmg, '遠程腐弓手'); return false;
+      }
+      return true;
+    });
+    drops = drops.filter((drop) => {
+      drop.t += dt;
+      const autoPickup = drop.item.rarity === 'purple';
+      if ((autoPickup && drop.t > 0.45) || dist(player, drop) < 44) { pickupDrop(drop); return false; }
+      return drop.t < 45;
+    });
+    effects = effects.filter((e) => { e.t += dt; return e.t < 0.55; });
+    floaters = floaters.filter((f) => { f.t += dt; f.y -= dt * 34; return f.t < 1.05; });
+    autoPotionCheck();
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function seeded(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function drawBackground() {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    if (inMap) { grad.addColorStop(0, '#14101d'); grad.addColorStop(0.5, '#201713'); grad.addColorStop(1, '#0c0a0f'); }
+    else { grad.addColorStop(0, '#1c2738'); grad.addColorStop(0.45, '#33301f'); grad.addColorStop(1, '#171208'); }
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    if (!inMap) {
+      // 村莊：遠景建築輪廓（屋頂、亮窗），不是黑塔柱子
+      for (let i = 0; i < 7; i++) {
+        const bx = i * 145 - 30, bw = 118, bh = 86 + seeded(i) * 46, by = 196 - bh;
+        ctx.fillStyle = i % 2 ? '#23202a' : '#2a2430';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = '#3a2a20';
+        ctx.beginPath(); ctx.moveTo(bx - 10, by + 4); ctx.lineTo(bx + bw / 2, by - 38 - seeded(i + 9) * 16); ctx.lineTo(bx + bw + 10, by + 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,196,92,0.85)';
+        for (let wI = 0; wI < 4; wI++) {
+          if (seeded(i * 10 + wI) > 0.35) ctx.fillRect(bx + 14 + wI * 26, by + 22 + (wI % 2) * 26, 11, 14);
+        }
+        ctx.fillStyle = '#17130f'; ctx.fillRect(bx + bw / 2 - 11, by + bh - 34, 22, 34);
+      }
+      // 地面石板紋理
+      for (let i = 0; i < 90; i++) {
+        const gx = seeded(i + 100) * W, gy = 215 + seeded(i + 200) * (H - 225);
+        ctx.fillStyle = 'rgba(255,240,200,' + (0.03 + seeded(i) * 0.05) + ')';
+        ctx.beginPath(); ctx.ellipse(gx, gy, 16 + seeded(i + 300) * 26, 5 + seeded(i + 400) * 6, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      // 傳送陣光圈＋符文刻痕
+      const px = 735, py = 372, pulse = 0.75 + Math.sin(performance.now() / 420) * 0.25;
+      ctx.save();
+      ctx.fillStyle = 'rgba(150,90,255,' + (0.10 * pulse) + ')';
+      ctx.beginPath(); ctx.ellipse(px, py, 118, 34, 0, 0, Math.PI * 2); ctx.fill();
+      [118, 92, 62].forEach((r, ri) => {
+        ctx.strokeStyle = 'rgba(199,146,255,' + (0.85 - ri * 0.2) * pulse + ')'; ctx.lineWidth = 3 - ri * 0.6;
+        ctx.beginPath(); ctx.ellipse(px, py, r, r * 0.29, 0, 0, Math.PI * 2); ctx.stroke();
+      });
+      ctx.strokeStyle = 'rgba(227,179,255,0.8)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2 + performance.now() / 4000;
+        const rx = px + Math.cos(a) * 104, ry = py + Math.sin(a) * 30;
+        ctx.beginPath(); ctx.moveTo(rx, ry - 5); ctx.lineTo(rx + 4, ry + 5); ctx.lineTo(rx - 4, ry + 5); ctx.closePath(); ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // 地牢：石磚牆、火把光暈、地面裂紋
+      ctx.fillStyle = '#1a1622'; ctx.fillRect(0, 52, W, 118);
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 52); ctx.lineTo(x, 170); ctx.stroke(); }
+      for (let y = 82; y < 170; y += 30) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      [130, 480, 830].forEach((tx, i) => {
+        const fl = 0.8 + Math.sin(performance.now() / 130 + i * 2) * 0.2;
+        const glow = ctx.createRadialGradient(tx, 108, 4, tx, 108, 95 * fl);
+        glow.addColorStop(0, 'rgba(255,170,60,0.5)'); glow.addColorStop(1, 'rgba(255,120,30,0)');
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(tx, 108, 95 * fl, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4a3220'; ctx.fillRect(tx - 3, 108, 6, 30);
+        ctx.fillStyle = '#ffb84d'; ctx.beginPath(); ctx.ellipse(tx, 100, 7, 13 * fl, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.ellipse(tx, 103, 3.5, 7 * fl, 0, 0, Math.PI * 2); ctx.fill();
+      });
+      for (let i = 0; i < 70; i++) {
+        const gx = seeded(i + 500) * W, gy = 185 + seeded(i + 600) * (H - 200);
+        ctx.fillStyle = 'rgba(200,180,150,' + (0.02 + seeded(i) * 0.045) + ')';
+        ctx.beginPath(); ctx.ellipse(gx, gy, 20 + seeded(i + 700) * 34, 6 + seeded(i + 800) * 7, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) {
+        let cx = seeded(i + 900) * W, cy = 230 + seeded(i + 950) * 260;
+        ctx.beginPath(); ctx.moveTo(cx, cy);
+        for (let s = 0; s < 4; s++) { cx += (seeded(i * 4 + s) - 0.5) * 60; cy += seeded(i * 7 + s) * 22; ctx.lineTo(cx, cy); }
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(244,201,93,0.95)'; ctx.font = '700 15px sans-serif'; ctx.textAlign = 'left';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+    ctx.fillText(inMap ? '普通・灰燼地牢一層' : '村莊・傳送陣', 16, 88);
+    ctx.shadowBlur = 0;
+    if (!inMap) { drawBlacksmith(); drawMerchant(); }
+  }
+  function drawMerchant() {
+    const x = 735, y = 320;
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(0, 46, 34, 9, 0, 0, Math.PI * 2); ctx.fill();
+    // 長袍（漸層＋金邊）
+    const robe = ctx.createLinearGradient(0, -20, 0, 46);
+    robe.addColorStop(0, '#5b3596'); robe.addColorStop(1, '#2d1850');
+    ctx.fillStyle = robe;
+    ctx.beginPath(); ctx.moveTo(-16, -20); ctx.lineTo(16, -20); ctx.lineTo(26, 46); ctx.lineTo(-26, 46); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#d9b45b'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-26, 46); ctx.lineTo(26, 46); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, 44); ctx.stroke();
+    // 袖子與手
+    ctx.fillStyle = '#4b2a78';
+    ctx.beginPath(); ctx.moveTo(-16, -14); ctx.lineTo(-34, 16); ctx.lineTo(-22, 22); ctx.lineTo(-10, 2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(16, -14); ctx.lineTo(32, 8); ctx.lineTo(24, 16); ctx.lineTo(10, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e8c39a'; ctx.beginPath(); ctx.arc(29, 12, 6, 0, Math.PI * 2); ctx.fill();
+    // 臉、鬍子、尖帽
+    ctx.beginPath(); ctx.arc(0, -34, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#cfd4dc';
+    ctx.beginPath(); ctx.moveTo(-11, -26); ctx.quadraticCurveTo(0, 2, 11, -26); ctx.quadraticCurveTo(0, -18, -11, -26); ctx.fill();
+    ctx.fillStyle = '#241a2e'; ctx.beginPath(); ctx.arc(-5, -37, 2, 0, Math.PI * 2); ctx.arc(5, -37, 2, 0, Math.PI * 2); ctx.fill();
+    const hat = ctx.createLinearGradient(0, -84, 0, -42);
+    hat.addColorStop(0, '#3d2270'); hat.addColorStop(1, '#241040');
+    ctx.fillStyle = hat;
+    ctx.beginPath(); ctx.moveTo(-25, -44); ctx.quadraticCurveTo(-4, -66, 6, -86); ctx.quadraticCurveTo(12, -64, 25, -44); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d9b45b'; ctx.fillRect(-25, -47, 50, 5);
+    ctx.beginPath(); ctx.arc(6, -86, 4, 0, Math.PI * 2); ctx.fill();
+    // 法杖＋水晶光暈
+    ctx.strokeStyle = '#8a6a35'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(34, 44); ctx.lineTo(44, -54); ctx.stroke();
+    const og = ctx.createRadialGradient(45, -62, 2, 45, -62, 26);
+    og.addColorStop(0, 'rgba(227,179,255,0.9)'); og.addColorStop(1, 'rgba(160,90,255,0)');
+    ctx.fillStyle = og; ctx.beginPath(); ctx.arc(45, -62, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e3b3ff';
+    ctx.beginPath(); ctx.moveTo(45, -74); ctx.lineTo(53, -62); ctx.lineTo(45, -50); ctx.lineTo(37, -62); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '700 14px sans-serif'; ctx.textAlign = 'center';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText('傳送商人', 0, -96); ctx.shadowBlur = 0;
+    ctx.font = '12px sans-serif'; ctx.fillStyle = '#e8dcc0'; ctx.fillText('點我選難度', 0, 66);
+    ctx.restore();
+  }
+  function drawBlacksmith() {
+    const x = 500, y = 330;
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(0, 46, 42, 10, 0, 0, Math.PI * 2); ctx.fill();
+    // 鍛造棚與火爐
+    ctx.fillStyle = '#3a2a20'; ctx.fillRect(-52, -58, 8, 96); ctx.fillRect(44, -58, 8, 96);
+    ctx.fillStyle = '#5a4030'; ctx.beginPath(); ctx.moveTo(-64, -56); ctx.lineTo(0, -88); ctx.lineTo(64, -56); ctx.closePath(); ctx.fill();
+    const fire = ctx.createRadialGradient(-30, 18, 3, -30, 18, 34);
+    fire.addColorStop(0, 'rgba(255,190,80,0.95)'); fire.addColorStop(1, 'rgba(255,90,30,0)');
+    ctx.fillStyle = fire; ctx.beginPath(); ctx.arc(-30, 18, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2c2c34'; roundRect(-46, 8, 32, 30, 5); ctx.fill();
+    ctx.fillStyle = '#ffb84d'; ctx.beginPath(); ctx.ellipse(-30, 20, 8, 12, 0, 0, Math.PI * 2); ctx.fill();
+    // 鐵砧
+    ctx.fillStyle = '#596273'; ctx.fillRect(8, 18, 42, 10); ctx.fillRect(22, 28, 14, 14);
+    ctx.beginPath(); ctx.moveTo(50, 18); ctx.lineTo(66, 23); ctx.lineTo(50, 28); ctx.closePath(); ctx.fill();
+    // 鐵匠（圍裙＋鎚子）
+    ctx.fillStyle = '#6b4a2f'; ctx.beginPath(); ctx.moveTo(-8, -18); ctx.lineTo(14, -18); ctx.lineTo(18, 40); ctx.lineTo(-12, 40); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3d3d46'; ctx.fillRect(-6, -14, 18, 42);
+    ctx.fillStyle = '#e8c39a'; ctx.beginPath(); ctx.arc(3, -32, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#241a12'; ctx.beginPath(); ctx.arc(3, -38, 14, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#8a6a35'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(14, -8); ctx.lineTo(34, -30); ctx.stroke();
+    ctx.fillStyle = '#9aa3ad'; ctx.fillRect(28, -42, 18, 12);
+    ctx.fillStyle = '#fff'; ctx.font = '700 14px sans-serif'; ctx.textAlign = 'center';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText('鐵匠', 0, -98); ctx.shadowBlur = 0;
+    ctx.font = '12px sans-serif'; ctx.fillStyle = '#e8dcc0'; ctx.fillText('點我分解白胚子／打造', 0, 66);
+    ctx.restore();
+  }
+  function drawKnight() {
+    const color = weaponColor();
+    const bob = Math.sin(performance.now() / 260) * 1.6;
+    ctx.save(); ctx.translate(player.x, player.y + bob); ctx.scale(player.face * 1.38, 1.38); // 騎士放大，披風盔甲更明顯
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(0, 42 - bob, 36, 10, 0, 0, Math.PI * 2); ctx.fill();
+    if (player.hurtT > 0) { ctx.strokeStyle = '#ff6b57'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.stroke(); }
+    // 披風（身後飄動）
+    const sway = Math.sin(performance.now() / 300) * 5;
+    const cape = ctx.createLinearGradient(0, -26, 0, 44);
+    cape.addColorStop(0, '#8a2432'); cape.addColorStop(1, '#4d1220');
+    ctx.fillStyle = cape;
+    ctx.beginPath(); ctx.moveTo(-8, -28); ctx.quadraticCurveTo(-40, -6, -36 + sway, 42);
+    ctx.quadraticCurveTo(-20, 34, -12, 44); ctx.quadraticCurveTo(-16, 4, -4, -24); ctx.closePath(); ctx.fill();
+    // 腿甲與戰靴
+    [-13, 6].forEach((lx) => {
+      const leg = ctx.createLinearGradient(lx, 14, lx + 14, 14);
+      leg.addColorStop(0, '#3d4c63'); leg.addColorStop(0.5, '#7d8ea6'); leg.addColorStop(1, '#2c3850');
+      ctx.fillStyle = leg; roundRect(lx, 14, 14, 22, 5); ctx.fill();
+      ctx.fillStyle = '#22293a'; roundRect(lx - 2, 33, 19, 9, 4); ctx.fill();
+      ctx.fillStyle = '#d9b45b'; ctx.fillRect(lx, 20, 14, 3);
+    });
+    // 胸甲（金屬漸層＋中央稜線＋紋章）
+    const armor = ctx.createLinearGradient(-26, 0, 26, 0);
+    armor.addColorStop(0, '#46586f'); armor.addColorStop(0.45, '#aebdd2'); armor.addColorStop(0.62, '#7d8ea6'); armor.addColorStop(1, '#39465c');
+    ctx.fillStyle = armor;
+    ctx.beginPath(); ctx.moveTo(-24, -24); ctx.lineTo(24, -24); ctx.lineTo(19, 16); ctx.lineTo(-19, 16); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(20,26,40,0.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(0, 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-24, -8); ctx.quadraticCurveTo(0, 0, 24, -8); ctx.stroke();
+    ctx.fillStyle = '#d9b45b';
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(6, -7); ctx.lineTo(0, 2); ctx.lineTo(-6, -7); ctx.closePath(); ctx.fill();
+    // 腰帶
+    ctx.fillStyle = '#4a3220'; ctx.fillRect(-20, 13, 40, 7);
+    ctx.fillStyle = '#d9b45b'; ctx.fillRect(-5, 13, 10, 7);
+    // 肩甲
+    [-1, 1].forEach((s) => {
+      const pa = ctx.createRadialGradient(s * 25, -26, 2, s * 25, -22, 17);
+      pa.addColorStop(0, '#c3d0e2'); pa.addColorStop(1, '#46586f');
+      ctx.fillStyle = pa; ctx.beginPath(); ctx.arc(s * 25, -22, 14, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+      ctx.strokeStyle = '#d9b45b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(s * 25, -22, 14, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+    });
+    // 頭盔：盔體、面甲縫、羽飾
+    const helm = ctx.createLinearGradient(-18, 0, 18, 0);
+    helm.addColorStop(0, '#5a6b84'); helm.addColorStop(0.5, '#c9d6e8'); helm.addColorStop(1, '#46586f');
+    ctx.fillStyle = helm;
+    ctx.beginPath(); ctx.arc(0, -38, 18, Math.PI, 0); ctx.lineTo(16, -24); ctx.quadraticCurveTo(0, -18, -16, -24); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#141a26'; roundRect(-11, -40, 22, 5, 2); ctx.fill(); // 眼縫
+    ctx.fillStyle = '#9fd8ff'; ctx.fillRect(-8, -39, 5, 3); ctx.fillRect(3, -39, 5, 3);
+    ctx.strokeStyle = 'rgba(20,26,40,0.5)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, -56); ctx.lineTo(0, -24); ctx.stroke();
+    ctx.fillStyle = '#a32436';
+    ctx.beginPath(); ctx.moveTo(-3, -56); ctx.quadraticCurveTo(-16, -72, -26, -66);
+    ctx.quadraticCurveTo(-14, -58, -4, -50); ctx.closePath(); ctx.fill();
+    // 武器臂＋劍（刃面漸層＋屬性光澤）
+    const swing = player.swingT > 0 ? -1.05 + (0.28 - player.swingT) * 4.6 : 0.3;
+    ctx.save(); ctx.translate(25, -12); ctx.rotate(swing);
+    ctx.fillStyle = '#5a6b84'; roundRect(-5, -5, 16, 11, 5); ctx.fill(); // 臂甲
+    const bladeLen = S.weapon === 'greatsword' ? 78 : 58;
+    const blade = ctx.createLinearGradient(8, 0, 8 + bladeLen, 0);
+    blade.addColorStop(0, '#e8f0fa'); blade.addColorStop(0.55, color); blade.addColorStop(1, '#ffffff');
+    ctx.shadowColor = color; ctx.shadowBlur = 12;
+    ctx.fillStyle = blade;
+    ctx.beginPath(); ctx.moveTo(8, -4); ctx.lineTo(8 + bladeLen - 12, -3); ctx.lineTo(8 + bladeLen, 0);
+    ctx.lineTo(8 + bladeLen - 12, 3); ctx.lineTo(8, 4); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(30,40,60,0.6)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(8 + bladeLen - 10, 0); ctx.stroke();
+    ctx.fillStyle = '#d9b45b'; ctx.fillRect(4, -9, 5, 18); // 護手
+    ctx.fillStyle = '#4a3220'; ctx.fillRect(-6, -3, 11, 6); // 握柄
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(-8, 0, 4, 0, Math.PI * 2); ctx.fill(); // 劍首寶石
+    ctx.restore();
+    // 盾牌（紋章十字＋金邊＋凸面光澤）
+    if (S.weapon === 'shield') {
+      const sh = ctx.createLinearGradient(-44, 0, -8, 0);
+      sh.addColorStop(0, '#2b4a75'); sh.addColorStop(0.5, '#4d7ab5'); sh.addColorStop(1, '#223d63');
+      ctx.fillStyle = sh; ctx.strokeStyle = '#d9b45b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-42, -26); ctx.lineTo(-12, -30); ctx.lineTo(-10, 6);
+      ctx.quadraticCurveTo(-16, 26, -27, 34); ctx.quadraticCurveTo(-38, 26, -42, 6); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e8eef7';
+      ctx.fillRect(-30, -24, 6, 44); ctx.fillRect(-39, -12, 24, 6);
+      ctx.fillStyle = '#d9b45b'; ctx.beginPath(); ctx.arc(-27, -9, 5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+    ctx.fillText((S.name || '騎士') + ' Lv' + S.level, player.x, player.y - 98);
+    ctx.shadowBlur = 0;
+  }
+  function drawMonster(m) {
+    ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1.24, 1.24); // 怪物同步放大比例
+    if (m.role === 'elite') {
+      ctx.fillStyle = 'rgba(255,184,77,0.10)'; ctx.beginPath(); ctx.arc(0, 0, 145, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,184,77,0.55)'; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.arc(0, 0, 145, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (m.role === 'mage') {
+      ctx.strokeStyle = 'rgba(199,146,255,0.85)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, m.r + 14 + Math.sin(performance.now() / 180) * 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(227,179,255,0.4)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, m.r + 22 + Math.sin(performance.now() / 180 + 1) * 3, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(0, m.r + 12, m.r + 4, 9, 0, 0, Math.PI * 2); ctx.fill();
+    const flash = m.hitT > 0;
+    const body = (c1, c2) => { const gr = ctx.createLinearGradient(-m.r, 0, m.r, 0); gr.addColorStop(0, c1); gr.addColorStop(0.5, flash ? '#ffffff' : c2); gr.addColorStop(1, c1); return gr; };
+    const eyes = (ex, ey, col) => {
+      ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 7;
+      ctx.beginPath(); ctx.arc(-ex, ey, 3.2, 0, Math.PI * 2); ctx.arc(ex, ey, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    };
+    if (m.role === 'mage') {
+      // 怪物法師：紫袍、尖帽、法杖水晶
+      ctx.fillStyle = body('#2d1850', '#6b439e');
+      ctx.beginPath(); ctx.moveTo(-13, -16); ctx.lineTo(13, -16); ctx.lineTo(24, 34); ctx.lineTo(-24, 34); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#c792ff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-24, 34); ctx.lineTo(24, 34); ctx.stroke();
+      ctx.fillStyle = flash ? '#fff' : '#8a7a5c'; ctx.beginPath(); ctx.arc(0, -26, 13, 0, Math.PI * 2); ctx.fill();
+      eyes(5, -28, '#e3b3ff');
+      ctx.fillStyle = body('#241040', '#4b2a78');
+      ctx.beginPath(); ctx.moveTo(-19, -34); ctx.quadraticCurveTo(-2, -52, 8, -68); ctx.quadraticCurveTo(13, -50, 19, -34); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#5c4020'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(24, 32); ctx.lineTo(34, -40); ctx.stroke();
+      const og = ctx.createRadialGradient(35, -48, 2, 35, -48, 24);
+      og.addColorStop(0, 'rgba(227,179,255,0.95)'); og.addColorStop(1, 'rgba(160,90,255,0)');
+      ctx.fillStyle = og; ctx.beginPath(); ctx.arc(35, -48, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e3b3ff';
+      ctx.beginPath(); ctx.moveTo(35, -58); ctx.lineTo(42, -48); ctx.lineTo(35, -38); ctx.lineTo(28, -48); ctx.closePath(); ctx.fill();
+    } else if (m.role === 'ranged') {
+      // 遠程腐弓手：兜帽、皮甲、弓與箭
+      ctx.fillStyle = body('#3d4a26', '#7a9a4d');
+      ctx.beginPath(); ctx.moveTo(-15, -14); ctx.lineTo(15, -14); ctx.lineTo(12, 26); ctx.lineTo(-12, 26); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4a3220'; ctx.fillRect(-13, 8, 26, 6);
+      ctx.fillStyle = flash ? '#fff' : '#9ab87a'; ctx.beginPath(); ctx.arc(0, -25, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = body('#2c381c', '#556b35');
+      ctx.beginPath(); ctx.arc(0, -27, 15, Math.PI * 0.95, Math.PI * 2.05); ctx.lineTo(13, -14); ctx.lineTo(-13, -14); ctx.closePath(); ctx.fill();
+      eyes(4.5, -26, '#d8ff7a');
+      ctx.strokeStyle = '#6b4a1f'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(-24, 0, 24, -1.25, 1.25); ctx.stroke();
+      ctx.strokeStyle = 'rgba(240,240,220,0.8)'; ctx.lineWidth = 1.5;
+      const bowTop = { x: -24 + Math.cos(-1.25) * 24, y: Math.sin(-1.25) * 24 };
+      const bowBot = { x: -24 + Math.cos(1.25) * 24, y: Math.sin(1.25) * 24 };
+      ctx.beginPath(); ctx.moveTo(bowTop.x, bowTop.y); ctx.lineTo(bowBot.x, bowBot.y); ctx.stroke();
+      ctx.strokeStyle = '#c9b48a'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-34, 0); ctx.stroke();
+      ctx.fillStyle = '#d8e2ee';
+      ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(-32, -4); ctx.lineTo(-32, 4); ctx.closePath(); ctx.fill();
+    } else {
+      // 前排骸兵／精英／小王：盔甲軀幹、頭盔或王冠、武器
+      const boss = m.role === 'boss', elite = m.role === 'elite';
+      if (boss) { // 小王披風
+        const cp = ctx.createLinearGradient(0, -30, 0, 48);
+        cp.addColorStop(0, '#5c1620'); cp.addColorStop(1, '#2c0a12');
+        ctx.fillStyle = cp;
+        ctx.beginPath(); ctx.moveTo(-20, -30); ctx.quadraticCurveTo(-52, 0, -46, 48);
+        ctx.lineTo(46, 48); ctx.quadraticCurveTo(52, 0, 20, -30); ctx.closePath(); ctx.fill();
+      }
+      const c1 = boss ? '#5c2a26' : elite ? '#6b4d1f' : '#4d565f';
+      const c2 = boss ? '#c25a4a' : elite ? '#e0a84d' : '#9aa3ad';
+      ctx.fillStyle = body(c1, c2);
+      ctx.beginPath(); ctx.moveTo(-m.r * 0.85, -m.r * 0.55); ctx.lineTo(m.r * 0.85, -m.r * 0.55);
+      ctx.lineTo(m.r * 0.7, m.r * 1.05); ctx.lineTo(-m.r * 0.7, m.r * 1.05); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(15,12,10,0.5)'; ctx.lineWidth = 1.5;
+      for (let i = 1; i <= 3; i++) { const ry = -m.r * 0.55 + i * m.r * 0.4; ctx.beginPath(); ctx.moveTo(-m.r * 0.8, ry); ctx.quadraticCurveTo(0, ry + 6, m.r * 0.8, ry); ctx.stroke(); }
+      // 肩甲尖刺
+      [-1, 1].forEach((s) => {
+        ctx.fillStyle = body(c1, c2);
+        ctx.beginPath(); ctx.arc(s * m.r * 0.88, -m.r * 0.5, m.r * 0.42, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+        ctx.fillStyle = '#d8dee8';
+        ctx.beginPath(); ctx.moveTo(s * m.r * 1.05, -m.r * 0.72); ctx.lineTo(s * m.r * 1.28, -m.r * 1.05); ctx.lineTo(s * m.r * 0.82, -m.r * 0.85); ctx.closePath(); ctx.fill();
+      });
+      // 頭：骷髏臉／精英頭盔／小王角盔
+      ctx.fillStyle = flash ? '#fff' : (boss ? '#8a5a4a' : '#cfd4c8');
+      ctx.beginPath(); ctx.arc(0, -m.r * 0.92, m.r * 0.52, 0, Math.PI * 2); ctx.fill();
+      eyes(m.r * 0.2, -m.r * 0.95, boss ? '#ff5a3d' : elite ? '#ffb84d' : '#b7ff7d');
+      ctx.strokeStyle = 'rgba(20,18,14,0.7)'; ctx.lineWidth = 1.5;
+      for (let tI = -1; tI <= 1; tI++) { ctx.beginPath(); ctx.moveTo(tI * 6, -m.r * 0.62); ctx.lineTo(tI * 6, -m.r * 0.5); ctx.stroke(); }
+      if (elite || boss) {
+        ctx.fillStyle = '#d9b45b';
+        ctx.beginPath();
+        ctx.moveTo(-m.r * 0.55, -m.r * 1.28); ctx.lineTo(-m.r * 0.4, -m.r * 1.62); ctx.lineTo(-m.r * 0.14, -m.r * 1.34);
+        ctx.lineTo(0, -m.r * 1.7); ctx.lineTo(m.r * 0.14, -m.r * 1.34); ctx.lineTo(m.r * 0.4, -m.r * 1.62);
+        ctx.lineTo(m.r * 0.55, -m.r * 1.28); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = boss ? '#ff5a3d' : '#c792ff';
+        ctx.beginPath(); ctx.arc(0, -m.r * 1.36, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      if (boss) { // 雙角
+        ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        [-1, 1].forEach((s) => { ctx.beginPath(); ctx.moveTo(s * m.r * 0.45, -m.r * 1.15); ctx.quadraticCurveTo(s * m.r * 0.95, -m.r * 1.35, s * m.r * 0.9, -m.r * 1.75); ctx.stroke(); });
+      }
+      // 武器：前排鏽劍、精英金斧、小王巨劍
+      ctx.save(); ctx.translate(-m.r * 0.95, -m.r * 0.1); ctx.rotate(0.7);
+      if (elite) {
+        ctx.strokeStyle = '#6b4a1f'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, -34); ctx.stroke();
+        ctx.fillStyle = '#e8c96a';
+        ctx.beginPath(); ctx.moveTo(0, -38); ctx.quadraticCurveTo(-26, -30, -24, -8); ctx.quadraticCurveTo(-12, -16, 0, -14); ctx.closePath(); ctx.fill();
+      } else {
+        const wl = boss ? 64 : 40;
+        const bl = ctx.createLinearGradient(0, 0, 0, -wl);
+        bl.addColorStop(0, boss ? '#ffb0a0' : '#aeb9c6'); bl.addColorStop(1, '#f2f6fb');
+        if (boss) { ctx.shadowColor = '#ff6b57'; ctx.shadowBlur = 10; }
+        ctx.fillStyle = bl;
+        ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-3, -wl + 10); ctx.lineTo(0, -wl); ctx.lineTo(3, -wl + 10); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#d9b45b'; ctx.fillRect(-10, 0, 20, 4);
+        ctx.fillStyle = '#4a3220'; ctx.fillRect(-2.5, 4, 5, 12);
+      }
+      ctx.restore();
+    }
+    if (m.shield > 0) { ctx.strokeStyle = 'rgba(125,215,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, m.r + 9, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore();
+    const w = Math.max(62, m.r * 2.3);
+    ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(m.x - w / 2, m.y - m.r * 1.24 - 48, w, 8);
+    ctx.fillStyle = m.role === 'mage' ? '#c792ff' : '#e5483d'; ctx.fillRect(m.x - w / 2, m.y - m.r * 1.24 - 48, w * clamp(m.hp / m.maxHp, 0, 1), 8);
+    ctx.fillStyle = '#fff'; ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+    ctx.fillText(m.name + ' Lv' + (m.monsterLevel || '?') + (m.buffT > 0 ? ' 增益x' + m.buffStacks : ''), m.x, m.y - m.r * 1.24 - 54);
+    const rl2 = resistLabel();
+    if (rl2) { ctx.fillStyle = '#ffb84d'; ctx.font = '700 11px sans-serif'; ctx.fillText(rl2, m.x, m.y + m.r * 1.24 + 30); }
+    if (m.role === 'mage') { ctx.fillStyle = '#e3b3ff'; ctx.font = '700 12px sans-serif'; ctx.fillText('優先擊殺', m.x, m.y + m.r * 1.24 + (rl2 ? 46 : 30)); }
+    ctx.shadowBlur = 0;
+  }
+  function draw() {
+    drawBackground();
+    drops.forEach((drop) => {
+      const pulse = 0.72 + Math.sin(performance.now() / 160 + drop.x) * 0.22;
+      const fullBeamH = drop.item.rarity === 'gold' ? 235 : drop.item.rarity === 'orange' ? 210 : drop.item.rarity === 'purple' ? 175 : drop.item.rarity === 'green' ? 145 : 118;
+      const showBeam = S.beamFilterColors[drop.item.rarity] !== false; // 勾選只控制光柱顯示，不影響拾取/分解
+      const beamH = showBeam ? fullBeamH : 34;
+      ctx.save();
+      if (!showBeam) ctx.globalAlpha = 0.25;
+      const beam = ctx.createLinearGradient(0, drop.y - beamH, 0, drop.y);
+      beam.addColorStop(0, 'rgba(255,255,255,0)');
+      beam.addColorStop(0.55, drop.item.color);
+      beam.addColorStop(1, drop.item.color);
+      ctx.globalAlpha = pulse; ctx.fillStyle = beam;
+      ctx.shadowColor = drop.item.color; ctx.shadowBlur = 18;
+      ctx.fillRect(drop.x - 4, drop.y - beamH, 8, beamH);
+      ctx.globalAlpha = pulse * 0.35;
+      ctx.fillRect(drop.x - 13, drop.y - beamH * 0.82, 26, beamH * 0.82);
+      ctx.globalAlpha = pulse; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.ellipse(drop.x, drop.y, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      // 地面裝備菱形圖示
+      ctx.save(); ctx.translate(drop.x, drop.y - 12);
+      ctx.fillStyle = drop.item.color; ctx.shadowColor = drop.item.color; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(9, 0); ctx.lineTo(0, 11); ctx.lineTo(-9, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.5, 0); ctx.lineTo(0, 6); ctx.lineTo(-4.5, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = drop.item.color; ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText(drop.item.rarityName + ' ' + drop.item.name, drop.x, drop.y - beamH - 8);
+      ctx.shadowBlur = 0;
+    });
+    monsters.slice().sort((a, b) => a.y - b.y).forEach(drawMonster);
+    if (S.created) drawKnight();
+    projectiles.forEach((p) => { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); });
+    effects.forEach((e) => {
+      const a = 1 - e.t / 0.55; ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = e.color; ctx.lineWidth = 4;
+      if (e.type === 'beam') { ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x2, e.y2); ctx.stroke(); }
+      else if (e.type === 'slash') { ctx.beginPath(); ctx.arc(e.x, e.y, e.r, e.face > 0 ? -1 : 2.1, e.face > 0 ? 1 : 4.2); ctx.stroke(); }
+      else { ctx.beginPath(); ctx.arc(e.x, e.y, e.r + e.t * 130, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    });
+    floaters.forEach((f) => { ctx.globalAlpha = 1 - f.t; ctx.fillStyle = f.color; ctx.font = '800 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.text, f.x, f.y); ctx.globalAlpha = 1; });
+    if (!S.created) {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffe2a0'; ctx.font = '800 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('融合版單人騎士測試', W / 2, 240);
+      ctx.font = '17px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('AnimA 手感 × 流亡黯道流派 × 演化反制', W / 2, 274);
+    }
+  }
+  function loop(now) {
+    const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
+    if (S.created) update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function isPortrait() { return window.matchMedia('(orientation: portrait)').matches; }
+  function fitCanvas() {
+    const wrap = $('stageWrap');
+    const aw = wrap.clientWidth, ah = wrap.clientHeight;
+    if (!aw || !ah) return;
+    const scale = Math.min(aw / W, ah / H); // 保持16:9，不拉伸變形
+    canvas.style.width = Math.floor(W * scale) + 'px';
+    canvas.style.height = Math.floor(H * scale) + 'px';
+  }
+  window.addEventListener('resize', fitCanvas);
+  window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 60));
+  function canvasPoint(evt) {
+    const rect = canvas.getBoundingClientRect();
+    if (isPortrait()) {
+      // #app 旋轉90度：螢幕座標換算回 canvas 本地座標
+      return {
+        x: (evt.clientY - rect.top) / rect.height * W,
+        y: (1 - (evt.clientX - rect.left) / rect.width) * H
+      };
+    }
+    return { x: (evt.clientX - rect.left) / rect.width * W, y: (evt.clientY - rect.top) / rect.height * H };
+  }
+  canvas.addEventListener('pointerdown', (evt) => {
+    if (!S.created) return;
+    const p = canvasPoint(evt);
+    if (!inMap && Math.hypot(p.x - 735, p.y - 320) < 95) { showTeleport(); return; }
+    if (!inMap && Math.hypot(p.x - 500, p.y - 330) < 90) { showBlacksmith(); return; }
+    moveTarget = { x: clamp(p.x, 36, W - 36), y: clamp(p.y, 92, H - 42) };
+  });
+  window.addEventListener('keydown', (e) => {
+    keys[e.key.toLowerCase()] = true;
+    if (e.code === 'Space') { e.preventDefault(); basicAttack(); }
+    if (e.key.toLowerCase() === 'q') castSkill();
+    if (e.key.toLowerCase() === 'e') drinkPotion('hp', true);
+  });
+  window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+  const joyEl = $('joystick'), stick = $('stick');
+  function setStick(dx, dy) { const base = (joyEl.clientWidth - stick.clientWidth) / 2; const range = joyEl.clientWidth * 0.28; stick.style.left = (base + dx * range) + 'px'; stick.style.top = (base + dy * range) + 'px'; }
+  joyEl.addEventListener('pointerdown', (e) => { joy.active = true; joyEl.setPointerCapture(e.pointerId); moveJoy(e); });
+  joyEl.addEventListener('pointermove', (e) => { if (joy.active) moveJoy(e); });
+  ['pointerup', 'pointercancel'].forEach((type) => joyEl.addEventListener(type, () => { joy = { x: 0, y: 0, active: false }; setStick(0, 0); }));
+  function moveJoy(e) {
+    const rect = joyEl.getBoundingClientRect();
+    let sx = (e.clientX - rect.left - rect.width / 2) / (rect.width / 2);
+    let sy = (e.clientY - rect.top - rect.height / 2) / (rect.height / 2);
+    // 直版強制橫版旋轉90度：螢幕方向換算回遊戲方向
+    let dx = isPortrait() ? sy : sx;
+    let dy = isPortrait() ? -sx : sy;
+    const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
+    joy.x = dx; joy.y = dy; setStick(dx, dy); moveTarget = null;
+  }
+
+  $('attackBtn').addEventListener('click', basicAttack);
+  $('skillBtn').addEventListener('click', castSkill);
+  $('potionBtn').addEventListener('click', () => drinkPotion('hp', true));
+  $('weaponBtn').addEventListener('click', () => {
+    S.weapon = S.weapon === 'shield' ? 'greatsword' : 'shield';
+    toast(S.weapon === 'shield' ? '單手劍＋盾：防禦高、攻速快' : '雙手劍：傷害高、範圍大、攻速慢');
+    save(false); refreshUI();
+  });
+  $('autoBtn').addEventListener('click', () => { auto = !auto; toast('自動戰鬥' + (auto ? '開啟，會優先切怪物法師' : '關閉')); refreshUI(); });
+  $('panelToggle').addEventListener('click', () => { $('sidePanel').classList.toggle('collapsed'); setTimeout(fitCanvas, 230); });
+  $('teleportBtn').addEventListener('click', showTeleport);
+  $('blacksmithBtn').addEventListener('click', showBlacksmith);
+  $('saveBtn').addEventListener('click', () => save(true));
+  $('resetBtn').addEventListener('click', () => {
+    if (!confirm('確定刪除本機測試存檔並重新創角？')) return;
+    localStorage.removeItem(SAVE_KEY); S = defaultState(); monsters = []; drops = []; inMap = false; auto = false;
+    buildSupportUI(); buildLootFilterUI(); refreshUI(); objective('先創角，再找傳送商人進普通地圖。'); showCreate();
+  });
+  $('buyPotionBtn').addEventListener('click', () => {
+    if (S.coins < 40) { toast('金幣不足，需要 40'); return; }
+    S.coins -= 40; S.hpPotions += 3; S.mpPotions += 3; toast('補給完成：紅水 +3、藍水 +3'); save(false); refreshUI();
+  });
+  $('hpPotionRange').addEventListener('input', (e) => { S.hpThreshold = Number(e.target.value); $('hpPotionOut').textContent = S.hpThreshold + '%'; save(false); });
+  $('mpPotionRange').addEventListener('input', (e) => { S.mpThreshold = Number(e.target.value); $('mpPotionOut').textContent = S.mpThreshold + '%'; save(false); });
+  $('modalClose').addEventListener('click', () => { if (S.created) hideModal(); });
+  $('modal').addEventListener('pointerdown', (e) => { if (e.target === $('modal') && S.created) hideModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('gemPicker').classList.contains('hidden')) closeGemPicker();
+    else if (S.created && !$('modal').classList.contains('hidden')) hideModal();
+  });
+  $('gemPickerClose').addEventListener('click', closeGemPicker);
+  $('gemPicker').addEventListener('pointerdown', (e) => { if (e.target === $('gemPicker')) closeGemPicker(); });
+  $('mfGem').addEventListener('change', (e) => { S.mfGem = e.target.checked; toast(S.mfGem ? '打寶石已鑲：面板掉寶 +10（邊際遞減）' : '打寶石卸下'); save(false); refreshUI(); });
+
+  if (Math.max(window.innerWidth, window.innerHeight) <= 900) $('sidePanel').classList.add('collapsed');
+  fitCanvas(); setTimeout(fitCanvas, 80);
+  buildSupportUI(); buildLootFilterUI(); resetPlayer(true); refreshUI();
+  if (S.created) objective('村莊：點傳送商人進普通地圖，點鐵匠分解白胚子／打造／洗煉。');
+  else showCreate();
+  log('原型載入：單人騎士、普通一圖、群落五角色、1帶4。');
+  requestAnimationFrame(loop);
+})();

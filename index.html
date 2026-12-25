@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>融合版單人騎士測試原型</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="brand"><strong>融合版</strong><span>單人騎士測試雛形</span></div>
+    <div class="bars">
+      <div class="bar hp"><i id="hpFill"></i><b id="hpText">HP</b></div>
+      <div class="bar mp"><i id="mpFill"></i><b id="mpText">MP</b></div>
+      <div class="bar shield"><i id="shieldFill"></i><b id="shieldText">盾</b></div>
+      <div class="bar xp"><i id="xpFill"></i><b id="xpText">EXP</b></div>
+    </div>
+    <div id="hudInfo">未創角</div>
+    <button id="panelToggle" type="button">寶石面板</button>
+  </header>
+
+  <main id="layout">
+    <section id="stageWrap">
+      <canvas id="game" width="960" height="540" aria-label="橫版戰鬥畫面"></canvas>
+      <div id="objective">先創角，再找傳送商人進普通地圖。</div>
+      <div id="toast" aria-live="polite"></div>
+      <div class="orb hpOrb" aria-label="生命圓球"><i id="hpOrbFill"></i><b id="hpOrbText">HP</b></div>
+      <div class="orb mpOrb" aria-label="魔力圓球"><i id="mpOrbFill"></i><b id="mpOrbText">MP</b></div>
+
+      <div id="controls">
+        <div id="joystick" aria-label="虛擬搖桿"><div id="stick"></div></div>
+        <div class="controlBtns">
+          <button id="weaponBtn" type="button">切換雙手劍</button>
+          <button id="autoBtn" type="button">自動戰鬥：關</button>
+          <button id="potionBtn" type="button">喝紅水</button>
+          <button id="skillBtn" class="big" type="button">裂地斬</button>
+          <button id="attackBtn" class="big attack" type="button">攻擊</button>
+        </div>
+      </div>
+    </section>
+
+    <aside id="sidePanel">
+      <section class="card">
+        <h2>技能寶石 1 帶 4</h2>
+        <div class="activeGem"><span>主動</span><strong>裂地斬</strong><small id="skillMeta">熟練 0 次</small></div>
+        <div id="supportSlots"></div>
+        <p id="buildSummary" class="muted"></p>
+        <p class="muted">換輔助即時改變效果、劍氣與武器顏色。屬性輔助佔格，就是取捨。</p>
+      </section>
+
+      <section class="card">
+        <h2>天賦星圖（雛形）</h2>
+        <svg id="talentMap" viewBox="0 0 280 150" role="img" aria-label="天賦星圖雛形">
+          <g stroke="#6b5a35" stroke-width="1.5">
+            <line x1="140" y1="75" x2="70" y2="35"/><line x1="140" y1="75" x2="210" y2="35"/>
+            <line x1="140" y1="75" x2="60" y2="110"/><line x1="140" y1="75" x2="220" y2="110"/>
+            <line x1="70" y1="35" x2="35" y2="75"/><line x1="210" y1="35" x2="245" y2="75"/>
+            <line x1="60" y1="110" x2="140" y2="132"/><line x1="220" y1="110" x2="140" y2="132"/>
+          </g>
+          <g font-size="10" fill="#d8c99e" text-anchor="middle">
+            <circle cx="140" cy="75" r="13" fill="#6d4c12" stroke="#f4c95d" stroke-width="2"/><text x="140" y="79" fill="#ffe2a0">騎士</text>
+            <circle cx="70" cy="35" r="9" fill="#241d14" stroke="#d9b45b"/><text x="70" y="22">力量</text>
+            <circle cx="210" cy="35" r="9" fill="#241d14" stroke="#d9b45b"/><text x="210" y="22">暴擊</text>
+            <circle cx="60" cy="110" r="9" fill="#241d14" stroke="#d9b45b"/><text x="60" y="132">體質</text>
+            <circle cx="220" cy="110" r="9" fill="#241d14" stroke="#d9b45b"/><text x="220" y="132">吸血</text>
+            <circle cx="35" cy="75" r="7" fill="#17130d" stroke="#6b5a35"/><text x="35" y="62">盾</text>
+            <circle cx="245" cy="75" r="7" fill="#17130d" stroke="#6b5a35"/><text x="245" y="62">連鎖</text>
+            <circle cx="140" cy="132" r="8" fill="#17130d" stroke="#6b5a35"/><text x="140" y="148">演化</text>
+          </g>
+        </svg>
+        <p class="muted">正式版天賦點由精英與升級取得；原型先顯示星圖組織，節點尚未開放點選。</p>
+      </section>
+
+      <section class="card">
+        <h2>騎士與成長</h2>
+        <div id="statGrid"></div>
+        <div id="freePoints"></div>
+        <div id="behaviorBox" class="muted"></div>
+      </section>
+
+      <section class="card">
+        <h2>藥水系統偵測</h2>
+        <label>紅水自動門檻 <output id="hpPotionOut">50%</output>
+          <input id="hpPotionRange" type="range" min="10" max="90" step="5" value="50">
+        </label>
+        <label>藍水自動門檻 <output id="mpPotionOut">30%</output>
+          <input id="mpPotionRange" type="range" min="10" max="90" step="5" value="30">
+        </label>
+        <div id="potionInfo" class="muted"></div>
+        <button id="buyPotionBtn" type="button">村莊補藥水（各 20 金幣）</button>
+      </section>
+
+      <section class="card">
+        <h2>戰利品／背包</h2>
+        <p class="muted">光柱顯示勾選（七色，只控制光柱、不分解）：</p>
+        <div id="lootFilterColors" class="filterColors"></div>
+        <p class="muted">不自動分解，全部拾取進背包，玩家自行判斷。普通圖最高史詩（紫）；橘傳說困難以上；金神話靠融合，不直接掉。白胚子是鐵匠材料，藍綠滿Roll也是極品。</p>
+        <label class="check"><input id="mfGem" type="checkbox"> 鑲打寶石（面板掉寶 +10，邊際遞減，佔洞概念）</label>
+        <div id="lootInfo" class="muted"></div>
+        <ul id="lootList"></ul>
+      </section>
+
+      <section class="card">
+        <h2>村莊</h2>
+        <button id="teleportBtn" type="button" class="primary">找傳送商人</button>
+        <button id="blacksmithBtn" type="button">找鐵匠（分解白胚子／打造／洗煉）</button>
+        <button id="saveBtn" type="button">手動存檔</button>
+        <button id="resetBtn" type="button" class="danger">刪除存檔重創</button>
+        <p class="muted">測試雛形：無離線掛機、無組隊、無四職業完整版；只驗證群落戰術、1帶4與掉落。</p>
+      </section>
+      <section class="card"><h2>戰鬥紀錄</h2><div id="log"></div></section>
+    </aside>
+  </main>
+</div>
+<div id="gemPicker" class="gemPicker hidden" role="dialog" aria-modal="true" aria-label="選擇輔助寶石">
+  <div class="gemPickerCard">
+    <div class="gemPickerHead"><strong id="gemPickerTitle">選擇輔助寶石</strong><button id="gemPickerClose" type="button">關閉</button></div>
+    <div id="gemPickerGrid" class="gemPickerGrid"></div>
+    <p class="muted">點圓形寶石即鑲入槽位；同一顆輔助不可重複。屬性輔助佔格，就是取捨。</p>
+  </div>
+</div>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modalCard">
+    <button id="modalClose" type="button" class="modalClose hidden" aria-label="關閉">✕</button>
+    <div id="modalContent"></div>
+    <div id="modalFooter" class="modalFooter hidden"></div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

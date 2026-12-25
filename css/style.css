@@ -1,0 +1,99 @@
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0d12;color:#f2ead8;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit}button{border:1px solid #6b5a35;background:#241d14;color:#f2ead8;border-radius:10px;padding:9px 12px;cursor:pointer}button:hover{border-color:#d9b45b}button.primary{background:#6d4c12;border-color:#e3bd62;font-weight:700}button.danger{border-color:#8a3b3b;color:#ffb4a8}
+#app{height:100dvh;display:flex;flex-direction:column}
+#hud{min-height:58px;display:flex;align-items:center;gap:14px;padding:7px 12px;background:linear-gradient(90deg,#171208,#211a10,#111827);border-bottom:1px solid #55431f}
+.brand{display:flex;flex-direction:column;line-height:1.1;white-space:nowrap}.brand strong{color:#f4c95d;font-size:20px;letter-spacing:.12em}.brand span{font-size:11px;color:#cbbd98}
+.bars{flex:1;min-width:0;max-width:620px;display:grid;grid-template-columns:1fr 1fr;gap:4px}.bar{position:relative;height:18px;background:#090909;border:1px solid #4b4230;border-radius:5px;overflow:hidden}.bar.shield{height:13px}.bar.shield i{background:linear-gradient(90deg,#2b6cb0,#9fd8ff)}.bar.xp{height:13px}.bar i{display:block;height:100%;width:100%;transition:width .15s}.bar.hp i{background:linear-gradient(90deg,#8f1d1d,#e5483d)}.bar.mp i{background:linear-gradient(90deg,#173f8a,#3d8bff)}.bar.xp i{background:linear-gradient(90deg,#8a6414,#f4c95d)}.bar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;white-space:nowrap;overflow:hidden;text-shadow:0 1px 2px #000}
+#hudInfo{font-size:13px;color:#e8dcc0;white-space:nowrap}#panelToggle{white-space:nowrap;flex:0 0 auto}
+#layout{position:relative;flex:1;min-height:0;display:flex}
+#stageWrap{position:relative;flex:1;min-width:0;background:#05070a;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#game{display:block;touch-action:none;flex:0 0 auto}
+#objective{position:absolute;top:10px;left:12px;max-width:min(620px,calc(100% - 24px));padding:8px 11px;background:rgba(8,8,10,.72);border:1px solid rgba(217,180,91,.45);border-radius:10px;font-size:14px;pointer-events:none}
+#toast{position:absolute;top:58px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:rgba(20,14,5,.88);border:1px solid #d9b45b;color:#ffe2a0;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1}
+#controls{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:14px;pointer-events:none}
+#controls button{pointer-events:auto;background:rgba(28,21,13,.88)}
+#joystick{pointer-events:auto;position:relative;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.25);touch-action:none}
+#stick{position:absolute;width:50px;height:50px;border-radius:50%;left:34px;top:34px;background:rgba(244,201,93,.8);border:2px solid #fff2c4}
+.controlBtns{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;justify-content:flex-end;max-width:62%}
+.controlBtns .big{width:82px;height:82px;border-radius:50%;font-weight:800;background:rgba(80,54,12,.92)}
+.controlBtns .attack{background:rgba(105,28,22,.94)}
+#sidePanel{width:330px;flex:0 0 330px;overflow:auto;padding:10px;background:#12100d;border-left:1px solid #45371d;transition:margin .2s}
+#sidePanel.collapsed{margin-right:-330px}
+.card{background:linear-gradient(180deg,#1d1912,#14120e);border:1px solid #45371d;border-radius:14px;padding:12px;margin-bottom:10px}
+.card h2{font-size:16px;margin:0 0 10px;color:#f4c95d}.muted{color:#bfb49a;font-size:13px;line-height:1.55}
+.activeGem{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #b98b2f;border-radius:12px;background:#2a1e0c}.activeGem span{font-size:11px;background:#f4c95d;color:#241806;border-radius:999px;padding:2px 7px}.activeGem small{margin-left:auto;color:#d8c99e}
+.supportRow{display:grid;grid-template-columns:58px 1fr;gap:8px;align-items:center;margin-top:8px}.supportRow label{color:#d8c99e;font-size:13px}.supportRow select{width:100%;background:#0e0d0b;color:#f2ead8;border:1px solid #6b5a35;border-radius:9px;padding:8px}
+#statGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.stat{background:#0e0d0b;border:1px solid #39301f;border-radius:10px;padding:7px;text-align:center}.stat b{display:block;font-size:18px}.stat span{font-size:12px;color:#bfb49a}
+.pointBtns{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.pointBtns button{padding:5px 8px;font-size:12px}
+label{display:block;margin:9px 0}input[type=range]{width:100%}.check{display:flex;gap:8px;align-items:center}
+#lootList{list-style:none;padding:0;margin:8px 0 0;max-height:150px;overflow:auto}#lootList li{padding:6px 8px;border-bottom:1px solid #2d271b;font-size:13px}
+.r-white{color:#eee}.r-green{color:#57e389}.r-blue{color:#6db7ff}.r-yellow{color:#ffe36e}.r-purple{color:#cf8cff}.r-orange{color:#ff9d3d;font-weight:800}.r-gold{color:#ffd700;font-weight:900;text-shadow:0 0 8px rgba(255,215,0,.7)}
+#log{height:130px;overflow:auto;font-size:12px;line-height:1.55;color:#d8c99e}#log div{border-bottom:1px solid #292216;padding:3px 0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px;z-index:10}.modal.hidden{display:none}
+/* modal：卡片不超過可視區（旋轉後用 % 不用 dvh，避免溢出裁掉按鈕）；內容捲動、底部按鈕固定 */
+.modalCard{position:relative;width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#241c11,#14110c);border:1px solid #a98235;border-radius:18px;box-shadow:0 24px 80px #000}
+#modalContent{overflow-y:auto;min-height:0;padding:20px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.modalFooter{flex:0 0 auto;display:flex;gap:12px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #55431f;background:rgba(16,12,7,.96)}
+.modalFooter.hidden{display:none}
+.modalBigBtn{flex:1;min-height:58px;font-size:19px;font-weight:800;border-radius:14px;touch-action:manipulation}
+.modalClose{position:absolute;top:10px;right:10px;z-index:2;width:46px;height:46px;border-radius:50%;font-size:19px;line-height:1;background:rgba(28,21,13,.94);touch-action:manipulation}
+.modalClose.hidden{display:none}
+.modalCard h1,.modalCard h2{color:#f4c95d;margin-top:0}.modalCard p{line-height:1.65;color:#e8dcc0}
+.choiceGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choice{padding:16px;border:1px solid #6b5a35;border-radius:14px;background:#17130d;text-align:left}.choice strong{font-size:19px;color:#ffe2a0}
+input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b5a35;background:#0e0d0b;color:#fff;margin:8px 0 14px}
+.diffGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}.diff{padding:14px;text-align:left;min-height:112px}.diff.locked{opacity:.45;filter:grayscale(1)}.diff b{font-size:18px}.diff small{display:block;margin-top:7px;color:#d8c99e;line-height:1.45}
+.reportLoot{max-height:220px;overflow:auto;background:#0e0d0b;border-radius:12px;padding:10px}
+@media (max-width:900px){#hud{gap:8px}.brand span,#hudInfo{display:none}.brand strong{font-size:16px}#sidePanel{position:absolute;right:0;top:58px;bottom:0;z-index:5;width:min(330px,88vw);flex-basis:auto;box-shadow:-18px 0 40px rgba(0,0,0,.5)}#sidePanel.collapsed{margin-right:min(-330px,-88vw)}#objective{font-size:12px}.controlBtns{max-width:68%}.controlBtns button{padding:7px 8px;font-size:12px}.controlBtns .big{width:68px;height:68px}#joystick{width:96px;height:96px}#stick{left:25px;top:25px;width:46px;height:46px}}
+@media (orientation:portrait){
+  /* 強制橫版：直版時整個遊戲旋轉90度填滿畫面，寬高互換 */
+  #app{position:fixed;top:50%;left:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
+  .modal{position:fixed;top:50%;left:50%;right:auto;bottom:auto;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
+  #objective{top:6px}.bars{max-width:none}
+}
+
+/* 樣本圖組織：左戰鬥 HP/MP 圓球、右寶石面板＋天賦星圖 */
+.orb{position:absolute;bottom:132px;width:76px;height:76px;border-radius:50%;overflow:hidden;border:3px solid #8a6a35;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.28),rgba(0,0,0,.55) 62%);box-shadow:0 6px 22px rgba(0,0,0,.65),inset 0 0 18px rgba(0,0,0,.7);pointer-events:none;z-index:3}
+.hpOrb{left:14px}.mpOrb{right:14px}
+.orb i{position:absolute;left:0;right:0;bottom:0;height:100%;transition:height .18s}
+.hpOrb i{background:radial-gradient(circle at 50% 18%,#ff9a8a,#c62f24 55%,#6d100d)}
+.mpOrb i{background:radial-gradient(circle at 50% 18%,#9fd0ff,#2f6fd0 55%,#123a75)}
+.orb::after{content:"";position:absolute;left:14%;top:8%;width:34%;height:22%;border-radius:50%;background:rgba(255,255,255,.42);transform:rotate(-18deg)}
+.orb b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;text-shadow:0 1px 3px #000;z-index:1}
+#talentMap{width:100%;height:auto;display:block;background:radial-gradient(circle at 50% 50%,#241c11,#100d09 72%);border:1px solid #45371d;border-radius:12px}
+@media (max-width:900px){.orb{width:58px;height:58px;bottom:112px}.orb b{font-size:10px}}
+
+/* 七色過濾與自製寶石面板（不用原生 select） */
+.filterColors{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+.filterColors label{display:flex;align-items:center;gap:5px;margin:0;padding:6px 7px;border:1px solid #39301f;border-radius:9px;background:#0e0d0b;font-size:12px;cursor:pointer}
+.filterColors i{width:11px;height:11px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 7px currentColor}
+.gemBoard{position:relative;margin-top:10px;padding:12px 6px 4px;background:radial-gradient(circle at 50% 42%,rgba(90,140,255,.16),rgba(0,0,0,.25) 68%);border:1px solid #45371d;border-radius:14px}
+.gemBoard::before,.gemBoard::after{content:"";position:absolute;left:18%;right:18%;top:50%;height:2px;background:linear-gradient(90deg,transparent,#7dd7ff,#f4c95d,#ff6b7a,transparent);opacity:.75;box-shadow:0 0 9px #7dd7ff}
+.gemBoard::after{transform:rotate(24deg)} .gemBoard::before{transform:rotate(-24deg)}
+.gemSlots{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.gemSlot{display:flex;flex-direction:column;align-items:center;gap:4px;background:transparent;border:0;padding:2px;color:#f2ead8}
+.gemOrb{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:#10131c;border:2px solid rgba(255,255,255,.75);box-shadow:0 0 16px currentColor,inset -8px -10px 16px rgba(0,0,0,.42),inset 7px 8px 13px rgba(255,255,255,.5)}
+.gemSlot small{font-size:11px;line-height:1.25;color:#e8dcc0;text-align:center}
+.gemPicker{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:14px}
+.gemPicker.hidden{display:none}
+.gemPickerCard{width:min(720px,96%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#241c11,#12100d);border:1px solid #a98235;border-radius:18px;padding:16px;box-shadow:0 24px 80px #000}
+.gemPickerHead{flex:0 0 auto}.gemPickerCard>p{flex:0 0 auto}
+#gemPickerGrid{overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px}
+#gemPickerClose{min-height:46px;min-width:76px;font-weight:700;touch-action:manipulation}
+.gemPickerHead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.gemPickerHead strong{color:#f4c95d;font-size:18px}
+.gemPickerGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.gemChoice{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px;border-radius:14px;background:#17130d}
+.gemChoice .gemOrb{width:58px;height:58px}.gemChoice b{font-size:13px}.gemChoice small{font-size:11px;color:#bfb49a;line-height:1.35;text-align:center}
+.gemChoice:disabled{opacity:.38;filter:grayscale(.7);cursor:not-allowed}.gemChoice.selected{border-color:#f4c95d;box-shadow:0 0 0 1px #f4c95d,0 0 18px rgba(244,201,93,.35)}
+@media (orientation:portrait){.gemPicker{top:50%;left:50%;right:auto;bottom:auto;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}}
+@media (max-width:900px){.gemOrb{width:46px;height:46px}.gemPickerGrid{grid-template-columns:repeat(4,1fr)}.gemChoice .gemOrb{width:48px;height:48px}}
+
+/* 背包手動分解與村莊鐵匠（不自動分解，玩家自行判斷） */
+#lootList{max-height:230px}
+#lootList li{line-height:1.5}
+.miniBtn{padding:3px 8px;font-size:12px;border-radius:999px;margin-left:4px}
+.forgeActions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.forgeActions button{flex:1 1 180px;min-height:48px;font-weight:700}
+.forgeRow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #2d271b;line-height:1.5}
+.forgeBtns{display:flex;gap:6px;flex:0 0 auto}
+.forgeBtns button{padding:6px 9px;font-size:12px}
