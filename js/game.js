@@ -47,7 +47,9 @@
       weapon: 'shield', supports: ['chain', 'lifesteal', 'crit', 'split'],
       skillCasts: 0, kills: 0, mageKills: 0, clears: 0, deaths: 0,
       hpPotions: 8, mpPotions: 6, hpThreshold: 50, mpThreshold: 30,
-      beamFilterColors: { white: true, green: true, blue: true, yellow: true, purple: true, orange: true, gold: true }, mfGem: false, loot: [], setFragments: 0, elementUse: { fire: 0, poison: 0, ice: 0 }
+      beamFilterColors: { white: true, green: true, blue: true, yellow: true, purple: true, orange: true, gold: true }, mfGem: false, loot: [], setFragments: 0, elementUse: { fire: 0, poison: 0, ice: 0 },
+      normalUnlockedFloor: 1, normalClearedFloors: [], hardUnlocked: false,
+      elementMaterials: { fire: 0, ice: 0, lightning: 0, poison: 0, dark: 0 }
     };
   }
   let S = defaultState();
@@ -60,6 +62,14 @@
       S.behavior = Object.assign(defaultState().behavior, parsed.behavior || {});
       S.behaviorXp = Object.assign(defaultState().behaviorXp, parsed.behaviorXp || {});
       S.elementUse = Object.assign({ fire: 0, poison: 0, ice: 0 }, parsed.elementUse || {});
+      S.elementMaterials = Object.assign({ fire: 0, ice: 0, lightning: 0, poison: 0, dark: 0 }, parsed.elementMaterials || {});
+      if (!Array.isArray(S.normalClearedFloors)) S.normalClearedFloors = [];
+      S.normalClearedFloors = S.normalClearedFloors.filter((f) => f >= 1 && f <= 5);
+      // 舊存檔遷移：已清過普通一圖（clears>0）視為第一層通關，直接解鎖第二層，進度不倒退。
+      if ((S.clears || 0) > 0 && !S.normalClearedFloors.includes(1)) S.normalClearedFloors.push(1);
+      const migratedUnlock = S.normalClearedFloors.length ? Math.min(5, Math.max.apply(null, S.normalClearedFloors) + (S.normalClearedFloors.includes(5) ? 0 : 1)) : 1;
+      S.normalUnlockedFloor = clamp(Math.max(S.normalUnlockedFloor || 1, migratedUnlock), 1, 5);
+      S.hardUnlocked = !!S.hardUnlocked || S.normalClearedFloors.includes(5);
       if (!Array.isArray(S.supports) || S.supports.length !== 4) S.supports = defaultState().supports;
       if (!Array.isArray(S.loot)) S.loot = [];
       S.beamFilterColors = Object.assign(defaultState().beamFilterColors, parsed.beamFilterColors || {});
@@ -68,9 +78,18 @@
     }
   } catch (e) { console.warn('存檔讀取失敗，使用新狀態', e); }
 
-  const player = { x: 210, y: 330, r: 30, hp: 120, mp: 48, shield: 40, face: 1, atkCd: 0, skillCd: 0, potionCd: 0, hurtT: 0, swingT: 0 };
+  const player = { x: 210, y: 330, r: 30, hp: 120, mp: 48, shield: 40, face: 1, atkCd: 0, skillCd: 0, potionCd: 0, hurtT: 0, swingT: 0, elementT: {}, elementDotT: 0 };
   let monsters = [], projectiles = [], drops = [], effects = [], floaters = [];
   let inMap = false, wave = 0, mapLoot = [], mapKills = 0, auto = false, moveTarget = null;
+  let currentFloor = 1, mapElementMaterials = 0;
+  function floorData(floor) { return D.normalFloors[clamp(floor || currentFloor, 1, 5) - 1]; }
+  function floorUnlocked(floor) { return floor <= clamp(S.normalUnlockedFloor || 1, 1, 5); }
+  function unlockProgressText() {
+    const cleared = (S.normalClearedFloors || []).slice().sort((a, b) => a - b);
+    return '普通進度：已解鎖至第 ' + clamp(S.normalUnlockedFloor || 1, 1, 5) + ' 層' +
+      (cleared.length ? '｜已通關 ' + cleared.map((f) => '第' + f + '層').join('、') : '｜尚未通關') +
+      (S.hardUnlocked ? '｜困難已解鎖（原型地圖未開放）' : '｜通關第五層守關王解鎖困難');
+  }
   let mapAdaptation = null; // 本輪遇強則強/遇弱則弱倍率（進圖時依玩家戰力計算）
   let actionSeq = 0; // 玩家動作編號：同一招的連鎖/分裂/持續傷害對同一隻怪只算一下
   let mapHitStats = {}; // 本輪各角色預期下數 vs 實際下數（結算顯示）
@@ -104,13 +123,20 @@
     // 常用屬性累積後怪物長抗性：用滿約84次達45%上限；換未常用屬性即無抗性（解除）。
     return clamp((S.elementUse[el] - 12) / 160, 0, 0.45);
   }
+  function floorElementResist(el) {
+    // 本層主屬性怪抗同屬性：玩家同屬性技能/持續傷害被壓 30%，逼換搭配；非本層屬性不受影響。
+    return inMap && floorData().element === el ? 0.30 : 0;
+  }
+  function combinedElementResist(el) {
+    return 1 - (1 - elementResist(el)) * (1 - floorElementResist(el));
+  }
   function equippedResist() {
     const els = elements(); if (!els.length) return 0;
-    return els.reduce((sum, g) => sum + elementResist(g.element), 0) / els.length;
+    return els.reduce((sum, g) => sum + combinedElementResist(g.element), 0) / els.length;
   }
   function resistLabel() {
     const names = { fire: '抗火', poison: '抗毒', ice: '抗冰' };
-    const parts = elements().map((g) => ({ n: names[g.element], r: elementResist(g.element) })).filter((x) => x.r >= 0.05);
+    const parts = elements().map((g) => ({ n: names[g.element], r: combinedElementResist(g.element) })).filter((x) => x.r >= 0.05);
     return parts.length ? parts.map((x) => x.n + Math.round(x.r * 100) + '%').join(' ') : '';
   }
   function computeAdaptation() {
@@ -140,7 +166,7 @@
     const split = hasSupport('split') ? skillBase * 0.30 * critExp * resistFactor : 0;
     let dot = 0;
     elements().forEach((g) => {
-      if (g.element === 'fire' || g.element === 'poison') dot += d.attack * 1.12 * (1 - elementResist(g.element)) * 0.55;
+      if (g.element === 'fire' || g.element === 'poison') dot += d.attack * 1.12 * (1 - combinedElementResist(g.element)) * 0.55;
     });
     const skillTotal = (main + chain + split) * defFactor + dot * defFactor;
     return { avg: (skillTotal + basic * 2) / 3, basic, skillTotal };
@@ -308,7 +334,7 @@
     $('mfGem').checked = S.mfGem;
     $('lootInfo').textContent = '不自動分解，全部進背包自行判斷；勾選只控制光柱顯示。面板MF ' + Math.round(d.mfPanel) +
       '（魅力＋打寶石+10），實際掉寶倍率 ' + d.mf.toFixed(2) + 'x（1+0.7ln遞減，面板100約1.49x），只加數量與黃以下升階，綠紫橘閘門不突破。' +
-      '普通最高史詩：小王紫約5%、精英約1%，橘0%（困難以上），金融合不直接掉。綠套只精英約2%、小王約8%。套裝全色白除外：' +
+      '普通五層最高史詩：小王/守關王紫約5%、精英約1%，橘0%（困難以上），金融合不直接掉。綠套只精英約2%、小王約8%。' + unlockProgressText() + '。屬性材料：' + D.normalFloors.map((f) => f.material + ' ' + ((S.elementMaterials || {})[f.element] || 0)).join('、') + '。套裝全色白除外：' +
       allSetProgressText() + '。綠套碎片 ' + (S.setFragments || 0) + '/' + D.setFragmentCost + '。紫自動拾取，其餘走近拾取。';
     $('lootList').innerHTML = S.loot.slice(0, 20).map((it, idx) =>
       '<li>' + itemLineHtml(it) + ' <button type="button" class="miniBtn" data-manual-decompose="' + idx + '">手動分解</button></li>').join('') ||
@@ -371,59 +397,122 @@
 
   function showTeleport() {
     if (!S.created) { showCreate(); return; }
-    const cards = D.difficulties.map((d) =>
-      '<button type="button" class="diff ' + (d.unlocked ? '' : 'locked') + '" data-diff="' + d.id + '">' +
-      '<b>' + d.name + (d.unlocked ? '' : ' 🔒') + '</b><small>建議等級 ' + d.level + '<br>' + d.map + '<br>' + d.note + '</small></button>').join('');
-    showModal('<h2>傳送商人</h2><p>一開始只能打普通。通關一階，才解鎖下一階。原型只有普通一張圖：灰燼地牢・一層。</p>' +
-      '<div class="diffGrid">' + cards + '</div>' +
-      '<p class="muted">打法提示：怪物法師躲後排放群體增益，先切後排殺它；精英光環會削弱你；小王在最後一波。</p>',
+    const diffCards = D.difficulties.map((d) => {
+      const unlocked = d.id === 'normal' || (d.id === 'hard' && S.hardUnlocked);
+      const note = d.id === 'hard' && S.hardUnlocked ? '已解鎖（原型困難地圖未開放）' : d.note;
+      return '<button type="button" class="diff ' + (unlocked ? '' : 'locked') + '" data-diff="' + d.id + '">' +
+        '<b>' + d.name + (unlocked ? '' : ' 🔒') + '</b><small>建議等級 ' + d.level + '<br>' + d.map + '<br>' + note + '</small></button>';
+    }).join('');
+    const floorCards = D.normalFloors.map((f) => {
+      const unlocked = floorUnlocked(f.floor);
+      const cleared = (S.normalClearedFloors || []).includes(f.floor);
+      return '<button type="button" class="diff floorCard ' + (unlocked ? '' : 'locked') + '" data-floor="' + f.floor + '" style="border-color:' + f.elementColor + '">' +
+        '<b>第' + f.floor + '層' + (cleared ? ' ✓' : unlocked ? '' : ' 🔒') + '</b><small>' + f.name + '<br>怪物 Lv' + f.minLevel + (f.maxLevel > f.minLevel ? '～' + f.maxLevel : ' 守關王') +
+        '<br><span style="color:' + f.elementColor + '">' + f.elementName + '屬性怪</span>・掉' + f.material + '<br>' +
+        (unlocked ? (cleared ? '已通關，可重刷' : '可挑戰') : '通關第' + (f.floor - 1) + '層解鎖') + '<br>' + f.note + '</small></button>';
+    }).join('');
+    showModal('<h2>傳送商人</h2><p>普通五層：第一層1-5級、第二層5-10、第三層10-15、第四層15-20、第五層直接守關王。通關解鎖下一層，已解鎖可重刷。</p>' +
+      '<p>' + unlockProgressText() + '</p>' +
+      '<h3>選擇普通層數</h3><div class="diffGrid">' + floorCards + '</div>' +
+      '<h3>難度階級</h3><div class="diffGrid">' + diffCards + '</div>' +
+      '<p class="muted">各層主屬性怪不同，攻擊帶屬性、同屬性技能被抗30%，掉對應屬性材料。普通最高史詩，第五層守關王史詩約5%、傳奇0%。怪物法師躲後排放群體增益，先切後排。</p>',
       '<button id="closeModal" type="button" class="modalBigBtn">回村莊</button>');
+    document.querySelectorAll('[data-floor]').forEach((btn) => btn.addEventListener('click', () => {
+      const floor = Number(btn.dataset.floor);
+      if (!floorUnlocked(floor)) { toast('第' + floor + '層尚未解鎖：先通關第' + (floor - 1) + '層'); return; }
+      hideModal(); startMap(floor);
+    }));
     document.querySelectorAll('[data-diff]').forEach((btn) => btn.addEventListener('click', () => {
       const d = D.difficulties.find((x) => x.id === btn.dataset.diff);
-      if (!d.unlocked) { toast(d.name + '尚未解鎖：' + d.note); return; }
-      hideModal(); startMap();
+      if (d.id === 'normal') { toast('在上方選普通層數進圖'); return; }
+      if (d.id === 'hard' && S.hardUnlocked) { toast('困難已解鎖，原型困難地圖尚未開放，先重刷普通五層'); return; }
+      toast(d.name + '尚未解鎖：' + d.note);
     }));
     $('closeModal').addEventListener('click', hideModal);
   }
 
-  function startMap() {
-    inMap = true; wave = 0; mapLoot = []; mapKills = 0; mapHitStats = {};
+  function startMap(floor) {
+    currentFloor = clamp(floor || currentFloor || 1, 1, 5);
+    if (!floorUnlocked(currentFloor)) { toast('第' + currentFloor + '層尚未解鎖'); showTeleport(); return; }
+    inMap = true; wave = 0; mapLoot = []; mapKills = 0; mapHitStats = {}; mapElementMaterials = 0;
     mapAdaptation = computeAdaptation();
     monsters = []; projectiles = []; drops = []; effects = [];
-    resetPlayer(false); player.x = 150; player.y = 330;
+    resetPlayer(false); player.x = 150; player.y = 330; player.elementT = {};
     const d = derived(); player.hp = Math.max(player.hp, d.maxHp * 0.85); player.mp = d.maxMp; player.shield = d.maxShield;
     spawnWave(); refreshUI();
-    log('傳送進灰燼地牢・一層（普通）｜適應倍率 血x' + mapAdaptation.hp.toFixed(2) + ' 攻x' + mapAdaptation.atk.toFixed(2) + ' 防x' + mapAdaptation.def.toFixed(2) +
-      '｜預期下數 前排約' + targetHitsFor('front').toFixed(1) + '下 法師約' + targetHitsFor('mage').toFixed(1) + '下 精英約' + targetHitsFor('elite').toFixed(1) + '下 小王約' + targetHitsFor('boss').toFixed(1) + '下');
+    const f = floorData();
+    log('傳送進普通第' + f.floor + '層 ' + f.name + '（怪物 Lv' + f.minLevel + (f.maxLevel > f.minLevel ? '～' + f.maxLevel : ' 守關王') + '，' + f.elementName + '屬性）｜適應倍率 血x' + mapAdaptation.hp.toFixed(2) + ' 攻x' + mapAdaptation.atk.toFixed(2) + ' 防x' + mapAdaptation.def.toFixed(2) +
+      '｜預期下數 前排約' + targetHitsFor('front').toFixed(1) + '下 法師約' + targetHitsFor('mage').toFixed(1) + '下 精英約' + targetHitsFor('elite').toFixed(1) + '下 ' + (f.floor === 5 ? '守關王' : '小王') + '約' + targetHitsFor('boss').toFixed(1) + '下');
   }
+  function totalWaves() { return currentFloor === 5 ? 1 : 3; }
   function spawnWave() {
     wave++;
-    const packs = [
-      ['front', 'front', 'ranged', 'mage'],
-      ['front', 'front', 'front', 'ranged', 'mage', 'elite'],
-      ['front', 'front', 'ranged', 'ranged', 'mage', 'elite', 'boss']
-    ];
+    const packsByFloor = {
+      1: [
+        ['front', 'front', 'ranged', 'mage'],
+        ['front', 'front', 'front', 'ranged', 'mage', 'elite'],
+        ['front', 'front', 'ranged', 'ranged', 'mage', 'elite', 'boss']
+      ],
+      2: [
+        ['front', 'front', 'ranged', 'ranged', 'mage'],
+        ['front', 'front', 'front', 'ranged', 'mage', 'elite'],
+        ['front', 'front', 'ranged', 'ranged', 'mage', 'elite', 'boss']
+      ],
+      3: [
+        ['front', 'front', 'front', 'ranged', 'mage'],
+        ['front', 'front', 'ranged', 'ranged', 'mage', 'elite'],
+        ['front', 'front', 'front', 'ranged', 'mage', 'elite', 'boss']
+      ],
+      4: [
+        ['front', 'front', 'front', 'ranged', 'ranged', 'mage'],
+        ['front', 'front', 'front', 'ranged', 'mage', 'elite'],
+        ['front', 'front', 'ranged', 'ranged', 'mage', 'elite', 'boss']
+      ],
+      // 第五層直接守關王＋群落，一波定勝負。
+      5: [['front', 'front', 'ranged', 'mage', 'elite', 'boss']]
+    };
+    const packs = packsByFloor[currentFloor];
     const pack = packs[Math.min(wave - 1, packs.length - 1)];
     pack.forEach((role, i) => spawnMonster(role, i));
-    const ad = mapAdaptation || computeAdaptation(); const rl = resistLabel();
-    objective('普通・灰燼地牢 第 ' + wave + ' / 3 波｜適應 血x' + ad.hp.toFixed(2) + ' 攻x' + ad.atk.toFixed(2) + (rl ? '｜怪已' + rl + '，換屬性可解除' : '') + '：先殺怪物法師。');
-    toast('第 ' + wave + ' 波群落出現');
+    const ad = mapAdaptation || computeAdaptation(); const rl = resistLabel(); const f = floorData();
+    objective('普通第' + f.floor + '層・' + f.name + '（' + f.elementName + '屬性）第 ' + wave + ' / ' + totalWaves() + ' 波｜怪物 Lv' + f.minLevel + (f.maxLevel > f.minLevel ? '～' + f.maxLevel : '') +
+      '｜適應 血x' + ad.hp.toFixed(2) + ' 攻x' + ad.atk.toFixed(2) + (rl ? '｜怪已' + rl + '，換屬性可解除' : '') + '：先殺怪物法師。');
+    toast(currentFloor === 5 ? '守關王與群落出現' : '第 ' + wave + ' 波群落出現');
+  }
+  function monsterLevelFor(role) {
+    // Zhang 定等級帶：1-5 / 5-10 / 10-15 / 15-20 / 第五層守關王 Lv20。
+    const f = floorData();
+    if (f.floor === 5) return { front: 17, ranged: 17, mage: 18, elite: 19, boss: 20 }[role];
+    const base = f.minLevel;
+    if (role === 'front' || role === 'ranged') return f.floor === 1 ? wave : base + Math.min(2, wave - 1) * 2; // 一層1~3，其餘波次遞增至帶內
+    if (role === 'mage') return f.floor === 1 ? wave + 1 : Math.min(f.maxLevel - 1, base + 1 + Math.round(Math.min(2, wave - 1) * 1.5));
+    if (role === 'elite') return f.maxLevel - 1;
+    return f.maxLevel; // boss
   }
   function spawnMonster(role, i) {
-    // 普通第一圖怪物等級帶 Lv1～5：前排/遠程隨波次 Lv1～3、法師 Lv2～4、精英 Lv4、小王 Lv5。
-    // 經驗階級倍率：小怪1x（24）、精英3x（72）、首領8x（192）；Lv1 玩家全圖都在 ±5 安全帶內拿全額經驗。
+    const f = floorData();
+    const level = monsterLevelFor(role);
+    const xpUnit = 20 + level * 2; // 經驗隨怪物等級走；階級倍率小怪1x、精英3x、首領8x
+    const scale = 1 + (level - 1) * 0.16;
+    const atkScale = 1 + (level - 1) * 0.12;
+    const templates = {
+      front: { name: '前排骸兵', hp: 72, atk: 9, def: 6, speed: 62, r: 23, xp: xpUnit, color: '#9aa3ad' },
+      ranged: { name: '遠程腐弓手', hp: 48, atk: 12, def: 4, speed: 52, r: 20, xp: xpUnit, color: '#b7d977' },
+      mage: { name: '怪物法師', hp: 42, atk: 5, def: 3, speed: 48, r: 21, xp: xpUnit, color: '#c792ff' },
+      elite: { name: '光環精英', hp: 150, atk: 14, def: 10, speed: 58, r: 28, xp: xpUnit * 3, color: '#ffb84d' },
+      boss: { name: currentFloor === 5 ? '守關王・暗影督軍' : '小王・灰燼督軍', hp: 430, atk: 20, def: 14, speed: 54, r: 38, xp: xpUnit * 8, color: '#ff6b57' }
+    };
+    const t = templates[role];
     const base = {
-      front: { name: '前排骸兵', hp: 72, atk: 9, def: 6, speed: 62, r: 23, xp: 24, level: wave, color: '#9aa3ad' },
-      ranged: { name: '遠程腐弓手', hp: 48, atk: 12, def: 4, speed: 52, r: 20, xp: 24, level: wave, color: '#b7d977' },
-      mage: { name: '怪物法師', hp: 42, atk: 5, def: 3, speed: 48, r: 21, xp: 24, level: wave + 1, color: '#c792ff' },
-      elite: { name: '光環精英', hp: 150, atk: 14, def: 10, speed: 58, r: 28, xp: 72, level: 4, color: '#ffb84d' },
-      boss: { name: '小王・灰燼督軍', hp: 430, atk: 20, def: 14, speed: 54, r: 38, xp: 192, level: 5, color: '#ff6b57' }
-    }[role];
+      name: f.elementName + t.name, hp: t.hp * scale, atk: t.atk * atkScale,
+      def: t.def + (level - 1) * 1.1, speed: t.speed + Math.min(10, level * 0.4),
+      r: t.r, xp: Math.round(t.xp), level, color: role === 'boss' || role === 'elite' ? t.color : f.elementColor
+    };
     const back = role === 'mage' || role === 'ranged';
     const ad = mapAdaptation || computeAdaptation();
     const def = base.def * ad.def;
     // 血量預期下數地板優先：HP = 預期單次有效傷害 × 目標下數，與適應縮放血量取大。
-    // 只乘適應倍率（血x1.20）跟不上強玩家輸出，會被秒刀；地板直接錨定下數。
+    // 只乘適應倍率跟不上強玩家輸出，會被秒刀；地板直接錨定下數，全層適用。
     const expected = expectedActionDamage(def);
     const targetHits = targetHitsFor(role);
     const floorHp = Math.round(expected.avg * targetHits);
@@ -432,6 +521,7 @@
       role, name: base.name, x: back ? rand(720, 875) : rand(560, 800), y: 150 + i * 52 + rand(-18, 18),
       r: base.r, hp: scaledHp, maxHp: scaledHp, atk: pressureAttack(role, base.atk, ad), def,
       speed: base.speed, xp: base.xp, monsterLevel: base.level, color: base.color,
+      element: f.element, elementName: f.elementName, elementColor: f.elementColor,
       atkCd: rand(0.3, 1), buffCd: rand(1.2, 2.2), buffT: 0, buffStacks: 0, shield: 0,
       dot: { fire: 0, poison: 0, ice: 0 }, dotAction: {}, dotT: 0, summoned: false, hitT: 0,
       expectedHits: targetHits, expectedDamage: expected.avg, hitsTaken: 0, lastActionId: 0
@@ -477,7 +567,7 @@
     if (!monsters.includes(m)) return 0;
     let dmg = raw * rand(0.9, 1.1);
     dmg *= 100 / (100 + (m.def || 0)); // 怪物防禦（已含適應縮放）
-    if (opts.element) dmg *= 1 - elementResist(opts.element); // 持續屬性傷害吃抗性
+    if (opts.element) dmg *= 1 - combinedElementResist(opts.element); // 持續傷害吃演化抗性＋本層同屬性抗性
     else if (opts.applyElements && elements().length) dmg *= 1 - equippedResist() * 0.35; // 技能屬性部分吃抗性
     const isCrit = opts.canCrit && Math.random() < derived().crit;
     if (isCrit && !opts.critApplied) dmg *= hasSupport('crit') ? 1.85 : 1.55;
@@ -487,7 +577,7 @@
     floater(m.x, m.y - m.r - 8, Math.round(dmg) + (isCrit ? ' 暴擊' : ''), isCrit ? '#ffe36e' : (opts.color || '#fff'));
     if (opts.applyElements) {
       elements().forEach((g) => {
-        const dur = (g.element === 'ice' ? 2.5 : 3.5) * (1 - elementResist(g.element) * 0.6);
+        const dur = (g.element === 'ice' ? 2.5 : 3.5) * (1 - combinedElementResist(g.element) * 0.6);
         m.dot[g.element] = Math.max(m.dot[g.element], dur);
         if (!m.dotAction) m.dotAction = {};
         m.dotAction[g.element] = opts.actionId || m.lastActionId;
@@ -508,7 +598,8 @@
     hs.count++; hs.expected += m.expectedHits || TARGET_HITS[m.role] || 4; hs.actual += Math.max(1, m.hitsTaken || 1);
     const xpMult = xpSafetyMultiplier(m.monsterLevel || S.level);
     const xpGain = Math.max(1, Math.round(m.xp * xpMult));
-    gainXp(xpGain); S.coins += Math.round(rand(4, 12) * (m.role === 'boss' ? 12 : m.role === 'elite' ? 4 : 1));
+    gainXp(xpGain); S.coins += Math.round(rand(4, 12) * (1 + ((m.monsterLevel || 1) - 1) * 0.18) * (m.role === 'boss' ? 12 : m.role === 'elite' ? 4 : 1));
+    grantElementMaterial(m);
     behaviorGain('str', m.role === 'boss' ? 8 : 2);
     rollDrop(m);
     if (m.role === 'boss') grantSetFragment();
@@ -516,10 +607,21 @@
       (xpMult < 1 ? '（安全帶外 x' + xpMult.toFixed(1) + '，等級差±5全額）' : '（安全帶內全額）'));
     effects.push({ type: 'burst', x: m.x, y: m.y, r: 8, t: 0, color: m.color });
     if (inMap && monsters.length === 0) {
-      if (wave < 3) setTimeout(() => { if (inMap && monsters.length === 0) spawnWave(); }, 700);
+      if (wave < totalWaves()) setTimeout(() => { if (inMap && monsters.length === 0) spawnWave(); }, 700);
       else finishMap(true);
     }
     save(false); refreshUI();
+  }
+  function grantElementMaterial(m) {
+    const f = floorData();
+    const chance = m.role === 'boss' || m.role === 'elite' ? 1 : m.role === 'mage' ? 0.7 : 0.35;
+    if (Math.random() > chance) return;
+    const amount = m.role === 'boss' ? (currentFloor === 5 ? 6 : 4) : m.role === 'elite' ? 2 : 1;
+    if (!S.elementMaterials) S.elementMaterials = { fire: 0, ice: 0, lightning: 0, poison: 0, dark: 0 };
+    S.elementMaterials[f.element] = (S.elementMaterials[f.element] || 0) + amount;
+    mapElementMaterials += amount;
+    floater(m.x, m.y - m.r - 26, f.material + ' +' + amount, f.elementColor);
+    log('取得' + f.material + ' +' + amount + '（累計 ' + S.elementMaterials[f.element] + '）');
   }
   function setProgressText() {
     // 綠套保底進度（碎片兌換只補綠套缺件）；全色套裝進度見 allSetProgressText。
@@ -738,15 +840,24 @@
     }
     save(false); refreshUI();
   }
-  function hurtPlayer(raw, source) {
+  function hurtPlayer(raw, source, element) {
     if (!inMap || player.hp <= 0) return;
     let dmg = Math.max(1, raw - derived().defence * 0.45);
     const eliteNear = monsters.some((m) => m.role === 'elite' && dist(player, m) < 150);
     if (eliteNear) dmg *= 1.12;
     if (player.shield > 0) { const absorbed = Math.min(player.shield, dmg * 0.65); player.shield -= absorbed; dmg -= absorbed; }
     player.hp -= dmg; player.hurtT = 0.18; behaviorGain('vit', 1);
-    floater(player.x, player.y - 46, '-' + Math.round(dmg), '#ff8f7d');
-    if (source) log(source + ' 造成 ' + Math.round(dmg) + ' 傷害');
+    const f = floorData();
+    floater(player.x, player.y - 46, '-' + Math.round(dmg) + (element ? ' ' + f.elementName : ''), element ? f.elementColor : '#ff8f7d');
+    if (source) log(source + ' 造成 ' + Math.round(dmg) + ' 傷害' + (element ? '（' + f.elementName + '屬性攻擊）' : ''));
+    // 屬性怪攻擊效果：火/毒持續、冰緩速、雷干擾出手、暗侵蝕護盾。
+    if (element && player.hp > 0 && Math.random() < 0.55) {
+      player.elementT = player.elementT || {};
+      player.elementT[element] = Math.max(player.elementT[element] || 0, element === 'ice' ? 1.8 : 2.5);
+      if (element === 'lightning') { player.atkCd += 0.18; player.skillCd += 0.18; }
+      if (element === 'dark') player.shield = Math.max(0, player.shield - derived().maxShield * 0.08);
+      floater(player.x, player.y - 64, f.elementName + '侵蝕', f.elementColor);
+    }
     if (player.hp <= 0) finishMap(false);
     refreshUI();
   }
@@ -776,10 +887,24 @@
     if (!inMap) return;
     drops.slice().forEach((drop) => pickupDrop(drop));
     inMap = false; auto = false;
-    if (cleared) { S.clears++; S.coins += 80; } else { S.deaths++; }
+    const finishedFloor = currentFloor; const f = floorData(finishedFloor);
+    let unlockMsg = '';
+    if (cleared) {
+      S.clears++; S.coins += 80 + finishedFloor * 30;
+      if (!Array.isArray(S.normalClearedFloors)) S.normalClearedFloors = [];
+      if (!S.normalClearedFloors.includes(finishedFloor)) S.normalClearedFloors.push(finishedFloor);
+      if (finishedFloor < 5) {
+        const before = S.normalUnlockedFloor || 1;
+        S.normalUnlockedFloor = clamp(Math.max(before, finishedFloor + 1), 1, 5);
+        unlockMsg = S.normalUnlockedFloor > before ? '已解鎖普通第' + S.normalUnlockedFloor + '層。' : '第' + (finishedFloor + 1) + '層已解鎖，可前往挑戰或重刷本層。';
+      } else {
+        S.hardUnlocked = true;
+        unlockMsg = '守關王擊敗，困難已解鎖（原型困難地圖尚未開放）。';
+      }
+    } else { S.deaths++; unlockMsg = '未通關，不解鎖下一層；已解鎖層數保留。'; }
     const topElement = Object.keys(S.elementUse).sort((a, b) => S.elementUse[b] - S.elementUse[a])[0];
     const ad = mapAdaptation || computeAdaptation();
-    const resistText = ['fire', 'poison', 'ice'].map((el) => ({ fire: '抗火', poison: '抗毒', ice: '抗冰' }[el]) + Math.round(elementResist(el) * 100) + '%').join('、');
+    const resistText = ['fire', 'poison', 'ice'].map((el) => ({ fire: '抗火', poison: '抗毒', ice: '抗冰' }[el]) + Math.round(combinedElementResist(el) * 100) + '%').join('、') + '（含本層' + f.elementName + '同屬性抗30%）';
     const evo = '本輪適應倍率（遇強則強／遇弱則弱）：玩家戰力指數 ' + ad.power.toFixed(2) + '，怪物血量x' + ad.hp.toFixed(2) + '、攻擊x' + ad.atk.toFixed(2) + '、防禦x' + ad.def.toFixed(2) + '（縮放小於你的成長，變強仍打得較快）。' +
       '<br>怪物屬性抗性：' + resistText + '。' +
       (S.elementUse[topElement] > 0
@@ -798,14 +923,20 @@
     const lootHtml = mapLoot.length
       ? mapLoot.map((it) => '<div>' + itemLineHtml(it) + '</div>').join('')
       : '<div class="muted">本輪沒有裝備掉落。</div>';
-    showModal('<h2>戰鬥結算報告</h2><p>' + (cleared ? '清圖成功，普通地圖完成。困難仍是原型鎖定，正式版通關後解鎖。' : '你倒下了，回村休整。掉落保留，不扣經驗（原型規則）。') + '</p>' +
-      '<p>擊殺 ' + mapKills + '｜怪物法師擊殺累計 ' + S.mageKills + '｜裂地斬熟練 ' + S.skillCasts + ' 次｜金幣 ' + S.coins + '｜鍛造材料 ' + S.materials + '</p>' +
+    const nextFloorBtn = cleared && finishedFloor < 5
+      ? '<button id="reportNext" type="button" class="modalBigBtn">前往第' + (finishedFloor + 1) + '層</button>' : '';
+    showModal('<h2>戰鬥結算報告・普通第' + finishedFloor + '層</h2><p>' + f.name + '（' + f.elementName + '屬性，怪物 Lv' + f.minLevel + (f.maxLevel > f.minLevel ? '～' + f.maxLevel : ' 守關王') + '）' +
+      (cleared ? '通關成功。' : '你倒下了，回村休整。掉落保留，不扣經驗（原型規則）。') + unlockMsg + '</p>' +
+      '<p>' + unlockProgressText() + '</p>' +
+      '<p>擊殺 ' + mapKills + '｜怪物法師擊殺累計 ' + S.mageKills + '｜裂地斬熟練 ' + S.skillCasts + ' 次｜金幣 ' + S.coins + '｜鍛造材料 ' + S.materials +
+      '｜本輪' + f.material + ' +' + mapElementMaterials + '（累計 ' + ((S.elementMaterials || {})[f.element] || 0) + '）</p>' +
       '<h3>本輪戰利品（全部進背包，未自動分解）</h3><p>' + allSetProgressText() + '<br>' + setProgressText() + '</p><div class="reportLoot">' + lootHtml + '</div>' + hitHtml + '<p>' + evo + '</p>',
-      '<button id="reportVillage" type="button" class="primary modalBigBtn">回村莊</button><button id="reportAgain" type="button" class="modalBigBtn">再刷一次</button>');
-    monsters = []; projectiles = []; drops = [];
-    resetPlayer(true); objective('村莊：找傳送商人再刷普通，找鐵匠處理白胚子，或在右側面板換 1帶4 搭配。');
+      '<button id="reportVillage" type="button" class="primary modalBigBtn">回村莊</button><button id="reportAgain" type="button" class="modalBigBtn">再刷第' + finishedFloor + '層</button>' + nextFloorBtn);
+    monsters = []; projectiles = []; drops = []; player.elementT = {};
+    resetPlayer(true); objective('村莊：找傳送商人選普通層數，找鐵匠處理白胚子，或在右側面板換 1帶4 搭配。' + unlockProgressText());
     $('reportVillage').addEventListener('click', hideModal);
-    $('reportAgain').addEventListener('click', () => { hideModal(); startMap(); });
+    $('reportAgain').addEventListener('click', () => { hideModal(); startMap(finishedFloor); });
+    if ($('reportNext')) $('reportNext').addEventListener('click', () => { hideModal(); startMap(finishedFloor + 1); });
     save(false); refreshUI();
   }
 
@@ -815,6 +946,21 @@
     const d = derived();
     player.mp = clamp(player.mp + dt * (1.2 + S.stats.spi * 0.08), 0, d.maxMp);
     player.shield = clamp(player.shield + dt * 0.7, 0, d.maxShield);
+    if (inMap && player.elementT) {
+      Object.keys(player.elementT).forEach((el) => { player.elementT[el] = Math.max(0, player.elementT[el] - dt); });
+      player.elementDotT = (player.elementDotT || 0) + dt;
+      if (player.elementDotT >= 0.5) {
+        player.elementDotT = 0;
+        ['fire', 'poison'].forEach((el) => {
+          if (player.elementT[el] > 0 && player.hp > 0) {
+            const dotDmg = Math.max(1, (d.maxHp + d.maxShield) * 0.006);
+            player.hp -= dotDmg;
+            floater(player.x, player.y - 58, '-' + Math.round(dotDmg) + ' ' + floorData().elementName, floorData().elementColor);
+            if (player.hp <= 0) finishMap(false);
+          }
+        });
+      }
+    }
 
     let mx = joy.x, my = joy.y;
     if (keys.arrowleft || keys.a) mx -= 1; if (keys.arrowright || keys.d) mx += 1;
@@ -832,7 +978,7 @@
     }
     const len = Math.hypot(mx, my);
     if (len > 0.05 && S.created) {
-      const slow = monsters.some((m) => m.role === 'elite' && dist(player, m) < 145) ? 0.78 : 1;
+      const slow = (monsters.some((m) => m.role === 'elite' && dist(player, m) < 145) ? 0.78 : 1) * (player.elementT && player.elementT.ice > 0 ? 0.68 : 1);
       player.x = clamp(player.x + mx / Math.max(1, len) * d.speed * slow * dt, 36, W - 36);
       player.y = clamp(player.y + my / Math.max(1, len) * d.speed * slow * dt, 92, H - 42);
       if (Math.abs(mx) > 0.1) player.face = mx > 0 ? 1 : -1;
@@ -867,15 +1013,15 @@
         m.x = clamp(m.x, 50, W - 45); m.y = clamp(m.y, 92, H - 45);
         if (m.atkCd <= 0 && dd < 390) {
           m.atkCd = 1.55;
-          projectiles.push({ friendly: false, x: m.x, y: m.y, vx: (player.x - m.x) / dd * 285, vy: (player.y - m.y) / dd * 285, r: 6, dmg: m.atk * (m.buffT > 0 ? 1.25 : 1), color: '#b7d977', t: 0 });
+          projectiles.push({ friendly: false, x: m.x, y: m.y, vx: (player.x - m.x) / dd * 285, vy: (player.y - m.y) / dd * 285, r: 6, dmg: m.atk * (m.buffT > 0 ? 1.25 : 1), color: m.elementColor || '#b7d977', element: m.element, source: m.name, t: 0 });
         }
       } else {
         const range = m.r + player.r + 8;
         if (dd > range) { m.x += (player.x - m.x) / dd * m.speed * speedMul * dt; m.y += (player.y - m.y) / dd * m.speed * speedMul * dt; }
-        else if (m.atkCd <= 0) { m.atkCd = m.role === 'boss' ? 1.05 : 1.25; hurtPlayer(m.atk * (m.buffT > 0 ? 1.28 : 1), m.name); }
+        else if (m.atkCd <= 0) { m.atkCd = m.role === 'boss' ? 1.05 : 1.25; hurtPlayer(m.atk * (m.buffT > 0 ? 1.28 : 1), m.name, m.element); }
         if (m.role === 'boss' && !m.summoned && m.hp < m.maxHp * 0.55) {
           m.summoned = true; spawnMonster('front', 1); spawnMonster('mage', 4);
-          toast('小王召喚群落，怪物法師進場'); log('小王半血召喚前排與怪物法師');
+          toast((currentFloor === 5 ? '守關王' : '小王') + '召喚群落，怪物法師進場'); log((currentFloor === 5 ? '守關王' : '小王') + '半血召喚前排與怪物法師');
         }
       }
     });
@@ -887,7 +1033,7 @@
         const hit = monsters.find((m) => Math.hypot(m.x - p.x, m.y - p.y) < m.r + p.r);
         if (hit) { damageMonster(hit, p.dmg, { canCrit: true, applyElements: true, lifesteal: true, color: p.color, actionId: p.actionId }); return false; }
       } else if (Math.hypot(player.x - p.x, player.y - p.y) < player.r + p.r) {
-        hurtPlayer(p.dmg, '遠程腐弓手'); return false;
+        hurtPlayer(p.dmg, p.source || '遠程腐弓手', p.element); return false;
       }
       return true;
     });
@@ -978,7 +1124,7 @@
     }
     ctx.fillStyle = 'rgba(244,201,93,0.95)'; ctx.font = '700 15px sans-serif'; ctx.textAlign = 'left';
     ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
-    ctx.fillText(inMap ? '普通・灰燼地牢一層' : '村莊・傳送陣', 16, 88);
+    ctx.fillText(inMap ? '普通第' + currentFloor + '層・' + floorData().name + '（' + floorData().elementName + '）' : '村莊・傳送陣', 16, 88);
     ctx.shadowBlur = 0;
     if (!inMap) { drawBlacksmith(); drawMerchant(); }
   }
@@ -1420,8 +1566,8 @@
   if (Math.max(window.innerWidth, window.innerHeight) <= 900) $('sidePanel').classList.add('collapsed');
   fitCanvas(); setTimeout(fitCanvas, 80);
   buildSupportUI(); buildLootFilterUI(); resetPlayer(true); refreshUI();
-  if (S.created) objective('村莊：點傳送商人進普通地圖，點鐵匠分解白胚子／打造／洗煉。');
+  if (S.created) objective('村莊：點傳送商人選普通層數，點鐵匠分解白胚子／打造／洗煉。' + unlockProgressText());
   else showCreate();
-  log('原型載入：單人騎士、普通一圖、群落五角色、1帶4。');
+  log('原型載入：單人騎士、普通五層、群落五角色、1帶4。' + unlockProgressText());
   requestAnimationFrame(loop);
 })();

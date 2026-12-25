@@ -97,3 +97,4 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 .forgeRow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #2d271b;line-height:1.5}
 .forgeBtns{display:flex;gap:6px;flex:0 0 auto}
 .forgeBtns button{padding:6px 9px;font-size:12px}
+.floorCard{min-height:150px}.floorCard b{color:#ffe2a0}

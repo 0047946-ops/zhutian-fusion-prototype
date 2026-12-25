@@ -11,9 +11,18 @@ window.FUSION_DATA = {
     poison: { name: '劇毒輔助', desc: '疊毒持續傷害，武器轉毒綠', color: '#62e66f', element: 'poison' },
     ice: { name: '寒冰輔助', desc: '緩速敵人，武器轉冰藍', color: '#8fe8ff', element: 'ice' }
   },
+  // 普通五層（Zhang 定）：1-5 / 5-10 / 10-15 / 15-20 / 第五層直接守關王。
+  // 通關解鎖下一層、已解鎖可重刷；第五層打贏顯示解鎖困難（原型困難地圖尚未開放）。
+  normalFloors: [
+    { floor: 1, name: '灰燼地牢・一層', minLevel: 1, maxLevel: 5, element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', note: '教學群落：前排、遠程、怪物法師、精英、小王' },
+    { floor: 2, name: '寒霜地牢・二層', minLevel: 5, maxLevel: 10, element: 'ice', elementName: '寒冰', elementColor: '#8fe8ff', material: '寒冰材料', note: '寒冰怪攻擊帶緩速，同屬性技能被抗' },
+    { floor: 3, name: '雷鳴地牢・三層', minLevel: 10, maxLevel: 15, element: 'lightning', elementName: '雷電', elementColor: '#ffe36e', material: '雷電材料', note: '雷電怪攻擊干擾出手節奏' },
+    { floor: 4, name: '劇毒地牢・四層', minLevel: 15, maxLevel: 20, element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', note: '劇毒怪攻擊疊持續傷害' },
+    { floor: 5, name: '暗影王座・五層', minLevel: 20, maxLevel: 20, element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', note: '直接守關王＋群落；打贏解鎖困難，史詩約5%、傳奇0%' }
+  ],
   difficulties: [
-    { id: 'normal', name: '普通', level: '1～20', map: '灰燼地牢・一層（怪物 Lv1～5）', unlocked: true, note: '教學群落：前排、遠程、怪物法師、精英、小王' },
-    { id: 'hard', name: '困難', level: '20～40', map: '未開放', unlocked: false, note: '通關普通後解鎖' },
+    { id: 'normal', name: '普通', level: '1～20', map: '五層：1-5／5-10／10-15／15-20／守關王', unlocked: true, note: '傳送陣選層，通關解鎖下一層' },
+    { id: 'hard', name: '困難', level: '20～40', map: '未開放', unlocked: false, note: '通關普通第五層後解鎖（原型地圖未開放）' },
     { id: 'nightmare', name: '惡夢', level: '40～60', map: '未開放', unlocked: false, note: '通關困難後解鎖' },
     { id: 'hell', name: '地獄', level: '60～80', map: '未開放', unlocked: false, note: '通關惡夢後解鎖' },
     { id: 'chaos', name: '混亂', level: '80～100', map: '未開放', unlocked: false, note: '通關地獄後解鎖' }
