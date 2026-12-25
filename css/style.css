@@ -99,7 +99,7 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 .forgeBtns button{padding:6px 9px;font-size:12px}
 .floorCard{min-height:150px}.floorCard b{color:#ffe2a0}
 
-/* 裝備穿戴：已穿戴四部位、面板摘要、背包比較與穿戴按鈕 */
+/* 裝備穿戴：已穿戴十二部位、面板摘要、背包比較與穿戴按鈕 */
 .equippedRow{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;padding:7px 8px;border:1px solid #39301f;border-radius:10px;background:#0e0d0b;margin-bottom:6px;line-height:1.45;font-size:13px}
 .equippedRow .slot{color:#f4c95d;font-weight:800;text-align:center}
 .equippedRow.empty{opacity:.62}

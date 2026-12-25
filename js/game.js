@@ -12,9 +12,27 @@
   const choice = (arr) => arr[Math.floor(Math.random() * arr.length)];
   function rarityOf(id) { return D.rarities.find((r) => r.id === id) || D.rarities[0]; }
   function setNameOf(rarityId) { return D.setsByRarity[rarityId] || ''; } // 白色無套裝，其餘全色可套裝
-  function partFromName(name) {
-    return D.setParts.find((part) => part.items.some((base) => (name || '').includes(base))) || null;
+  function itemKind(it) {
+    const name = (it && it.name) || '';
+    if (name.includes('守望盾牌') || name.includes('盾牌')) return 'shield';
+    if (name.includes('雙手巨劍')) return 'greatsword';
+    if (name.includes('單手劍') || name.includes('裂痕長劍')) return 'oneHand';
+    return null;
   }
+  function partFromName(name) {
+    return D.setParts.find((part) => part.items.concat(part.aliases || [])
+      .some((base) => (name || '').includes(base))) || null;
+  }
+  function itemFamily(it) {
+    const name = (it && it.name) || '';
+    if (name.includes('獵手戒指')) return 'ring';
+    if (name.includes('星輝耳環')) return 'earring';
+    return null;
+  }
+  function familySlots(family) {
+    return family === 'ring' ? ['ringLeft', 'ringRight'] : family === 'earring' ? ['earringLeft', 'earringRight'] : [];
+  }
+  function familyLabel(family) { return family === 'ring' ? '戒指（左／右任一）' : '耳環（左／右任一）'; }
   function legacyRoll(it) {
     const text = (it.name || '') + (it.affix || '');
     let h = 0; for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 997;
@@ -26,13 +44,25 @@
     it.rarity = rarity.id; it.rarityName = rarity.name; it.color = rarity.color;
     if (typeof it.rollPct !== 'number') it.rollPct = legacyRoll(it);
     if (!Array.isArray(it.affixes)) it.affixes = [];
+    if (typeof it.name === 'string') it.name = it.name.replace(/裂痕長劍/g, '裂痕單手劍'); // 舊名正名為單手劍
+    it.weaponType = itemKind(it);
     // 穿戴部位與套裝部位分開：白胚子不做套裝，但一樣有部位、可以穿戴。
-    const equipPart = D.setParts.find((x) => x.id === it.equipPart) ||
-      D.setParts.find((x) => x.id === it.setPart) || partFromName(it.name) || D.setParts[0];
-    it.equipPart = equipPart.id; it.equipPartLabel = equipPart.label;
+    // 盾牌獨立成槽；舊存檔把盾牌放在武器槽的，依名稱校正到盾牌槽。
+    const kindPart = it.weaponType === 'shield' ? D.setParts.find((x) => x.id === 'shield')
+      : it.weaponType ? D.setParts.find((x) => x.id === 'weapon') : null;
+    const family = itemFamily(it);
+    const specificFamilyPart = family && familySlots(family).includes(it.equipPart)
+      ? D.setParts.find((x) => x.id === it.equipPart) : null;
+    const equipPart = kindPart || specificFamilyPart || partFromName(it.name) || D.setParts.find((x) => x.id === it.equipPart) ||
+      D.setParts.find((x) => x.id === it.setPart) || D.setParts[0];
+    if (family && !specificFamilyPart) {
+      it.equipPart = family; it.equipPartLabel = familyLabel(family);
+    } else {
+      it.equipPart = equipPart.id; it.equipPartLabel = equipPart.label;
+    }
     if (it.rarity !== 'white') {
       it.setName = it.setName || setNameOf(it.rarity);
-      it.setPart = equipPart.id; it.setPartLabel = equipPart.label;
+      it.setPart = it.equipPart; it.setPartLabel = it.equipPartLabel;
       if (!it.name.includes(it.setName)) it.name = it.setName + '・' + it.name.replace(/^灰燼守望套・/, '');
     } else {
       delete it.setName; delete it.setPart; delete it.setPartLabel;
@@ -41,6 +71,11 @@
     return it;
   }
 
+  function emptyEquipped() {
+    const equipped = {};
+    D.setParts.forEach((part) => { equipped[part.id] = null; });
+    return equipped;
+  }
   function defaultState() {
     return {
       created: false, name: '騎士', mode: 'open', level: 1, xp: 0, coins: 120, materials: 0,
@@ -50,7 +85,7 @@
       weapon: 'shield', supports: ['chain', 'lifesteal', 'crit', 'split'],
       skillCasts: 0, kills: 0, mageKills: 0, clears: 0, deaths: 0,
       hpPotions: 8, mpPotions: 6, hpThreshold: 50, mpThreshold: 30,
-      beamFilterColors: { white: true, green: true, blue: true, yellow: true, purple: true, orange: true, gold: true }, mfGem: false, loot: [], equipped: { head: null, chest: null, weapon: null, accessory: null }, setFragments: 0, elementUse: { fire: 0, poison: 0, ice: 0 },
+      beamFilterColors: { white: true, green: true, blue: true, yellow: true, purple: true, orange: true, gold: true }, mfGem: false, loot: [], equipped: emptyEquipped(), setFragments: 0, elementUse: { fire: 0, poison: 0, ice: 0 },
       normalUnlockedFloor: 1, normalClearedFloors: [], hardUnlocked: false,
       elementMaterials: { fire: 0, ice: 0, lightning: 0, poison: 0, dark: 0 }
     };
@@ -78,18 +113,30 @@
       S.beamFilterColors = Object.assign(defaultState().beamFilterColors, parsed.beamFilterColors || {});
       delete S.lootFilter; delete S.lootFilterColors; // 移除自動分解：舊勾選不遷移，光柱預設全顯示，存檔 key 不變
       S.loot = S.loot.map(normalizeItem); // 舊裝備補套裝/Roll/穿戴部位欄位，進度保留
-      // 舊存檔無穿戴欄位：補四部位空槽；已穿戴裝備正規化並校正部位，存檔 key 不變。
+      // 舊存檔遷移：補十二部位空槽；舊盾牌校正到盾牌槽、舊戒指耳環放空邊，存檔 key 不變、進度不倒退。
       const savedEquipped = (parsed.equipped && typeof parsed.equipped === 'object') ? parsed.equipped : {};
-      S.equipped = { head: null, chest: null, weapon: null, accessory: null };
-      D.setParts.forEach((part) => {
-        const it = savedEquipped[part.id];
-        if (it && typeof it === 'object') {
-          normalizeItem(it);
-          it.equipPart = part.id; it.equipPartLabel = part.label;
-          if (it.rarity !== 'white') { it.setPart = part.id; it.setPartLabel = part.label; }
-          S.equipped[part.id] = it;
+      S.equipped = emptyEquipped();
+      Object.keys(savedEquipped).forEach((savedPartId) => {
+        const it = savedEquipped[savedPartId];
+        if (!it || typeof it !== 'object') return;
+        normalizeItem(it);
+        const family = itemFamily(it);
+        if (family && !familySlots(family).includes(it.equipPart)) {
+          const emptySlot = familySlots(family).find((slot) => !S.equipped[slot]);
+          if (emptySlot) {
+            const part = D.setParts.find((x) => x.id === emptySlot);
+            it.equipPart = part.id; it.equipPartLabel = part.label;
+            if (it.rarity !== 'white') { it.setPart = part.id; it.setPartLabel = part.label; }
+          }
         }
+        if (S.equipped[it.equipPart] === null) S.equipped[it.equipPart] = it;
+        else S.loot.unshift(it); // 槽位衝突不消失，回背包
       });
+      // 雙手巨劍不可配盾：若舊存檔同時有巨劍與盾，盾牌回背包。
+      if (S.equipped.weapon && itemKind(S.equipped.weapon) === 'greatsword' && S.equipped.shield) {
+        S.loot.unshift(S.equipped.shield); S.equipped.shield = null;
+      }
+      S.weapon = S.equipped.weapon && itemKind(S.equipped.weapon) === 'greatsword' ? 'greatsword' : 'shield';
     }
   } catch (e) { console.warn('存檔讀取失敗，使用新狀態', e); }
 
@@ -113,28 +160,53 @@
   let keys = {}, joy = { x: 0, y: 0, active: false };
   let last = performance.now(), toastTimer = 0;
 
-  function equipmentBonuses(equipped) {
+  function stanceForEquipped(equipped, fallback) {
+    const main = equipped && equipped.weapon;
+    if (main) return itemKind(main) === 'greatsword' ? 'greatsword' : 'shield';
+    return fallback === 'greatsword' && !(equipped && equipped.shield) ? 'greatsword' : 'shield';
+  }
+  function equipmentBonuses(equipped, stanceOverride) {
     // 已穿戴裝備詞綴＋部位底材＋套裝共鳴，全部即時進面板與戰鬥。
+    // 雙手巨劍姿態不吃盾牌槽（穿巨劍時盾牌已卸下回背包，這裡再防一層舊存檔）。
+    const stance = stanceForEquipped(equipped, stanceOverride || S.weapon);
     const b = {
-      str: 0, vit: 0, attack: 0, defence: 0, hp: 0, shield: 0, crit: 0,
-      lifesteal: 0, attackSpeed: 0, mfPanel: 0, attackPct: 0, hpPct: 0,
+      str: 0, vit: 0, attack: 0, defence: 0, hp: 0, shield: 0, crit: 0, block: 0,
+      lifesteal: 0, attackSpeed: 0, mfPanel: 0, attackPct: 0, hpPct: 0, moveSpeed: 0, mp: 0,
       resistances: { fire: 0, ice: 0, poison: 0 }, setCounts: {}
     };
     const tierOf = { white: 0, blue: 1, green: 2, yellow: 3, purple: 4, orange: 6, gold: 8 };
     D.setParts.forEach((part) => {
       const it = equipped && equipped[part.id];
       if (!it) return;
+      if (part.id === 'shield' && stance === 'greatsword') return;
       const tier = tierOf[it.rarity] || 0;
       const scale = 0.7 + clamp(it.rollPct || 0, 0, 100) / 100 * 0.6; // Roll越高底材越好
       if (part.id === 'weapon') {
-        b.attack += (1 + tier * 1.2) * scale;
-        if ((it.name || '').includes('守望盾牌')) b.defence += (1 + tier * 0.7) * scale;
+        if (itemKind(it) === 'greatsword') {
+          b.attack += (3 + tier * 1.8) * scale; b.crit += (0.01 + tier * 0.004) * scale;
+        } else { // 單手劍：攻擊較低但攻速快，可配盾
+          b.attack += (1 + tier * 1.2) * scale; b.attackSpeed += 0.03 * scale;
+        }
+      } else if (part.id === 'shield') {
+        b.defence += (2 + tier * 1.1) * scale;
+        b.shield += (6 + tier * 4) * scale;
+        b.block += clamp((0.06 + tier * 0.015) * scale, 0, 0.35); // 格擋率進戰鬥減傷
       } else if (part.id === 'head') {
         b.defence += (0.5 + tier * 0.6) * scale; b.shield += (2 + tier * 2) * scale;
       } else if (part.id === 'chest') {
         b.defence += (1 + tier) * scale; b.hp += (4 + tier * 5) * scale;
-      } else if (part.id === 'accessory') {
+      } else if (part.id === 'gloves') {
+        b.attack += (0.4 + tier * 0.5) * scale; b.attackSpeed += (0.015 + tier * 0.006) * scale;
+      } else if (part.id === 'belt') {
+        b.hp += (3 + tier * 4) * scale; b.defence += (0.4 + tier * 0.5) * scale;
+      } else if (part.id === 'shoes') {
+        b.moveSpeed += (4 + tier * 2.5) * scale; b.defence += (0.3 + tier * 0.4) * scale;
+      } else if (part.id === 'necklace') {
+        b.shield += (2 + tier * 2.5) * scale; b.mp += (2 + tier * 2) * scale; b.mfPanel += (0.4 + tier * 0.5) * scale;
+      } else if ((part.id === 'ringLeft' || part.id === 'ringRight')) {
         b.crit += (0.005 + tier * 0.003) * scale; b.mfPanel += (0.5 + tier * 0.7) * scale;
+      } else if ((part.id === 'earringLeft' || part.id === 'earringRight')) {
+        b.crit += (0.004 + tier * 0.0025) * scale; b.mp += (1.5 + tier * 1.5) * scale; b.mfPanel += (0.4 + tier * 0.6) * scale;
       }
       (it.affixes || []).forEach((a) => {
         if (a.name === '力量') b.str += a.value;
@@ -150,31 +222,36 @@
       });
       if (it.rarity !== 'white' && it.setName) b.setCounts[it.setName] = (b.setCounts[it.setName] || 0) + 1;
     });
-    // 套裝共鳴（已穿戴件數）：2件攻血、3件暴擊吸血、4件再攻血防，累計生效。
+    // 套裝共鳴（十二部位已穿戴件數）：3/6/9/12件累計生效。
+    // 雙手巨劍穿不了盾，同套最多11件；單手劍＋盾才湊得到12件全套，這是姿態取捨。
     Object.values(b.setCounts).forEach((count) => {
-      if (count >= 2) { b.attackPct += 0.03; b.hpPct += 0.03; }
-      if (count >= 3) { b.crit += 0.03; b.lifesteal += 0.02; }
-      if (count >= 4) { b.attackPct += 0.05; b.hpPct += 0.05; b.defence += 3; }
+      if (count >= 3) { b.attackPct += 0.03; b.hpPct += 0.03; }
+      if (count >= 6) { b.crit += 0.03; b.lifesteal += 0.02; }
+      if (count >= 9) { b.attackPct += 0.05; b.hpPct += 0.05; b.defence += 3; }
+      if (count >= 12) { b.attackPct += 0.04; b.hpPct += 0.04; b.crit += 0.02; b.block += 0.04; }
     });
     return b;
   }
   function derived(equippedOverride, weaponOverride) {
     const st = S.stats;
-    const eq = equipmentBonuses(equippedOverride || S.equipped);
-    const weapon = weaponOverride || S.weapon;
+    const equipped = equippedOverride || S.equipped;
+    const weapon = stanceForEquipped(equipped, weaponOverride || S.weapon);
+    const eq = equipmentBonuses(equipped, weapon);
     const str = st.str + eq.str, vit = st.vit + eq.vit;
     const mfPanel = Math.max(0, st.cha - 10) * 1.5 + (S.mfGem ? D.mfGemPanel : 0) + eq.mfPanel;
     return {
       maxHp: Math.round((60 + vit * 5 + (S.level - 1) * 8 + eq.hp) * (1 + eq.hpPct)),
       maxShield: Math.round(16 + st.spi * 3 + (S.level - 1) * 2 + eq.shield),
-      maxMp: Math.round(24 + st.spi * 3 + (S.level - 1) * 3),
+      maxMp: Math.round(24 + st.spi * 3 + (S.level - 1) * 3 + eq.mp),
       attack: (8 + str * 1.15 + (S.level - 1) * 1.4 + (weapon === 'greatsword' ? 7 : 0) + eq.attack) * (1 + eq.attackPct),
-      defence: 3 + vit * 0.45 + (weapon === 'shield' ? 6 : 0) + eq.defence,
-      crit: clamp(0.08 + st.dex * 0.004 + (hasSupport('crit') ? 0.16 : 0) + eq.crit, 0, 0.75),
+      defence: 3 + vit * 0.45 + (weapon === 'shield' ? 3 : 0) + eq.defence,
+      crit: clamp(0.08 + st.dex * 0.004 + (hasSupport('crit') ? 0.16 : 0) + (weapon === 'greatsword' ? 0.03 : 0) + eq.crit, 0, 0.75),
+      block: weapon === 'shield' ? clamp(eq.block, 0, 0.45) : 0,
+      stance: weapon,
       lifesteal: eq.lifesteal,
       attackSpeed: eq.attackSpeed,
       resistances: eq.resistances,
-      speed: 175 + st.dex * 2.2,
+      speed: 175 + st.dex * 2.2 + eq.moveSpeed,
       effectiveStats: Object.assign({}, st, { str, vit }),
       equipBonuses: eq,
       // 面板MF：魅力每點+1.5、打寶石+10、裝備掉寶詞綴；實際倍率邊際遞減，面板100約1.49倍。
@@ -336,9 +413,13 @@
     return 'Roll ' + roll + '%' + (roll >= 95 ? '・極品' : '');
   }
   function itemDetailText(it) {
-    const setText = '部位：' + (it.equipPartLabel || it.setPartLabel || '武器') + '｜' + (it.rarity === 'white'
+    const kind = itemKind(it);
+    const kindText = kind === 'greatsword' ? '・雙手巨劍（輸出姿態，不可配盾）'
+      : kind === 'oneHand' ? '・單手劍（可配盾牌）'
+      : kind === 'shield' ? '・盾牌（格擋／護盾／防禦，坦克姿態）' : '';
+    const setText = '部位：' + (it.equipPartLabel || it.setPartLabel || '主手武器') + kindText + '｜' + (it.rarity === 'white'
       ? '白胚子（可穿戴／鐵匠材料價值 ' + (it.materialValue || 2) + '）'
-      : it.setName + '・共鳴（穿2/3/4件）');
+      : it.setName + '・共鳴（穿3/6/9/12件）');
     const affixTextAll = it.affixes && it.affixes.length ? it.affixes.map(affixText).join('、') : it.affix;
     return setText + '｜' + affixTextAll + '｜' + itemRollText(it);
   }
@@ -347,32 +428,69 @@
   }
   function ownedSetPartsByRarity(rarityId) {
     const owned = new Set();
-    (S.loot || []).forEach((it) => { if (it.rarity === rarityId && it.setPart) owned.add(it.setPart); });
-    D.setParts.forEach((part) => { // 已穿戴也算集齊進度
+    D.setParts.forEach((part) => { // 已穿戴先算集齊進度
       const it = S.equipped && S.equipped[part.id];
       if (it && it.rarity === rarityId) owned.add(part.id);
+    });
+    (S.loot || []).forEach((it) => {
+      if (it.rarity !== rarityId) return;
+      const family = itemFamily(it);
+      if (family) { // 背包戒指耳環可任一邊，自動補缺的那邊
+        const missingSlot = familySlots(family).find((slot) => !owned.has(slot));
+        if (missingSlot) owned.add(missingSlot);
+      } else if (it.setPart) owned.add(it.setPart);
     });
     return owned;
   }
   function setProgressTextFor(rarityId) {
     const owned = ownedSetPartsByRarity(rarityId);
     const parts = D.setParts.map((part) => (owned.has(part.id) ? '✓' : '○') + part.label).join(' ');
-    return setNameOf(rarityId) + ' ' + owned.size + '/4（' + parts + '）' + (owned.size >= 4 ? '・4件共鳴' : '');
+    return setNameOf(rarityId) + ' ' + owned.size + '/12（' + parts + '）' + (owned.size >= 12 ? '・12件全套' : '');
   }
   function allSetProgressText() {
     return ['green', 'blue', 'yellow', 'purple'].map(setProgressTextFor).join('｜') +
       '｜橘傳說套（困難以上）／金神話套（融合）正式版追求';
   }
   function weaponStanceForItem(it) {
-    if (!it || it.equipPart !== 'weapon') return S.weapon;
-    if ((it.name || '').includes('雙手巨劍')) return 'greatsword';
-    if ((it.name || '').includes('守望盾牌')) return 'shield';
-    return S.weapon;
+    return itemKind(it) === 'greatsword' ? 'greatsword' : 'shield';
+  }
+  function stanceLabel(stance) { return stance === 'greatsword' ? '雙手巨劍（輸出）' : '單手劍＋盾牌（坦克）'; }
+  function panelScore(d) {
+    return d.attack * 2 + d.defence * 2 + d.maxHp / 8 + d.maxShield / 8 + d.maxMp / 10 +
+      d.crit * 120 + d.block * 120 + d.lifesteal * 100 + d.attackSpeed * 80 + d.speed / 10 + d.mfPanel;
+  }
+  function candidateForEquip(it) {
+    // 穿戴候選狀態：戒指耳環自動放空邊、兩邊滿比較面板換較弱邊；
+    // 雙手巨劍卸盾、穿盾卸巨劍。比較與實際穿戴共用同一套邏輯。
+    const build = (targetSlot) => {
+      const candidate = Object.assign({}, S.equipped);
+      const removed = [];
+      const old = candidate[targetSlot] || null;
+      if (old && old !== it) removed.push(old);
+      candidate[targetSlot] = it;
+      if (itemKind(it) === 'greatsword' && candidate.shield) {
+        removed.push(candidate.shield); candidate.shield = null;
+      }
+      if (targetSlot === 'shield' && candidate.weapon && itemKind(candidate.weapon) === 'greatsword') {
+        removed.push(candidate.weapon); candidate.weapon = null;
+      }
+      return { equipped: candidate, removed, targetSlot, stance: stanceForEquipped(candidate, weaponStanceForItem(it)) };
+    };
+    const family = itemFamily(it);
+    if (!family) return build(it.equipPart);
+    const slots = familySlots(family);
+    const emptySlot = slots.find((slot) => !S.equipped[slot]);
+    if (emptySlot) return build(emptySlot);
+    const options = slots.map(build);
+    options.sort((a, b) => panelScore(derived(b.equipped, b.stance)) - panelScore(derived(a.equipped, a.stance)));
+    return options[0];
   }
   function panelDiffText(before, after) {
     const fields = [
       ['attack', '攻擊', 1], ['defence', '防禦', 1], ['maxHp', 'HP', 0], ['maxShield', '護盾', 0],
-      ['crit', '暴擊%', 100], ['lifesteal', '吸血%', 100], ['attackSpeed', '攻速%', 100], ['mfPanel', '掉寶', 1]
+      ['maxMp', 'MP', 0], ['speed', '移速', 1],
+      ['crit', '暴擊%', 100], ['block', '格擋%', 100], ['lifesteal', '吸血%', 100],
+      ['attackSpeed', '攻速%', 100], ['mfPanel', '掉寶', 1]
     ];
     const parts = fields.map(([key, label, scale]) => {
       const diff = (after[key] - before[key]) * (scale || 1);
@@ -383,17 +501,21 @@
     return parts.length ? parts.join('、') : '面板無變化';
   }
   function itemCompareText(it, current) {
-    const candidate = Object.assign({}, S.equipped); candidate[it.equipPart] = it;
-    const after = derived(candidate, weaponStanceForItem(it));
-    const old = S.equipped[it.equipPart];
-    return '穿戴比較（' + it.equipPartLabel + (old ? '，換下 ' + old.name : '，目前空槽') + '）：' + panelDiffText(current || derived(), after);
+    const before = current || derived();
+    const cand = candidateForEquip(it);
+    const after = derived(cand.equipped, cand.stance);
+    const removedText = cand.removed.length ? '，換下 ' + cand.removed.map((x) => x.name).join('、') + ' 回背包' : '，目前空槽';
+    const stanceText = before.stance !== after.stance
+      ? '｜姿態 ' + stanceLabel(before.stance) + ' → ' + stanceLabel(after.stance) : '｜姿態 ' + stanceLabel(after.stance);
+    const targetPart = D.setParts.find((part) => part.id === cand.targetSlot);
+    return '穿戴比較（' + (targetPart ? targetPart.label : it.equipPartLabel) + removedText + stanceText + '）：' + panelDiffText(before, after);
   }
   function resonanceText() {
     const counts = derived().equipBonuses.setCounts;
     const names = Object.keys(counts);
-    if (!names.length) return '套裝共鳴：尚未穿戴套裝（白胚子無套裝，其餘顏色穿2/3/4件觸發）';
-    return '套裝共鳴：' + names.map((name) => name + ' 已穿 ' + counts[name] + '/4' +
-      (counts[name] >= 4 ? '（4件共鳴）' : counts[name] >= 3 ? '（3件共鳴）' : counts[name] >= 2 ? '（2件共鳴）' : '（再1件觸發2件共鳴）')).join('｜');
+    if (!names.length) return '套裝共鳴：尚未穿戴套裝（白胚子無套裝，其餘顏色穿3/6/9/12件觸發）';
+    return '套裝共鳴：' + names.map((name) => name + ' 已穿 ' + counts[name] + '/12' +
+      (counts[name] >= 12 ? '（12件全套共鳴）' : counts[name] >= 9 ? '（9件共鳴）' : counts[name] >= 6 ? '（6件共鳴）' : counts[name] >= 3 ? '（3件共鳴）' : '（再' + (3 - counts[name]) + '件觸發3件共鳴）')).join('｜');
   }
   function applyMaxDelta(before, after) {
     // 上限增加時當前HP/護盾同步補上差額；上限減少由 refreshUI 夾回。
@@ -404,15 +526,29 @@
     const it = S.loot[index]; if (!it) return;
     normalizeItem(it);
     const before = derived();
+    const cand = candidateForEquip(it);
     S.loot.splice(index, 1);
-    const old = S.equipped[it.equipPart];
-    S.equipped[it.equipPart] = it;
-    if (old) S.loot.unshift(old); // 舊裝回背包，不消失
-    if (it.equipPart === 'weapon') S.weapon = weaponStanceForItem(it);
+    S.equipped = cand.equipped;
+    const targetPart = D.setParts.find((part) => part.id === cand.targetSlot);
+    if (targetPart) {
+      it.equipPart = targetPart.id; it.equipPartLabel = targetPart.label;
+      if (it.rarity !== 'white') { it.setPart = targetPart.id; it.setPartLabel = targetPart.label; }
+    }
+    cand.removed.forEach((old) => {
+      const oldFamily = itemFamily(old);
+      if (oldFamily) { // 換下來的戒指耳環回背包後恢復左右任一
+        old.equipPart = oldFamily; old.equipPartLabel = familyLabel(oldFamily);
+        if (old.rarity !== 'white') { old.setPart = oldFamily; old.setPartLabel = old.equipPartLabel; }
+      }
+      S.loot.unshift(old);
+    }); // 舊裝／被姿態卸下的盾或巨劍回背包，不消失
+    S.weapon = cand.stance;
     const after = derived(); applyMaxDelta(before, after);
-    toast('已穿戴 ' + it.name + '（' + it.equipPartLabel + '）');
+    toast('已穿戴 ' + it.name + '（' + it.equipPartLabel + '）・' + stanceLabel(after.stance));
     log('穿戴裝備：' + it.rarityName + ' ' + it.name + '（' + itemDetailText(it) + '）' +
-      (old ? '，舊裝 ' + old.name + ' 回背包' : '') + '｜面板變化：' + panelDiffText(before, after).replace(/<[^>]+>/g, ''));
+      (cand.removed.length ? '，換下 ' + cand.removed.map((x) => x.name).join('、') + ' 回背包' : '') +
+      '｜姿態 ' + stanceLabel(before.stance) + ' → ' + stanceLabel(after.stance) +
+      '｜面板變化：' + panelDiffText(before, after).replace(/<[^>]+>/g, ''));
     save(false); refreshUI();
     if (!$('modal').classList.contains('hidden') && $('modalContent').dataset.view === 'blacksmith') showBlacksmith();
   }
@@ -420,15 +556,54 @@
     const it = S.equipped[partId]; if (!it) return;
     const before = derived();
     S.equipped[partId] = null;
+    const family = itemFamily(it);
+    if (family) {
+      it.equipPart = family; it.equipPartLabel = familyLabel(family);
+      if (it.rarity !== 'white') { it.setPart = family; it.setPartLabel = it.equipPartLabel; }
+    }
     S.loot.unshift(it);
+    S.weapon = stanceForEquipped(S.equipped, 'shield');
     const after = derived();
     toast('已卸下 ' + it.name + '，回背包');
     log('卸下裝備：' + it.name + '（' + it.equipPartLabel + '）｜面板變化：' + panelDiffText(before, after).replace(/<[^>]+>/g, ''));
     save(false); refreshUI();
   }
 
+  function switchWeaponStance() {
+    // 姿態切換以背包裝備為準：切雙手要背包有雙手巨劍；切劍盾要背包有單手劍（盾牌再從背包穿）。
+    const stance = derived().stance;
+    const wantKind = stance === 'shield' ? 'greatsword' : 'oneHand';
+    let best = -1, bestScore = -1;
+    S.loot.forEach((it, idx) => {
+      normalizeItem(it);
+      if (itemKind(it) !== wantKind) return;
+      const score = (it.value || 0) + (it.rollPct || 0);
+      if (score > bestScore) { bestScore = score; best = idx; }
+    });
+    if (best < 0) {
+      toast(wantKind === 'greatsword' ? '背包沒有雙手巨劍，刷圖或鐵匠打造取得' : '背包沒有單手劍，刷圖或鐵匠打造取得');
+      return;
+    }
+    equipItem(best);
+    if (wantKind === 'oneHand' && !S.equipped.shield) {
+      const shieldIdx = S.loot.findIndex((it) => itemKind(normalizeItem(it)) === 'shield');
+      if (shieldIdx >= 0) equipItem(shieldIdx); // 有盾自動配上，完整劍盾姿態
+    }
+  }
+  function starterEquipment() {
+    // 新騎士起始單手劍＋盾牌（白胚子），一開始就是坦克姿態；雙手巨劍靠掉落／打造取得。
+    const mk = (baseName, partId) => normalizeItem({
+      rarity: 'white', name: baseName, equipPart: partId, affixes: [], rollPct: 50,
+      affix: '底材固有・鍛造胚子（鐵匠材料）', materialValue: 3, value: 6
+    });
+    const equipped = emptyEquipped();
+    equipped.weapon = mk('裂痕單手劍', 'weapon');
+    equipped.shield = mk('守望盾牌', 'shield');
+    return equipped;
+  }
   function refreshUI() {
     const d = derived();
+    S.weapon = d.stance; // 姿態以已穿戴主手武器為準：巨劍輸出、單手劍＋盾坦克
     player.hp = clamp(player.hp, 0, d.maxHp); player.mp = clamp(player.mp, 0, d.maxMp); player.shield = clamp(player.shield, 0, d.maxShield);
     $('hpFill').style.width = (player.hp / d.maxHp * 100) + '%';
     $('mpFill').style.width = (player.mp / d.maxMp * 100) + '%';
@@ -443,7 +618,7 @@
     $('mpText').textContent = 'MP ' + Math.ceil(player.mp) + ' / ' + d.maxMp;
     $('xpText').textContent = 'Lv' + S.level + '　EXP ' + Math.floor(S.xp) + ' / ' + xpNeed();
     $('hudInfo').textContent = S.created ? (S.name + ' Lv' + S.level + ' 騎士｜金幣 ' + S.coins + '｜鍛造材料 ' + S.materials) : '未創角';
-    $('weaponBtn').textContent = S.weapon === 'shield' ? '切換雙手劍' : '切換劍盾';
+    $('weaponBtn').textContent = d.stance === 'shield' ? '切換雙手巨劍' : '切換單手劍＋盾';
     $('autoBtn').textContent = '自動戰鬥：' + (auto ? '開' : '關');
     $('potionBtn').textContent = '喝紅水（' + S.hpPotions + '）';
     $('skillMeta').textContent = '熟練 ' + S.skillCasts + ' 次' + proficiencyLabel();
@@ -456,15 +631,19 @@
     }).join('');
     $('equippedList').innerHTML = D.setParts.map((part) => {
       const it = S.equipped[part.id];
-      if (!it) return '<div class="equippedRow empty"><span class="slot">' + part.label + '</span><span>空槽（去背包點穿戴）</span><span></span></div>';
+      if (!it) return '<div class="equippedRow empty"><span class="slot">' + part.label + '</span><span>' +
+        (part.id === 'shield' && d.stance === 'greatsword' ? '雙手巨劍姿態不可配盾（盾牌在背包）' : '空槽（去背包點穿戴）') +
+        '</span><span></span></div>';
       return '<div class="equippedRow"><span class="slot">' + part.label + '</span><span>' + itemLineHtml(it) + '</span>' +
         '<button type="button" class="miniBtn" data-unequip="' + part.id + '">卸下</button></div>';
     }).join('') + '<div class="resonanceLine">' + resonanceText() + '</div>';
     document.querySelectorAll('[data-unequip]').forEach((btn) =>
       btn.addEventListener('click', () => unequipItem(btn.dataset.unequip)));
     $('panelSummary').innerHTML = [
+      ['姿態', stanceLabel(d.stance)],
       ['攻擊', Math.round(d.attack * 10) / 10], ['防禦', Math.round(d.defence * 10) / 10],
       ['HP上限', d.maxHp], ['護盾上限', d.maxShield], ['暴擊', Math.round(d.crit * 100) + '%'],
+      ['格擋', Math.round(d.block * 100) + '%'], ['MP上限', d.maxMp], ['移速', Math.round(d.speed)],
       ['吸血', Math.round(d.lifesteal * 1000) / 10 + '%'], ['攻速', '+' + Math.round(d.attackSpeed * 100) + '%'],
       ['火/冰/毒抗', d.resistances.fire + '/' + d.resistances.ice + '/' + d.resistances.poison],
       ['面板掉寶', Math.round(d.mfPanel)]
@@ -540,6 +719,7 @@
   function createCharacter(mode) {
     const name = ($('createName').value || '騎士').trim().slice(0, 12) || '騎士';
     S = defaultState(); S.created = true; S.name = name; S.mode = mode;
+    S.equipped = starterEquipment(); S.weapon = 'shield';
     S.stats = mode === 'open' ? Object.assign({}, D.knightStats) : blindStats();
     resetPlayer(true); buildSupportUI(); buildLootFilterUI(); save(false); hideModal(); refreshUI();
     objective('村莊：點傳送商人進普通地圖，點鐵匠分解白胚子／打造／洗煉。');
@@ -785,7 +965,7 @@
   function setProgressText() {
     // 綠套保底進度（碎片兌換只補綠套缺件）；全色套裝進度見 allSetProgressText。
     return setProgressTextFor('green') + '｜套裝碎片 ' + (S.setFragments || 0) + '/' + D.setFragmentCost +
-      (ownedSetPartsByRarity('green').size >= 4 ? '｜已集齊' : '｜小王掉碎片，滿' + D.setFragmentCost + '自動換缺件');
+      (ownedSetPartsByRarity('green').size >= 12 ? '｜已集齊' : '｜小王掉碎片，滿' + D.setFragmentCost + '自動換缺件');
   }
   function rollAffixes(rarityId) {
     const counts = { white: 1, green: 2, blue: 1, yellow: 6, purple: 3, orange: 3, gold: 6 };
@@ -810,7 +990,7 @@
     const baseName = choice(part.items);
     const special = {
       white: '底材固有・鍛造胚子（鐵匠材料）',
-      green: '套裝共鳴（2/3/4件）',
+      green: '套裝共鳴（3/6/9/12件）',
       blue: '單項特化（上限+20%）・套裝共鳴',
       yellow: '六詞綴工藝基底・套裝共鳴',
       purple: '技能改造・' + choice(['劍氣旋繞', '裂地擴散', '連鎖延伸']) + '・套裝共鳴',
@@ -823,13 +1003,14 @@
       setPart: rarity.id === 'white' ? undefined : part.id,
       setPartLabel: rarity.id === 'white' ? undefined : part.label,
       equipPart: part.id, equipPartLabel: part.label,
+      weaponType: baseName === '雙手巨劍' ? 'greatsword' : baseName === '裂痕單手劍' ? 'oneHand' : baseName === '守望盾牌' ? 'shield' : null,
       name: rarity.id === 'white' ? baseName : setNameOf(rarity.id) + '・' + baseName,
       affixes, rollPct,
       affix: special + (source ? '・' + source : ''),
       materialValue: rarity.id === 'white' ? 2 + Math.floor(rollPct / 34) : undefined,
       value: rarity.value
     };
-    return item;
+    return normalizeItem(item); // 戒指耳環進背包為左右任一，穿戴時自動選邊
   }
   function grantSetFragment() {
     S.setFragments = (S.setFragments || 0) + 1;
@@ -843,7 +1024,11 @@
       const item = makeItem(rarityOf('green'), '碎片兌換');
       item.setPart = part.id; item.setPartLabel = part.label;
       item.equipPart = part.id; item.equipPartLabel = part.label;
-      item.name = setNameOf('green') + '・' + part.item;
+      const fragmentBase = part.id === 'weapon' && derived().stance === 'greatsword' ? '雙手巨劍' : part.item;
+      item.name = setNameOf('green') + '・' + fragmentBase;
+      item.weaponType = itemKind(item);
+      const fragmentFamily = itemFamily(item);
+      if (fragmentFamily) { item.equipPart = fragmentFamily; item.equipPartLabel = familyLabel(fragmentFamily); item.setPart = fragmentFamily; item.setPartLabel = item.equipPartLabel; }
       S.loot.unshift(item); S.loot = S.loot.slice(0, 300); mapLoot.push(item);
       toast('綠套碎片兌換：' + item.name); log('綠套碎片兌換缺少部位：' + part.label + '｜' + setProgressText());
     }
@@ -1014,6 +1199,8 @@
     if (resist) dmg *= 1 - resist;
     const eliteNear = monsters.some((m) => m.role === 'elite' && dist(player, m) < 150);
     if (eliteNear) dmg *= 1.12;
+    const blocked = derived().block > 0 && Math.random() < derived().block; // 盾牌格擋：成功該次傷害減半
+    if (blocked) { dmg *= 0.5; floater(player.x, player.y - 62, '格擋', '#9fd8ff'); }
     if (player.shield > 0) { const absorbed = Math.min(player.shield, dmg * 0.65); player.shield -= absorbed; dmg -= absorbed; }
     player.hp -= dmg; player.hurtT = 0.18; behaviorGain('vit', 1);
     const f = floorData();
@@ -1440,7 +1627,7 @@
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(-8, 0, 4, 0, Math.PI * 2); ctx.fill(); // 劍首寶石
     ctx.restore();
     // 盾牌（紋章十字＋金邊＋凸面光澤）
-    if (S.weapon === 'shield') {
+    if (S.weapon === 'shield' && S.equipped && S.equipped.shield) {
       const sh = ctx.createLinearGradient(-44, 0, -8, 0);
       sh.addColorStop(0, '#2b4a75'); sh.addColorStop(0.5, '#4d7ab5'); sh.addColorStop(1, '#223d63');
       ctx.fillStyle = sh; ctx.strokeStyle = '#d9b45b'; ctx.lineWidth = 3;
@@ -1701,11 +1888,7 @@
   $('attackBtn').addEventListener('click', basicAttack);
   $('skillBtn').addEventListener('click', castSkill);
   $('potionBtn').addEventListener('click', () => drinkPotion('hp', true));
-  $('weaponBtn').addEventListener('click', () => {
-    S.weapon = S.weapon === 'shield' ? 'greatsword' : 'shield';
-    toast(S.weapon === 'shield' ? '單手劍＋盾：防禦高、攻速快' : '雙手劍：傷害高、範圍大、攻速慢');
-    save(false); refreshUI();
-  });
+  $('weaponBtn').addEventListener('click', switchWeaponStance);
   $('autoBtn').addEventListener('click', () => { auto = !auto; toast('自動戰鬥' + (auto ? '開啟，會優先切怪物法師' : '關閉')); refreshUI(); });
   $('panelToggle').addEventListener('click', () => { $('sidePanel').classList.toggle('collapsed'); setTimeout(fitCanvas, 230); });
   $('teleportBtn').addEventListener('click', showTeleport);

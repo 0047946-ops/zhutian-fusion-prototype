@@ -30,15 +30,17 @@ window.FUSION_DATA = {
   // 七色功能分流（定案）：顏色定義機制，不做純數值階梯；金神話不直接掉落。
   rarities: [
     { id: 'white', name: '白色・普通', short: '白', color: '#eeeeee', value: 6, func: '純淨鍛造胚子／鐵匠材料，不做套裝' },
-    { id: 'green', name: '綠色・套裝', short: '綠', color: '#57e389', value: 55, func: '專門套裝共鳴，2/3/4件觸發機制' },
+    { id: 'green', name: '綠色・套裝', short: '綠', color: '#57e389', value: 55, func: '專門套裝共鳴，3/6/9/12件觸發機制' },
     { id: 'blue', name: '藍色・魔法', short: '藍', color: '#6db7ff', value: 16, func: '單項特化，詞綴上限比黃裝高20%，可套裝' },
     { id: 'yellow', name: '黃色・稀有', short: '黃', color: '#ffe36e', value: 45, func: '六詞綴工藝基底，可洗煉灌注' },
     { id: 'purple', name: '紫色・史詩', short: '紫', color: '#cf8cff', value: 130, func: '技能改造詞綴，改變技能型態' },
     { id: 'orange', name: '橘色・傳說', short: '橘', color: '#ff9d3d', value: 420, func: '核心傳奇特效，困難以上掉落' },
     { id: 'gold', name: '金色・神話', short: '金', color: '#ffd700', value: 1200, func: '黃裝＋傳說＋灌注核心融合，不直接掉' }
   ],
-  lootBases: ['裂痕長劍', '守望盾牌', '灰燼胸甲', '疾風戰靴', '獵手戒指', '沉思項鍊', '鐵衛頭盔', '雙手巨劍'],
-  // 套裝全色白除外：綠專門套裝，藍黃紫橘金皆可套裝共鳴；4部位隨機掉、會重複。
+  lootBases: ['鐵衛頭盔', '灰燼胸甲', '裂痕單手劍', '雙手巨劍', '守望盾牌', '鐵衛手套', '守望腰帶', '疾風戰靴', '沉思項鍊', '獵手戒指', '星輝耳環'],
+  // 套裝全色白除外：綠專門套裝，藍黃紫橘金皆可套裝共鳴；十二部位隨機掉、會重複，共鳴門檻3/6/9/12件。
+  // 戒指耳環各左右兩邊，穿戴自動放空邊、兩邊滿比較後換較弱邊。
+  // 單手劍可配盾牌（坦克姿態）；雙手巨劍穿上時盾牌自動卸下回背包（輸出姿態，同套最多11件）。
   // 綠套普通圖只精英約2%、小王約8%，小怪/法師0%；橘金普通圖不掉，僅標示正式版套裝。
   setsByRarity: {
     green: '灰燼守望套', blue: '寒鋒特化套', yellow: '王匠工藝套',
@@ -46,11 +48,19 @@ window.FUSION_DATA = {
   },
   setParts: [
     { id: 'head', label: '頭盔', item: '鐵衛頭盔', items: ['鐵衛頭盔'] },
-    { id: 'chest', label: '胸甲', item: '灰燼胸甲', items: ['灰燼胸甲', '疾風戰靴'] },
-    { id: 'weapon', label: '武器', item: '裂痕長劍', items: ['裂痕長劍', '雙手巨劍', '守望盾牌'] },
-    { id: 'accessory', label: '飾品', item: '獵手戒指', items: ['獵手戒指', '沉思項鍊'] }
+    { id: 'chest', label: '胸甲', item: '灰燼胸甲', items: ['灰燼胸甲'] },
+    { id: 'weapon', label: '主手武器', item: '裂痕單手劍', items: ['裂痕單手劍', '雙手巨劍'], aliases: ['裂痕長劍'] },
+    { id: 'shield', label: '盾牌', item: '守望盾牌', items: ['守望盾牌'] },
+    { id: 'gloves', label: '手套', item: '鐵衛手套', items: ['鐵衛手套'] },
+    { id: 'belt', label: '腰帶', item: '守望腰帶', items: ['守望腰帶'] },
+    { id: 'shoes', label: '鞋子', item: '疾風戰靴', items: ['疾風戰靴'] },
+    { id: 'necklace', label: '項鍊', item: '沉思項鍊', items: ['沉思項鍊'] },
+    { id: 'ringLeft', label: '左戒指', item: '獵手戒指', items: ['獵手戒指'] },
+    { id: 'ringRight', label: '右戒指', item: '獵手戒指', items: ['獵手戒指'] },
+    { id: 'earringLeft', label: '左耳環', item: '星輝耳環', items: ['星輝耳環'] },
+    { id: 'earringRight', label: '右耳環', item: '星輝耳環', items: ['星輝耳環'] }
   ],
-  setFragmentCost: 6, // 小王每輪掉1碎片，6碎片自動換一件缺少綠套部位（保底，集齊期望約17輪）
+  setFragmentCost: 6, // 小王每輪掉1碎片，6碎片自動換一件缺少綠套部位（十二部位保底）
   // 詞綴Roll區間（黃裝基準）；藍裝單項上限 = 基準上限 x1.2，滿Roll可成極品。
   affixRanges: [
     { name: '力量', min: 3, max: 8, unit: '' }, { name: '體質', min: 3, max: 8, unit: '' },
