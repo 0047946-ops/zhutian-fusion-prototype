@@ -115,3 +115,7 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 #lootList{max-height:360px}
 .negativeAffix{color:#ff5f4d;font-weight:800;background:rgba(255,60,40,.12);border:1px solid rgba(255,95,77,.45);border-radius:4px;padding:0 3px}
 .negativeWarning{color:#ff8a7a;font-weight:800}
+.oneClickModes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px}
+.oneClickModes button{min-height:40px;font-weight:700;opacity:.72}
+.oneClickModes button.active{opacity:1;background:#6d4c12;border-color:#f4c95d;box-shadow:0 0 0 1px #f4c95d,0 0 14px rgba(244,201,93,.28)}
+#oneClickEquipBtn{width:100%;min-height:44px;margin-bottom:7px}

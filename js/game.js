@@ -83,7 +83,7 @@
       stats: Object.assign({}, D.knightStats), freePoints: 0,
       behavior: { str: 0, vit: 0, dex: 0, spi: 0, int: 0, cha: 0 },
       behaviorXp: { str: 0, vit: 0, dex: 0, spi: 0, int: 0, cha: 0 },
-      weapon: 'shield', supports: ['chain', 'lifesteal', 'crit', 'split'],
+      weapon: 'shield', oneClickMode: 'power', supports: ['chain', 'lifesteal', 'crit', 'split'],
       skillCasts: 0, kills: 0, mageKills: 0, clears: 0, deaths: 0,
       hpPotions: 8, mpPotions: 6, hpThreshold: 50, mpThreshold: 30,
       beamFilterColors: { white: true, green: true, blue: true, yellow: true, purple: true, orange: true, gold: true }, mfGem: false, loot: [], equipped: emptyEquipped(), setFragments: 0, elementUse: { fire: 0, poison: 0, ice: 0 },
@@ -110,6 +110,7 @@
       S.normalUnlockedFloor = clamp(Math.max(S.normalUnlockedFloor || 1, migratedUnlock), 1, 5);
       S.hardUnlocked = !!S.hardUnlocked || S.normalClearedFloors.includes(5);
       if (!Array.isArray(S.supports) || S.supports.length !== 4) S.supports = defaultState().supports;
+      if (S.oneClickMode !== 'set' && S.oneClickMode !== 'power') S.oneClickMode = 'power'; // 舊存檔預設最高戰力，存檔 key 不變
       if (!Array.isArray(S.loot)) S.loot = [];
       S.beamFilterColors = Object.assign(defaultState().beamFilterColors, parsed.beamFilterColors || {});
       delete S.lootFilter; delete S.lootFilterColors; // 移除自動分解：舊勾選不遷移，光柱預設全顯示，存檔 key 不變
@@ -667,65 +668,212 @@
     }
   }
   let lastOneClickText = '';
+  function oneClickMode() { return S.oneClickMode === 'set' ? 'set' : 'power'; }
+  function oneClickModeLabel(mode) { return mode === 'set' ? '同套裝優先' : '最高戰力'; }
   function oneClickCandidatePool() {
     const pool = [];
     D.setParts.forEach((part) => { if (S.equipped[part.id]) pool.push(normalizeItem(S.equipped[part.id])); });
     (S.loot || []).forEach((it) => pool.push(normalizeItem(it)));
     return pool;
   }
-  function buildOneClickLoadout(pool, setName, stance) {
-    const loadout = emptyEquipped();
-    const sortCandidates = (items) => items.slice().sort((a, b) => {
-      const aSet = setName && a.setName === setName ? 1 : 0;
-      const bSet = setName && b.setName === setName ? 1 : 0;
-      if (aSet !== bSet) return bSet - aSet; // 同套裝優先
-      const aAdjusted = (a.rollPct || 0) - negativeAffixScore(a) * 4;
-      const bAdjusted = (b.rollPct || 0) - negativeAffixScore(b) * 4;
-      if (bAdjusted !== aAdjusted) return bAdjusted - aAdjusted; // 最高Roll補，但負詞綴扣分
-      return (b.value || 0) - (a.value || 0);
+  function itemAffixScore(it) {
+    const weight = { '力量': 2.2, '體質': 2.2, '暴擊': 1.3, '吸血': 1.1, '掉寶': 0.35, '火抗': 0.8, '冰抗': 0.8, '毒抗': 0.8, '攻速': 0.9, '護盾': 1 / 7 };
+    return (it.affixes || []).reduce((sum, a) => sum + a.value * (weight[a.name] || 1), 0);
+  }
+  function itemTierRank(it) {
+    return { white: 0, blue: 1, green: 2, yellow: 3, purple: 4, orange: 6, gold: 8 }[it.rarity] || 0;
+  }
+  function detectHighestTier(pool) {
+    const rank = pool.reduce((max, it) => Math.max(max, itemTierRank(it)), 0);
+    const items = pool.filter((it) => itemTierRank(it) === rank);
+    const rarity = items.length ? rarityOf(items[0].rarity) : rarityOf('white');
+    return { rank, rarity, count: items.length };
+  }
+  function itemCraftScore(it) {
+    // 顏色工藝價值：黃六詞綴工藝基底、綠專門套裝、紫技能改造、橘核心、金融合都高於藍單項特化。
+    // 工藝分隨 Roll 放大；藍滿 Roll 另給特化獎勵，讓極品藍有機會勝過普通黃，但不再靠件數硬壓全黃。
+    const colorValue = { white: 0, blue: 7, green: 20, yellow: 24, purple: 34, orange: 48, gold: 64 };
+    const roll = clamp(it.rollPct || 0, 0, 100);
+    let score = (colorValue[it.rarity] || 0) * (0.3 + roll / 100 * 0.7);
+    if (it.rarity === 'blue' && roll >= 95) score += 18;
+    else if (it.rarity === 'blue' && roll >= 90) score += 8;
+    return score;
+  }
+  function itemOneClickScore(it) {
+    const tier = { white: 0, blue: 1, green: 2, yellow: 3, purple: 4, orange: 6, gold: 8 }[it.rarity] || 0;
+    return tier * 4 + itemAffixScore(it) + itemCraftScore(it) +
+      ((it.rollPct || 0) - 50) * 0.08 - negativeAffixScore(it) * 5;
+  }
+  function combatPanelScore(d) {
+    const resist = (d.resistances.fire || 0) + (d.resistances.ice || 0) + (d.resistances.poison || 0);
+    return d.attack * 2.2 + d.defence * 2.4 + d.maxHp / 7 + d.maxShield / 7 + d.maxMp / 12 +
+      d.crit * 130 + d.block * 130 + d.lifesteal * 110 + d.attackSpeed * 90 +
+      d.speed / 20 + d.mfPanel * 0.35 + resist * 0.8;
+  }
+  function resonanceScore(setCounts) {
+    // 共鳴實際效果已進 derived 面板（攻擊/HP%/暴擊/吸血/防禦/格擋）；這裡再依觸發門檻給選擇權重。
+    // 綠專門套裝與黃工藝套完整權重，藍共鳴只有 42%，和實際共鳴縮放一致。
+    const rarityBySetName = {};
+    Object.keys(D.setsByRarity).forEach((rarity) => { rarityBySetName[D.setsByRarity[rarity]] = rarity; });
+    return Object.keys(setCounts || {}).reduce((sum, setName) => {
+      const count = setCounts[setName];
+      const scale = rarityBySetName[setName] === 'blue' ? 0.42 : 1;
+      let value = 0;
+      if (count >= 3) value += 18;
+      if (count >= 6) value += 22;
+      if (count >= 9) value += 30;
+      if (count >= 12) value += 26;
+      return sum + value * scale;
+    }, 0);
+  }
+  function evaluateOneClickLoadout(loadout, stance, seedSetName) {
+    const selected = Object.values(loadout).filter(Boolean);
+    const panelData = derived(loadout, stance);
+    const setCounts = Object.assign({}, panelData.equipBonuses.setCounts);
+    const dominant = Object.keys(setCounts).sort((a, b) => setCounts[b] - setCounts[a])[0] || null;
+    const dominantCount = dominant ? setCounts[dominant] : 0;
+    const colorCounts = {};
+    const tierCounts = {};
+    selected.forEach((it) => {
+      colorCounts[it.rarity] = (colorCounts[it.rarity] || 0) + 1;
+      const rank = itemTierRank(it);
+      tierCounts[rank] = (tierCounts[rank] || 0) + 1;
     });
-    const candidatesFor = (partId) => pool.filter((it) => {
+    const panel = combatPanelScore(panelData);
+    const craft = selected.reduce((sum, it) => sum + itemCraftScore(it), 0);
+    const resonance = resonanceScore(setCounts);
+    const rollBonus = selected.reduce((sum, it) => sum + ((it.rollPct || 0) - 50) * 0.08, 0);
+    const negativeTotal = selected.reduce((sum, it) => sum + negativeAffixScore(it), 0);
+    const negativePenalty = negativeTotal * 5;
+    const filledBonus = selected.length * 8;
+    // 最高戰力模式同套裝只加權、不先比件數：每件主套 +2.2 分，湊套有價值但壓不過黃六詞綴的面板與工藝差距。
+    const setWeight = dominantCount * 2.2;
+    const score = panel + craft + resonance + rollBonus + filledBonus + setWeight - negativePenalty;
+    return {
+      equipped: loadout, stance, seedSetName,
+      setName: dominant, setCount: dominantCount, setCounts, colorCounts, tierCounts,
+      filled: selected.length,
+      negativeTotal,
+      severeNegatives: selected.filter((it) => negativeAffixScore(it) >= 4),
+      rollTotal: selected.reduce((sum, it) => sum + (it.rollPct || 0), 0),
+      panel, craft, resonance, rollBonus, negativePenalty, setWeight, score,
+      signature: D.setParts.map((part) => {
+        const it = loadout[part.id];
+        return it ? poolItemSignature(it) : '-';
+      }).join('|')
+    };
+  }
+  function poolItemSignature(it) {
+    return [it.rarity, it.name, it.rollPct, (it.affixes || []).map((a) => a.name + a.value).join(',')].join(':');
+  }
+  function compareOneClickOptions(a, b, mode) {
+    // 階級基準優先於模式：逐階比較件數（金>橘>紫>黃>綠>藍>白）。
+    // 有黃裝的部位就先換黃裝，缺黃才依序用綠/藍/白補；低階藍套件數再多也不能壓高階黃裝。
+    for (const rank of [8, 6, 4, 3, 2, 1, 0]) {
+      const diff = (b.tierCounts[rank] || 0) - (a.tierCounts[rank] || 0);
+      if (diff) return diff;
+    }
+    if (mode === 'set') {
+      return (b.setCount - a.setCount) || (b.filled - a.filled) || (b.score - a.score) || (b.panel - a.panel);
+    }
+    return (b.score - a.score) || (b.filled - a.filled) || (b.panel - a.panel) || (b.setCount - a.setCount);
+  }
+  function oneClickCandidatesFor(pool, partId, stance) {
+    return pool.filter((it) => {
       if (partId === 'weapon') return itemKind(it) === (stance === 'greatsword' ? 'greatsword' : 'oneHand');
       if (partId === 'shield') return stance === 'shield' && itemKind(it) === 'shield';
       if (partId === 'ringLeft' || partId === 'ringRight') return itemFamily(it) === 'ring';
       if (partId === 'earringLeft' || partId === 'earringRight') return itemFamily(it) === 'earring';
       return it.equipPart === partId;
     });
+  }
+  function buildOneClickLoadout(pool, setName, stance, mode) {
+    const loadout = emptyEquipped();
+    const sortCandidates = (items) => items.slice().sort((a, b) => {
+      const tierDiff = itemTierRank(b) - itemTierRank(a);
+      if (tierDiff) return tierDiff; // 同部位先取最高階，缺高階才自然落到次階
+      if (mode === 'set') {
+        const aSet = setName && a.setName === setName ? 1 : 0;
+        const bSet = setName && b.setName === setName ? 1 : 0;
+        if (aSet !== bSet) return bSet - aSet;
+      }
+      const aScore = itemOneClickScore(a) + (mode === 'power' && setName && a.setName === setName ? 5 : 0);
+      const bScore = itemOneClickScore(b) + (mode === 'power' && setName && b.setName === setName ? 5 : 0);
+      return bScore - aScore;
+    });
     ['ring', 'earring'].forEach((family) => {
-      const topTwo = sortCandidates(candidatesFor(familySlots(family)[0])).slice(0, 2);
+      const topTwo = sortCandidates(oneClickCandidatesFor(pool, familySlots(family)[0], stance)).slice(0, 2);
       familySlots(family).forEach((slot, i) => { loadout[slot] = topTwo[i] || null; });
     });
     D.setParts.forEach((part) => {
       if (part.id.startsWith('ring') || part.id.startsWith('earring')) return;
-      loadout[part.id] = sortCandidates(candidatesFor(part.id))[0] || null;
+      loadout[part.id] = sortCandidates(oneClickCandidatesFor(pool, part.id, stance))[0] || null;
     });
-    const selected = Object.values(loadout).filter(Boolean);
-    return {
-      equipped: loadout, stance, setName,
-      setCount: setName ? selected.filter((it) => it.setName === setName).length : 0,
-      filled: selected.length,
-      negativeTotal: selected.reduce((sum, it) => sum + negativeAffixScore(it), 0),
-      severeNegatives: selected.filter((it) => negativeAffixScore(it) >= 4),
-      rollTotal: selected.reduce((sum, it) => sum + (it.rollPct || 0), 0),
-      panel: panelScore(derived(loadout, stance))
-    };
+    return improveOneClickLoadout(pool, loadout, stance, setName, mode);
+  }
+  function improveOneClickLoadout(pool, loadout, stance, seedSetName, mode) {
+    // 局部搜尋：逐部位試換背包每一件，以完整配裝綜合分決定，避免單部位貪心或套裝件數先行造成全藍壓全黃。
+    let current = evaluateOneClickLoadout(loadout, stance, seedSetName);
+    for (let round = 0; round < 8; round++) {
+      let best = current;
+      D.setParts.forEach((part) => {
+        if (part.id === 'shield' && stance === 'greatsword') return;
+        const usedElsewhere = new Set(D.setParts
+          .filter((other) => other.id !== part.id)
+          .map((other) => current.equipped[other.id]).filter(Boolean));
+        const candidates = [null].concat(oneClickCandidatesFor(pool, part.id, stance)
+          .filter((it) => !usedElsewhere.has(it)));
+        candidates.forEach((candidate) => {
+          if (candidate === current.equipped[part.id]) return;
+          const trial = Object.assign({}, current.equipped);
+          trial[part.id] = candidate;
+          const evaluated = evaluateOneClickLoadout(trial, stance, seedSetName);
+          if (compareOneClickOptions(evaluated, best, mode) < 0) best = evaluated;
+        });
+      });
+      if (best === current) break;
+      current = best;
+    }
+    return current;
+  }
+  function oneClickCompositionText(option) {
+    const labels = { white: '白', green: '綠', blue: '藍', yellow: '黃', purple: '紫', orange: '橘', gold: '金' };
+    return Object.keys(labels).filter((rarity) => option.colorCounts[rarity])
+      .map((rarity) => labels[rarity] + option.colorCounts[rarity]).join('、') || '無裝備';
+  }
+  function oneClickScoreText(option) {
+    const n = (v) => Math.round(v);
+    return '綜合戰力 ' + n(option.score) + '（面板 ' + n(option.panel) + '＋工藝 ' + n(option.craft) +
+      '＋共鳴 ' + n(option.resonance) + '＋Roll ' + n(option.rollBonus) + '＋同套加權 ' + n(option.setWeight) +
+      '－負詞綴 ' + n(option.negativePenalty) + '）';
+  }
+  function refreshOneClickModeUI() {
+    const mode = oneClickMode();
+    document.querySelectorAll('[data-one-click-mode]').forEach((btn) => {
+      const active = btn.dataset.oneClickMode === mode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const equipBtn = $('oneClickEquipBtn');
+    if (equipBtn) equipBtn.textContent = '一鍵換裝（' + oneClickModeLabel(mode) + '）';
   }
   function oneClickEquip() {
     if (!S.created) { showCreate(); return; }
     const pool = oneClickCandidatePool();
     if (!pool.length) { toast('背包與已穿戴都沒有裝備，先刷圖掉落'); return; }
+    const mode = oneClickMode();
+    const detectedTier = detectHighestTier(pool);
     const before = derived();
     const setNames = Array.from(new Set(pool.map((it) => it.setName).filter(Boolean)));
-    if (!setNames.length) setNames.push(null);
+    const seeds = [null].concat(setNames);
     const options = [];
-    setNames.forEach((setName) => {
-      options.push(buildOneClickLoadout(pool, setName, 'shield'));
-      options.push(buildOneClickLoadout(pool, setName, 'greatsword'));
+    seeds.forEach((setName) => {
+      options.push(buildOneClickLoadout(pool, setName, 'shield', mode));
+      options.push(buildOneClickLoadout(pool, setName, 'greatsword', mode));
     });
-    // 初級預設不做屬性流派：同套裝件數最多優先，其次填滿部位，再比面板。
-    options.sort((a, b) => (b.setCount - a.setCount) || (b.filled - a.filled) ||
-      (b.panel - a.panel) || (b.rollTotal - a.rollTotal));
+    options.sort((a, b) => compareOneClickOptions(a, b, mode));
     const best = options[0];
+    const runnerUp = options.find((option) => option.signature !== best.signature) || null;
     const selected = new Set(Object.values(best.equipped).filter(Boolean));
     S.loot = pool.filter((it) => !selected.has(it));
     S.loot.forEach((it) => {
@@ -746,21 +894,32 @@
     const after = derived(); applyMaxDelta(before, after);
     const diff = panelDiffText(before, after);
     const negativeWarning = (best.negativeTotal >= 8 || best.severeNegatives.length)
-      ? '警告：同套裝優先穿上，但負詞綴偏重（總負分 ' + Math.round(best.negativeTotal * 10) / 10 + '）：' +
+      ? '警告：負詞綴偏重（總負分 ' + Math.round(best.negativeTotal * 10) / 10 + '）：' +
         Object.values(best.equipped).filter((it) => it && negativeAffixScore(it) > 0)
           .map((it) => it.name + ' ' + negativeAffixText(it)).join('；') + '。可手動換掉嚴重件。'
-      : best.negativeTotal > 0 ? '含輕微負詞綴（總負分 ' + Math.round(best.negativeTotal * 10) / 10 + '），已在面板差異扣除。' : '';
-    lastOneClickText = '一鍵換裝完成：' + (best.setName ? best.setName + ' ' + best.setCount + '/12件' : '無套裝，最高Roll補齊') +
-      '｜已填 ' + best.filled + '/12部位｜姿態 ' + stanceLabel(after.stance) +
-      '｜換裝前後面板差異：' + diff.replace(/<[^>]+>/g, '') + '。' + negativeWarning + '屬性流派未預設，進階可手動調整。';
-    const resultHtml = '一鍵換裝完成：' + (best.setName ? best.setName + ' ' + best.setCount + '/12件' : '無套裝，最高Roll補齊') +
-      '｜已填 ' + best.filled + '/12部位｜姿態 ' + stanceLabel(after.stance) +
+      : best.negativeTotal > 0 ? '含輕微負詞綴（總負分 ' + Math.round(best.negativeTotal * 10) / 10 + '），已在評分與面板差異扣除。' : '';
+    const tierReason = '偵測最高階級：' + detectedTier.rarity.name + '（背包＋已穿戴共 ' + detectedTier.count +
+      ' 件），以此階為基準逐部位換裝，缺部位才依下一階逐級補；同階同套裝優先，再比 Roll、負詞綴與綜合戰力。';
+    const modeReason = mode === 'set'
+      ? '同套裝優先模式在階級基準內先比主套件數，再比綜合戰力。'
+      : '最高戰力模式在階級基準內比綜合戰力，同套裝另加權；低階藍套不能壓過高階黃裝。';
+    const runnerText = runnerUp
+      ? '次選為 ' + oneClickCompositionText(runnerUp) + '（' + (runnerUp.setName || '無主套') + ' ' + runnerUp.setCount + '/12，' +
+        oneClickScoreText(runnerUp) + '），' + (mode === 'set'
+          ? '主套件數' + (best.setCount === runnerUp.setCount ? '相同、綜合戰力較低' : '較少') + '。'
+          : '階級基準或綜合戰力較低（綜合戰力差 ' + Math.round(best.score - runnerUp.score) + ' 分）。')
+      : '';
+    const headline = '一鍵換裝完成（' + oneClickModeLabel(mode) + '）：' + oneClickCompositionText(best) +
+      '｜主套 ' + (best.setName ? best.setName + ' ' + best.setCount + '/12件' : '無') +
+      '｜已填 ' + best.filled + '/12部位｜姿態 ' + stanceLabel(after.stance);
+    lastOneClickText = headline + '｜' + tierReason + oneClickScoreText(best) + '。' + modeReason + runnerText +
+      '｜換裝前後面板差異：' + diff.replace(/<[^>]+>/g, '') + '。' + negativeWarning;
+    const resultHtml = headline + '<br>選擇理由：' + tierReason + oneClickScoreText(best) + '。' + modeReason + runnerText +
       '<br>換裝前後面板差異：' + diff +
-      (negativeWarning ? '<br><span class="negativeWarning">' + negativeWarning + '</span>' : '') +
-      '<br>屬性流派未預設，進階可手動調整。';
+      (negativeWarning ? '<br><span class="negativeWarning">' + negativeWarning + '</span>' : '');
     const resultEl = $('oneClickResult');
     if (resultEl) resultEl.innerHTML = resultHtml;
-    toast('一鍵換裝完成：' + (best.setName || '最高Roll') + '・' + stanceLabel(after.stance) +
+    toast('一鍵換裝完成（' + oneClickModeLabel(mode) + '）：' + oneClickCompositionText(best) + '・' + stanceLabel(after.stance) +
       (best.negativeTotal >= 8 || best.severeNegatives.length ? '・注意負詞綴偏重' : ''));
     log(lastOneClickText);
     save(false); refreshUI();
@@ -778,6 +937,7 @@
     return equipped;
   }
   function refreshUI() {
+    refreshOneClickModeUI();
     const d = derived();
     S.weapon = d.stance; // 姿態以已穿戴主手武器為準：巨劍輸出、單手劍＋盾坦克
     player.hp = clamp(player.hp, 0, d.maxHp); player.mp = clamp(player.mp, 0, d.maxMp); player.shield = clamp(player.shield, 0, d.maxShield);
@@ -2090,6 +2250,11 @@
   $('potionBtn').addEventListener('click', () => drinkPotion('hp', true));
   $('weaponBtn').addEventListener('click', switchWeaponStance);
   $('oneClickEquipBtn').addEventListener('click', oneClickEquip);
+  document.querySelectorAll('[data-one-click-mode]').forEach((btn) => btn.addEventListener('click', () => {
+    S.oneClickMode = btn.dataset.oneClickMode === 'set' ? 'set' : 'power';
+    save(false); refreshOneClickModeUI();
+    toast('一鍵換裝模式：' + oneClickModeLabel(S.oneClickMode) + '（先偵測最高階級）');
+  }));
   $('autoBtn').addEventListener('click', () => { auto = !auto; toast('自動戰鬥' + (auto ? '開啟，會優先切怪物法師' : '關閉')); refreshUI(); });
   $('panelToggle').addEventListener('click', () => { $('sidePanel').classList.toggle('collapsed'); setTimeout(fitCanvas, 230); });
   $('teleportBtn').addEventListener('click', showTeleport);
