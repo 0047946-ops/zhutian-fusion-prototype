@@ -254,3 +254,55 @@ html:fullscreen #app{width:100%;height:100%}
 @media (orientation:portrait){html:fullscreen #app{width:var(--appH);height:var(--appW)}}
 
 .chapterBlock{margin:18px 0}.chapterBlock h4{margin:14px 0 6px;color:#ffe2a0}.chapterBlock h5{margin:12px 0 6px;color:#d8c99e}
+
+/* 傳送三層選單：章節→區域→I-IV，手機橫版只顯示目前章節/區域，避免100卡擠爆 */
+.modalCard{width:min(920px,98%)}
+.teleportUI h2{margin-bottom:8px}
+.continueProgress{width:100%;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center;text-align:left;padding:11px 14px;border:2px solid #f4c95d;background:linear-gradient(90deg,#6d4c12,#2a1e0c);box-shadow:0 0 18px rgba(244,201,93,.28)}
+.continueProgress span{grid-row:1/3;font-size:18px;font-weight:900;color:#ffe2a0;white-space:nowrap}
+.continueProgress b{font-size:16px;color:#fff}
+.continueProgress small{color:#e8dcc0;line-height:1.35}
+.teleportProgress{margin:8px 0 4px!important;font-size:13px}
+.teleportControls{display:grid;grid-template-columns:1.65fr 1fr;gap:12px}
+.teleportUI h3{display:flex;align-items:center;gap:7px;margin:12px 0 7px!important}
+.stepNo{display:inline-flex;width:22px;height:22px;align-items:center;justify-content:center;border-radius:50%;background:#f4c95d;color:#241806;font-size:13px;font-weight:900}
+.teleportChips{display:grid;gap:6px}
+.difficultyChips{grid-template-columns:repeat(5,1fr)}
+.densityChips{grid-template-columns:repeat(3,1fr)}
+.teleportChip,.teleportTab,.teleportRegion,.teleportStage{text-align:left;background:linear-gradient(180deg,#211a10,#14110c)}
+.teleportChip{padding:8px;min-height:58px}
+.teleportChip b,.teleportTab b,.teleportRegion b{display:block;font-size:15px;color:#ffe2a0}
+.teleportChip small,.teleportTab small,.teleportRegion small{display:block;margin-top:3px;color:#d8c99e;line-height:1.35;font-size:11px}
+.teleportTabs{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.teleportTab{padding:9px;min-height:66px}
+.teleportRegions{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.teleportRegion{padding:9px;min-height:72px;border-width:2px}
+.teleportStages{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.teleportStage{position:relative;padding:11px 10px 10px 48px;min-height:132px;border-width:2px}
+.teleportStage>b{display:block;color:#ffe2a0;font-size:15px;line-height:1.3}
+.teleportStage small{display:block;margin-top:6px;color:#e8dcc0;line-height:1.45;font-size:12px}
+.stageRoman{position:absolute;left:10px;top:12px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#3a2a0e;border:1px solid #d9b45b;color:#ffe2a0;font-weight:900}
+.teleportStage.continueStage{box-shadow:0 0 0 2px #f4c95d,0 0 18px rgba(244,201,93,.35)}
+.teleportChip.locked,.teleportRegion.locked,.teleportStage.locked{opacity:.52;filter:grayscale(.75)}
+.teleportChip.selectedCard,.teleportTab.selectedCard,.teleportRegion.selectedCard{border-color:#f4c95d;background:#3a2a0e;box-shadow:0 0 0 1px #f4c95d,0 0 14px rgba(244,201,93,.30)}
+.teleportNote{font-size:12px;margin-bottom:0!important}
+@media (max-width:900px){
+  .teleportControls{grid-template-columns:1.55fr 1fr;gap:8px}
+  .continueProgress{grid-template-columns:1fr;padding:9px 11px}
+  .continueProgress span{grid-row:auto;font-size:16px}
+  .teleportTab,.teleportRegion{padding:7px;min-height:62px}
+  .teleportTab b,.teleportRegion b{font-size:13px}
+  .teleportStage{padding-left:42px;min-height:124px}
+  .teleportStage>b{font-size:13px}
+  .teleportStage small{font-size:11px}
+  .stageRoman{left:7px;width:27px;height:27px}
+}
+@media (max-height:500px){
+  #modalContent{padding:10px 12px}
+  .teleportUI h2{font-size:17px;margin-bottom:6px}
+  .teleportUI h3{margin:9px 0 5px!important;font-size:14px}
+  .teleportChip{min-height:50px;padding:6px}
+  .teleportTab{min-height:56px}.teleportRegion{min-height:60px}
+  .teleportStage{min-height:112px}
+  .worldlineBox{padding:8px 10px;margin:8px 0}
+}

@@ -207,6 +207,7 @@
   let monsters = [], projectiles = [], drops = [], effects = [], floaters = [];
   let inMap = false, wave = 0, mapLoot = [], mapKills = 0, auto = false, moveTarget = null, autoSkillT = 0;
   let currentMap = 1, currentDifficulty = 'normal', currentDensity = 'mid', mapElementMaterials = 0, mapWorldlineMaterials = 0;
+  let teleportChapterId = null, teleportRegionId = null; // 傳送三層選單：章節→區域→I-IV，保留瀏覽位置
   let lastWorldlineShift = null; // 本場結算推移（from/to/raw/effective/lineBefore/lineAfter）
   function mapData(mapId) { return D.stages[clamp(mapId || currentMap, 1, D.stages.length) - 1]; }
   function mapUnlocked(mapId) { return mapId <= clamp(S.unlockedStage || S.unlockedMap || 1, 1, D.openStageMax); }
@@ -1391,54 +1392,99 @@
     player.atkCd = 0; player.skillCd = 0; player.potionCd = 0; moveTarget = null;
   }
 
+  function continueStageId() {
+    const unlocked = clamp(S.unlockedStage || S.unlockedMap || 1, 1, D.openStageMax);
+    const cleared = S.clearedStages || S.clearedMaps || [];
+    if (!cleared.includes(unlocked)) return unlocked;
+    return clamp(unlocked + 1, 1, D.openStageMax);
+  }
   function showTeleport() {
     if (!S.created) { showCreate(); return; }
     const selDiff = resolveDifficulty(S.selectedDifficulty);
     const selDensity = densityData(S.selectedDensity).id;
+    const continueId = continueStageId();
+    const continueStage = mapData(continueId);
+    if (!D.chapters.some((c) => c.id === teleportChapterId)) teleportChapterId = continueStage.chapterId;
+    let chapter = D.chapters.find((c) => c.id === teleportChapterId) || D.chapters[0];
+    let regions = D.regions.filter((r) => r.chapterId === chapter.id);
+    if (!regions.some((r) => r.id === teleportRegionId)) {
+      teleportRegionId = (continueStage.chapterId === chapter.id ? continueStage.regionId : regions[0].id);
+    }
+    const region = regions.find((r) => r.id === teleportRegionId) || regions[0];
+    const clearedSet = new Set(S.clearedStages || S.clearedMaps || []);
+    const chapterTabs = D.chapters.map((c) => {
+      const total = 20;
+      const done = D.stages.filter((f) => f.chapterId === c.id && clearedSet.has(f.id)).length;
+      const openRegions = D.regions.filter((r) => r.chapterId === c.id && r.open).length;
+      return '<button type="button" class="teleportTab' + (c.id === chapter.id ? ' selectedCard' : '') + '" data-chapter="' + c.id + '">' +
+        '<b>' + c.name.split('・')[0] + '</b><small>Lv' + c.levelRange[0] + '-' + c.levelRange[1] + '｜T' + c.tier + '<br>' +
+        (openRegions ? '可玩' + openRegions + '區' : '鎖定預覽') + '｜通關' + done + '/' + total + '</small></button>';
+    }).join('');
+    const regionTabs = regions.map((r) => {
+      const done = D.stages.filter((f) => f.regionId === r.id && clearedSet.has(f.id)).length;
+      const state = r.open ? (done === 4 ? '已通關' : '可玩') : '鎖定預覽';
+      return '<button type="button" class="teleportRegion' + (r.id === region.id ? ' selectedCard' : '') + (r.open ? '' : ' locked') +
+        '" data-region="' + r.id + '" style="border-color:' + r.elementColor + '">' +
+        '<b>第' + r.id + '區・' + r.name + '</b><small>怪物 Lv' + r.levelRange[0] + '-' + r.levelRange[1] +
+        '｜T' + r.tier + '<br>' + state + '｜通關' + done + '/4</small></button>';
+    }).join('');
     const diffCards = D.difficulties.map((d) => {
       const unlocked = difficultyUnlocked(d.id);
       const selected = d.id === selDiff;
-      return '<button type="button" class="diff ' + (unlocked ? '' : 'locked') + (selected ? ' selectedCard' : '') + '" data-diff="' + d.id + '">' +
-        '<b>' + d.name + (selected ? ' ●' : unlocked ? '' : ' 🔒') + '</b><small>血x' + d.hpMult + ' 傷x' + d.dmgMult +
-        '<br>全抗' + Math.round(d.resistPenalty * 100) + '% 精英詞綴' + d.eliteAffixes[0] + '-' + d.eliteAffixes[1] + '條' +
-        '<br>下一T階混入 ' + Math.round(d.nextTierMix * 100) + '%｜最高可掉 ' + d.maxColorName + '<br>' + d.note + '</small></button>';
+      return '<button type="button" class="teleportChip' + (unlocked ? '' : ' locked') + (selected ? ' selectedCard' : '') + '" data-diff="' + d.id + '">' +
+        '<b>' + d.name + (selected ? ' ●' : unlocked ? '' : ' 🔒') + '</b><small>混下一T階 ' + Math.round(d.nextTierMix * 100) +
+        '%｜最高' + d.maxColorName.split('・')[0] + '</small></button>';
     }).join('');
     const densityCards = D.densities.map((d) => {
       const selected = d.id === selDensity;
-      const eff = Math.round(0.7 * Math.log(1 + d.bonus) * 100);
-      return '<button type="button" class="diff ' + (selected ? 'selectedCard' : '') + '" data-density="' + d.id + '">' +
-        '<b>' + d.name + (selected ? ' ●' : '') + '</b><small>' + d.note + '<br>邊際遞減後經驗約+' + eff + '%，掉寶進總池</small></button>';
+      return '<button type="button" class="teleportChip' + (selected ? ' selectedCard' : '') + '" data-density="' + d.id + '">' +
+        '<b>' + d.name + (selected ? ' ●' : '') + '</b><small>' + d.note.split('，')[0] + '</small></button>';
     }).join('');
     const stageCard = (f) => {
       const open = f.id <= D.openStageMax;
       const unlocked = open && mapUnlocked(f.id);
-      const cleared = (S.clearedMaps || []).includes(f.id);
-      const hardCleared = (S.hardClearedMaps || []).includes(f.id);
-      const nightmareCleared = (S.nightmareClearedMaps || []).includes(f.id);
-      const status = !open ? '鎖定預覽（美術未完成）' : unlocked ? (cleared ? '已通關，可重刷' + (hardCleared ? '｜困難已通關' : '') + (nightmareCleared ? '｜惡夢已通關' : '') : '可挑戰' + (S.level < f.monsterLevel ? '（等級未到，進圖跳越級提示）' : '')) : '通關' + stageLabel(f.id - 1) + '解鎖';
-      return '<button type="button" class="diff floorCard ' + (unlocked ? '' : 'locked') + '" data-map="' + f.id + '"' +
-        ' style="border-color:' + f.elementColor + '">' +
-        '<b>' + stageLabel(f.id) + (cleared ? ' ✓' : unlocked ? '' : ' 🔒') + '</b><small>' + f.name +
-        '<br>' + dropInfoText(f.id, selDiff) +
+      const cleared = clearedSet.has(f.id);
+      const hardCleared = (S.hardClearedStages || S.hardClearedMaps || []).includes(f.id);
+      const nightmareCleared = (S.nightmareClearedStages || S.nightmareClearedMaps || []).includes(f.id);
+      const status = !open ? '🔒 鎖定預覽（美術未完成）' : unlocked
+        ? (cleared ? '✓ 已通關，可重刷' + (hardCleared ? '｜困難✓' : '') + (nightmareCleared ? '｜惡夢✓' : '')
+          : '可挑戰' + (S.level < f.monsterLevel ? '｜可越級' : ''))
+        : '🔒 通關' + stageLabel(f.id - 1) + '解鎖';
+      return '<button type="button" class="teleportStage' + (unlocked ? '' : ' locked') + (f.id === continueId ? ' continueStage' : '') +
+        '" data-map="' + f.id + '" style="border-color:' + f.elementColor + '">' +
+        '<span class="stageRoman">' + f.layerName + '</span><b>' + f.name + (f.id === continueId ? '・進度' : '') + '</b>' +
+        '<small>' + dropInfoText(f.id, selDiff) +
+        '<br><span style="color:' + f.elementColor + '">' + f.elementName + '屬性</span>・掉' + f.material +
         (f.bossName ? '<br>' + f.bossName : '') +
-        '<br><span style="color:' + f.elementColor + '">' + f.elementName + '屬性怪</span>・掉' + f.material +
-        '<br>' + status + '<br>' + f.note + '</small></button>';
+        '<br><strong>' + status + '</strong></small></button>';
     };
-    const mapCards = D.chapters.map((chapter) => {
-      const regions = D.regions.filter((r) => r.chapterId === chapter.id);
-      return '<section class="chapterBlock"><h4>' + chapter.name + '｜怪物 Lv' + chapter.levelRange[0] + '-' + chapter.levelRange[1] + '｜T' + chapter.tier + '底材</h4>' +
-        regions.map((region) => '<h5>第' + region.id + '區・' + region.name + '｜怪物 Lv' + region.levelRange[0] + '-' + region.levelRange[1] +
-          (region.open ? '｜目前可玩' : '｜鎖定預覽') + '</h5><div class="diffGrid mapGrid">' +
-          D.stages.filter((f) => f.regionId === region.id).map(stageCard).join('') + '</div>').join('') + '</section>';
-    }).join('');
-    showModal('<h2>傳送商人・25區×4層</h2>' +
-      '<p>正式版基礎：25區×每區4層＝100層，第1區怪物1-4級至第25區97-100級，每層全部同等級怪。每5區一章，章節決定T1-T5底材。目前可玩第1-2區共8層（沿用現有場景），第9-100層為鎖定預覽，美術未完成。先選難度與密度，再點層數進圖；等級未到跳越級提示，同意就進。</p>' +
-      '<p>' + unlockProgressText() + '</p><p>等級懲罰：等級低於怪物等級超過1級起，每級造成傷害-4%（上限-85%）、承受傷害+5%（上限+150%）。</p>' + worldlineBarHtml(1) + worldlineBarHtml(5) +
-      '<h3>難度（風險層）</h3><div class="diffGrid">' + diffCards + '</div>' +
-      '<h3>密度</h3><div class="diffGrid">' + densityCards + '</div>' +
-      '<h3>選擇區域與層數</h3>' + mapCards +
-      '<p class="muted">章節決定底材T階；難度混入下一階（困難30%、惡夢50%、地獄70%、混亂90%）並決定顏色上限：普通最高紫、橘0%；困難以上才掉橘；金靠融合不直接掉。密度加成進邊際遞減池不破閘門，無離線掛機。怪物法師躲後排放群體增益，先切後排。</p>',
+    const stageCards = D.stages.filter((f) => f.regionId === region.id).map(stageCard).join('');
+    const worldlineHtml = region.open ? worldlineBarHtml((region.id - 1) * 4 + 1)
+      : '<div class="worldlineBox"><p><b>第' + region.id + '區「' + region.name + '」鎖定預覽</b></p>' +
+        '<p class="muted">100層資料已建立；本區場景美術、怪物與區域王尚未完成，目前不可進入。下方仍可查看怪物等級、T階、下一階混入比例與最高可掉顏色。</p></div>';
+    showModal('<div class="teleportUI"><h2>傳送商人・25區×4層</h2>' +
+      '<button type="button" id="continueProgress" class="continueProgress"><span>▶ 繼續上次進度</span>' +
+      '<b>' + stageLabel(continueId) + '「' + continueStage.name + '」</b>' +
+      '<small>' + difficultyData(selDiff).name + '・' + densityData(selDensity).name + '｜' + dropInfoText(continueId, selDiff) + '</small></button>' +
+      '<p class="teleportProgress">' + unlockProgressText() + '</p>' +
+      '<div class="teleportControls"><section><h3>難度</h3><div class="teleportChips difficultyChips">' + diffCards + '</div></section>' +
+      '<section><h3>密度</h3><div class="teleportChips densityChips">' + densityCards + '</div></section></div>' +
+      '<h3><span class="stepNo">1</span>選章節</h3><div class="teleportTabs">' + chapterTabs + '</div>' +
+      '<h3><span class="stepNo">2</span>選區域｜' + chapter.name + '・T' + chapter.tier + '底材</h3><div class="teleportRegions">' + regionTabs + '</div>' +
+      '<h3><span class="stepNo">3</span>選層數｜第' + region.id + '區・' + region.name + '</h3>' +
+      '<div class="teleportStages">' + stageCards + '</div>' + worldlineHtml +
+      '<p class="muted teleportNote">每層全部同等級怪；章節決定T階，難度混入下一階（困難30%、惡夢50%、地獄70%、混亂90%）並決定顏色上限。普通最高紫、橘0%；困難以上才掉橘；金靠融合不直接掉。等級未到會跳越級提示，同意就進。</p></div>',
       '<button id="closeModal" type="button" class="modalBigBtn">回村莊</button>');
+    $('continueProgress').addEventListener('click', () => requestEnterMap(continueId, S.selectedDifficulty, S.selectedDensity, 'teleport'));
+    document.querySelectorAll('[data-chapter]').forEach((btn) => btn.addEventListener('click', () => {
+      teleportChapterId = Number(btn.dataset.chapter);
+      const nextRegions = D.regions.filter((r) => r.chapterId === teleportChapterId);
+      teleportRegionId = (continueStage.chapterId === teleportChapterId ? continueStage.regionId : nextRegions[0].id);
+      showTeleport();
+    }));
+    document.querySelectorAll('[data-region]').forEach((btn) => btn.addEventListener('click', () => {
+      teleportRegionId = Number(btn.dataset.region); showTeleport();
+    }));
     document.querySelectorAll('[data-diff]').forEach((btn) => btn.addEventListener('click', () => {
       const d = difficultyData(btn.dataset.diff);
       if (d.id === 'hard' && !S.hardUnlocked) { toast('困難尚未解鎖：先打贏第1區IV區域王處刑者戈爾'); return; }
@@ -2340,63 +2386,232 @@
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
   function seeded(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
-  function drawThemedBackground(mapId) {
-    // 第2區I-IV每層一張主題程序場景，世界座標繪製、鏡頭跟隨。
+  const sceneCache = {};
+  function sceneTheme(mapId) {
     const themes = {
-      5: { sky: ['#101a14', '#1c2b1e', '#0a120c'], ground: '#22301f', accent: '#62e66f' },
-      6: { sky: ['#14101c', '#241a30', '#0c0912'], ground: '#2a2133', accent: '#c792ff' },
-      7: { sky: ['#1a1810', '#2e2818', '#100e08'], ground: '#37301f', accent: '#ffe36e' },
-      8: { sky: ['#1c0d12', '#33141c', '#12070b'], ground: '#3a1c22', accent: '#ff6b7a' }
+      1: { name: '暮光林間空地', tint: 'rgba(64,92,52,0.34)', glow: '#9fe8b4', ground: '#26351f', path: '#6b6248', decor: 'forest', crop: [0, 70, 980, 560], flip: false },
+      2: { name: '荒廢修道院花園', tint: 'rgba(82,96,58,0.30)', glow: '#ffe9a8', ground: '#2d3520', path: '#776b4d', decor: 'garden', crop: [210, 40, 980, 560], flip: true },
+      3: { name: '潮濕地窖迴廊', tint: 'rgba(24,58,72,0.42)', glow: '#8fe8ff', ground: '#1d2b30', path: '#4d5a58', decor: 'cellar', crop: [80, 120, 980, 560], flip: false },
+      4: { name: '幽暗墓穴深處', tint: 'rgba(38,28,58,0.44)', glow: '#c792ff', ground: '#241f2e', path: '#554a5c', decor: 'crypt', crop: [300, 90, 980, 560], flip: true },
+      5: { name: '迷霧荊棘森林', tint: 'rgba(22,72,42,0.42)', glow: '#62e66f', ground: '#1c2d1e', path: '#556047', decor: 'thorn', crop: [0, 30, 980, 560], flip: true },
+      6: { name: '蜘蛛女王巢穴', tint: 'rgba(58,30,82,0.46)', glow: '#c792ff', ground: '#281d33', path: '#5c4a68', decor: 'spider', crop: [260, 130, 980, 560], flip: false },
+      7: { name: '古代祭壇遺跡', tint: 'rgba(92,72,28,0.36)', glow: '#ffe36e', ground: '#352d1c', path: '#7a6a45', decor: 'altar', crop: [120, 0, 980, 560], flip: false },
+      8: { name: '鮮血大教堂', tint: 'rgba(92,24,36,0.44)', glow: '#ff6b7a', ground: '#331c22', path: '#6b4650', decor: 'cathedral', crop: [300, 20, 980, 560], flip: true }
     };
-    const th = themes[mapId]; if (!th) return false;
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, th.sky[0]); grad.addColorStop(0.55, th.sky[1]); grad.addColorStop(1, th.sky[2]);
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.translate(-camera.x, -camera.y);
-    ctx.fillStyle = th.ground; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-    for (let i = 0; i < 140; i++) {
-      const gx = seeded(i * 3 + mapId * 100) * WORLD_W, gy = seeded(i * 5 + mapId * 200) * WORLD_H;
-      ctx.fillStyle = 'rgba(255,240,200,' + (0.02 + seeded(i + mapId) * 0.04) + ')';
-      ctx.beginPath(); ctx.ellipse(gx, gy, 24 + seeded(i + 9) * 40, 7 + seeded(i + 13) * 8, 0, 0, Math.PI * 2); ctx.fill();
+    return themes[mapId] || themes[1];
+  }
+  function drawSceneDecor(g, mapId, th) {
+    const randAt = (i, salt) => seeded(mapId * 1000 + i * 37 + salt);
+    // 地面紋理：石板接縫、裂紋、碎石與水窪，避免一整片純色。
+    g.save();
+    g.strokeStyle = 'rgba(0,0,0,0.24)'; g.lineWidth = 2;
+    for (let x = -240; x < WORLD_W + 240; x += 128) {
+      g.beginPath(); g.moveTo(x, WORLD_H); g.lineTo(x + 360, 0); g.stroke();
     }
-    ctx.strokeStyle = th.accent; ctx.globalAlpha = 0.5; ctx.lineWidth = 2;
-    for (let i = 0; i < 26; i++) {
-      const x = 80 + seeded(i * 7 + mapId * 31) * (WORLD_W - 160);
-      const y = 90 + seeded(i * 11 + mapId * 47) * (WORLD_H - 180);
-      if (mapId === 5) { // 荊棘樹與霧
-        ctx.fillStyle = '#16241a'; ctx.fillRect(x - 7, y - 90, 14, 90);
-        ctx.beginPath(); ctx.arc(x, y - 105, 42, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(x - 40, y); ctx.quadraticCurveTo(x, y - 55, x + 44, y - 8); ctx.stroke();
-      } else if (mapId === 6) { // 蛛網與卵囊
-        for (let r = 12; r <= 48; r += 12) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); }
-        for (let a = 0; a < 6; a++) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 52, y + Math.sin(a) * 52); ctx.stroke(); }
-        ctx.fillStyle = 'rgba(230,220,255,0.75)'; ctx.beginPath(); ctx.ellipse(x + 58, y + 30, 16, 22, 0, 0, Math.PI * 2); ctx.fill();
-      } else if (mapId === 7) { // 祭壇石柱與符文圈
-        ctx.fillStyle = '#4a4230'; ctx.fillRect(x - 16, y - 110, 32, 110);
-        ctx.fillRect(x - 24, y - 122, 48, 14); ctx.fillRect(x - 24, y - 8, 48, 12);
-        ctx.beginPath(); ctx.ellipse(x, y + 28, 54, 16, 0, 0, Math.PI * 2); ctx.stroke();
-      } else { // 大教堂拱窗與燭火
-        ctx.fillStyle = '#2c1620'; ctx.fillRect(x - 34, y - 130, 68, 130);
-        ctx.fillStyle = 'rgba(255,107,122,0.55)';
-        ctx.beginPath(); ctx.moveTo(x - 18, y - 20); ctx.lineTo(x - 18, y - 92); ctx.quadraticCurveTo(x, y - 122, x + 18, y - 92); ctx.lineTo(x + 18, y - 20); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#ffb84d'; ctx.beginPath(); ctx.ellipse(x, y + 18, 5, 10, 0, 0, Math.PI * 2); ctx.fill();
+    for (let y = 90; y < WORLD_H; y += 92) {
+      g.beginPath(); g.moveTo(0, y); g.lineTo(WORLD_W, y - 70); g.stroke();
+    }
+    for (let i = 0; i < 180; i++) {
+      const x = randAt(i, 11) * WORLD_W, y = 70 + randAt(i, 23) * (WORLD_H - 120);
+      const r = 8 + randAt(i, 31) * 34;
+      g.fillStyle = i % 5 === 0 ? 'rgba(170,220,255,0.10)' : 'rgba(255,240,200,' + (0.025 + randAt(i, 41) * 0.055) + ')';
+      g.beginPath(); g.ellipse(x, y, r, r * 0.24, randAt(i, 43) * 0.7 - 0.35, 0, Math.PI * 2); g.fill();
+      if (i % 9 === 0) {
+        g.strokeStyle = 'rgba(0,0,0,0.38)'; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(x, y);
+        g.lineTo(x + 24 + randAt(i, 47) * 36, y + 8);
+        g.lineTo(x + 48 + randAt(i, 53) * 42, y - 4); g.stroke();
       }
     }
-    ctx.globalAlpha = 1; ctx.restore();
-    if (mapId === 5) { ctx.fillStyle = 'rgba(190,220,200,0.10)'; ctx.fillRect(0, 0, W, H); } // 迷霧
+    // 主路線：入口到出口/王房的石板路，讓玩家看得出推進方向。
+    const pathPoints = [];
+    for (let i = 0; i <= 28; i++) {
+      const t = i / 28;
+      const x = 250 + t * 1430;
+      const y = 650 - Math.sin(t * Math.PI) * 150 + Math.sin(t * Math.PI * 2 + mapId) * 34;
+      pathPoints.push([x, y]);
+    }
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(0,0,0,0.42)'; g.lineWidth = 150;
+    g.beginPath(); pathPoints.forEach((pt, i) => i ? g.lineTo(pt[0], pt[1] + 14) : g.moveTo(pt[0], pt[1] + 14)); g.stroke();
+    g.strokeStyle = th.path; g.globalAlpha = 0.58; g.lineWidth = 132;
+    g.beginPath(); pathPoints.forEach((pt, i) => i ? g.lineTo(pt[0], pt[1]) : g.moveTo(pt[0], pt[1])); g.stroke();
+    g.globalAlpha = 1;
+    pathPoints.forEach((pt, i) => {
+      if (i % 2) return;
+      g.save(); g.translate(pt[0], pt[1]); g.rotate(Math.sin(i + mapId) * 0.16);
+      g.fillStyle = 'rgba(255,246,214,' + (0.05 + randAt(i, 59) * 0.07) + ')';
+      g.strokeStyle = 'rgba(0,0,0,0.30)'; g.lineWidth = 2;
+      roundRectOn(g, -54, -30, 108, 60, 16); g.fill(); g.stroke(); g.restore();
+    });
+    // 邊界：岩壁/石牆與柱體，明確界定可走範圍。
+    const border = g.createLinearGradient(0, 0, 0, WORLD_H);
+    border.addColorStop(0, 'rgba(8,8,12,0.92)'); border.addColorStop(0.12, 'rgba(8,8,12,0.42)');
+    border.addColorStop(0.88, 'rgba(8,8,12,0.42)'); border.addColorStop(1, 'rgba(8,8,12,0.94)');
+    g.fillStyle = border; g.fillRect(0, 0, WORLD_W, WORLD_H);
+    g.strokeStyle = th.glow; g.globalAlpha = 0.34; g.lineWidth = 3;
+    g.strokeRect(54, 70, WORLD_W - 108, WORLD_H - 140); g.globalAlpha = 1;
+    for (let i = 0; i < 34; i++) {
+      const edge = i % 4;
+      const t = randAt(i, 61);
+      const x = edge === 0 ? 35 + t * (WORLD_W - 70) : edge === 1 ? 35 + t * (WORLD_W - 70) : edge === 2 ? 28 + randAt(i, 67) * 38 : WORLD_W - 66 + randAt(i, 67) * 38;
+      const y = edge === 0 ? 34 + randAt(i, 71) * 48 : edge === 1 ? WORLD_H - 82 + randAt(i, 71) * 48 : 80 + t * (WORLD_H - 160);
+      drawSceneProp(g, th.decor, x, y, 0.75 + randAt(i, 73) * 0.65, th, i + mapId * 100);
+    }
+    // 場內裝飾沿路線兩側分布，不遮中央戰鬥區。
+    for (let i = 0; i < 30; i++) {
+      const x = 130 + randAt(i, 79) * (WORLD_W - 260);
+      const side = i % 2 ? -1 : 1;
+      const y = 540 + side * (230 + randAt(i, 83) * 210);
+      drawSceneProp(g, th.decor, x, y, 0.55 + randAt(i, 89) * 0.75, th, i + 500 + mapId * 100);
+    }
+    g.restore();
+  }
+  function roundRectOn(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function drawSceneProp(g, decor, x, y, scale, th, seed) {
+    g.save(); g.translate(x, y); g.scale(scale, scale);
+    g.fillStyle = 'rgba(0,0,0,0.42)'; g.beginPath(); g.ellipse(0, 8, 42, 11, 0, 0, Math.PI * 2); g.fill();
+    if (decor === 'forest' || decor === 'thorn') {
+      g.fillStyle = '#241a12'; g.fillRect(-8, -92, 16, 100);
+      g.strokeStyle = '#2d2116'; g.lineWidth = 7; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(0, -62); g.lineTo(-42, -96); g.moveTo(0, -76); g.lineTo(44, -112); g.stroke();
+      const canopy = decor === 'thorn' ? '#17301f' : '#24452a';
+      g.fillStyle = canopy;
+      [[0, -126, 58], [-42, -100, 42], [44, -104, 46]].forEach((c) => { g.beginPath(); g.arc(c[0], c[1], c[2], 0, Math.PI * 2); g.fill(); });
+      g.strokeStyle = th.glow; g.globalAlpha = 0.55; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(-54, 2); g.quadraticCurveTo(0, -48, 58, -4); g.stroke(); g.globalAlpha = 1;
+      if (decor === 'thorn') { g.fillStyle = '#d8c99e'; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 20, -28 - Math.abs(i) * 4); g.lineTo(i * 20 + 7, -48); g.lineTo(i * 20 + 13, -27); g.closePath(); g.fill(); } }
+    } else if (decor === 'garden') {
+      g.fillStyle = '#24351f'; roundRectOn(g, -58, -52, 116, 58, 24); g.fill();
+      g.fillStyle = '#31502a'; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(-42 + i * 14, -48 + (i % 2) * 12, 17, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = '#c94f68'; for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(-46 + seeded(seed + i) * 92, -58 + seeded(seed + i + 20) * 34, 4, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = '#6b6254'; g.fillRect(-6, -118, 12, 68); g.beginPath(); g.arc(0, -126, 17, 0, Math.PI * 2); g.fill();
+    } else if (decor === 'cellar') {
+      g.fillStyle = '#4a3220'; roundRectOn(g, -34, -64, 68, 72, 10); g.fill();
+      g.strokeStyle = '#8a6a35'; g.lineWidth = 5;
+      [-46, -22, 2].forEach((yy) => { g.beginPath(); g.moveTo(-34, yy); g.lineTo(34, yy); g.stroke(); });
+      g.strokeStyle = 'rgba(190,220,235,0.65)'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(42, -118); g.lineTo(42, -18); g.lineTo(72, -18); g.stroke();
+      g.fillStyle = 'rgba(143,232,255,0.22)'; g.beginPath(); g.ellipse(18, 12, 58, 13, 0, 0, Math.PI * 2); g.fill();
+    } else if (decor === 'crypt') {
+      g.fillStyle = '#4d4a58'; roundRectOn(g, -28, -104, 56, 112, 24); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 3; roundRectOn(g, -19, -94, 38, 88, 18); g.stroke();
+      g.fillStyle = th.glow; g.globalAlpha = 0.8; g.beginPath(); g.ellipse(42, -16, 5, 11, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = '#e8dcc0'; g.fillRect(38, -8, 8, 18);
+    } else if (decor === 'spider') {
+      g.strokeStyle = 'rgba(235,228,255,0.62)'; g.lineWidth = 2;
+      for (let r = 14; r <= 62; r += 16) { g.beginPath(); g.arc(0, -58, r, 0, Math.PI * 2); g.stroke(); }
+      for (let a = 0; a < 8; a++) { g.beginPath(); g.moveTo(0, -58); g.lineTo(Math.cos(a * Math.PI / 4) * 66, -58 + Math.sin(a * Math.PI / 4) * 66); g.stroke(); }
+      g.fillStyle = 'rgba(238,230,255,0.82)'; g.beginPath(); g.ellipse(48, 0, 18, 26, 0.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#241a30'; g.beginPath(); g.arc(0, -58, 12, 0, Math.PI * 2); g.fill();
+    } else if (decor === 'altar') {
+      g.fillStyle = '#5a4d34'; g.fillRect(-20, -128, 40, 136);
+      g.fillRect(-32, -142, 64, 16); g.fillRect(-32, -8, 64, 14);
+      g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 3;
+      [-96, -64, -32].forEach((yy) => { g.beginPath(); g.moveTo(-20, yy); g.lineTo(20, yy); g.stroke(); });
+      g.strokeStyle = th.glow; g.globalAlpha = 0.72; g.lineWidth = 3;
+      g.beginPath(); g.ellipse(0, 22, 64, 18, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+    } else {
+      g.fillStyle = '#2c1620'; g.fillRect(-44, -142, 88, 150);
+      g.fillStyle = 'rgba(255,107,122,0.58)';
+      g.beginPath(); g.moveTo(-24, -18); g.lineTo(-24, -102); g.quadraticCurveTo(0, -140, 24, -102); g.lineTo(24, -18); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(255,220,220,0.55)'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, -132); g.lineTo(0, -18); g.moveTo(-24, -76); g.lineTo(24, -76); g.stroke();
+      g.fillStyle = '#ffb84d'; g.beginPath(); g.ellipse(48, -14, 5, 11, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#e8dcc0'; g.fillRect(44, -6, 8, 18);
+    }
+    g.restore();
+  }
+  function drawSceneMarkers(g, mapId, th) {
+    const bossLayer = mapId % 4 === 0;
+    const entrance = { x: 300, y: 650 }, exit = { x: 1680, y: 500 };
+    // 入口傳送門
+    g.save();
+    let glow = g.createRadialGradient(entrance.x, entrance.y - 42, 8, entrance.x, entrance.y - 42, 150);
+    glow.addColorStop(0, 'rgba(125,215,255,0.42)'); glow.addColorStop(1, 'rgba(125,215,255,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(entrance.x, entrance.y - 42, 150, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#7dd7ff'; g.lineWidth = 6; g.shadowColor = '#7dd7ff'; g.shadowBlur = 18;
+    g.beginPath(); g.ellipse(entrance.x, entrance.y, 92, 28, 0, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 3; g.beginPath(); g.ellipse(entrance.x, entrance.y, 64, 19, 0, 0, Math.PI * 2); g.stroke();
+    g.shadowBlur = 0; g.fillStyle = '#dff6ff'; g.font = '900 24px sans-serif'; g.textAlign = 'center';
+    g.fillText('入口', entrance.x, entrance.y + 58);
+    // 出口門 / 王房
+    glow = g.createRadialGradient(exit.x, exit.y - 70, 10, exit.x, exit.y - 70, bossLayer ? 280 : 190);
+    glow.addColorStop(0, bossLayer ? 'rgba(255,80,70,0.40)' : 'rgba(255,220,140,0.34)');
+    glow.addColorStop(1, 'rgba(255,220,140,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(exit.x, exit.y - 70, bossLayer ? 280 : 190, 0, Math.PI * 2); g.fill();
+    if (bossLayer) {
+      g.strokeStyle = 'rgba(255,107,122,0.78)'; g.lineWidth = 5; g.shadowColor = '#ff6b7a'; g.shadowBlur = 16;
+      g.beginPath(); g.ellipse(exit.x - 90, exit.y + 70, 230, 76, 0, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 2; g.beginPath(); g.ellipse(exit.x - 90, exit.y + 70, 188, 58, 0, 0, Math.PI * 2); g.stroke();
+    }
+    g.shadowBlur = 0;
+    g.fillStyle = '#241a12'; g.fillRect(exit.x - 82, exit.y - 190, 164, 210);
+    g.fillStyle = bossLayer ? '#4d1220' : '#332612'; g.fillRect(exit.x - 62, exit.y - 168, 124, 188);
+    g.strokeStyle = bossLayer ? '#ff6b7a' : '#d9b45b'; g.lineWidth = 6; g.strokeRect(exit.x - 62, exit.y - 168, 124, 188);
+    g.beginPath(); g.moveTo(exit.x, exit.y - 168); g.lineTo(exit.x, exit.y + 20); g.stroke();
+    g.fillStyle = '#ffe2a0'; g.font = '900 25px sans-serif';
+    g.fillText(bossLayer ? '王房・出口' : '出口・下一層', exit.x, exit.y + 62);
+    // 場景名牌（世界座標，走到附近才看見，不遮HUD）
+    g.font = '900 30px sans-serif'; g.shadowColor = '#000'; g.shadowBlur = 8;
+    g.fillStyle = '#fff3cf'; g.fillText(th.name, WORLD_W / 2, 118); g.shadowBlur = 0;
+    g.restore();
+  }
+  function buildSceneCanvas(mapId) {
+    const th = sceneTheme(mapId);
+    const canvasEl = document.createElement('canvas');
+    canvasEl.width = WORLD_W; canvasEl.height = WORLD_H;
+    const g = canvasEl.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, WORLD_W, WORLD_H);
+    grad.addColorStop(0, '#11131c'); grad.addColorStop(0.55, th.ground); grad.addColorStop(1, '#090a10');
+    g.fillStyle = grad; g.fillRect(0, 0, WORLD_W, WORLD_H);
+    if (artReady('bg')) {
+      const c = th.crop;
+      g.save();
+      if (th.flip) { g.translate(WORLD_W, 0); g.scale(-1, 1); }
+      g.globalAlpha = mapId <= 4 ? 0.92 : 0.78;
+      g.drawImage(ART.bg, c[0], c[1], c[2], c[3], 0, 0, WORLD_W, WORLD_H);
+      g.restore();
+    }
+    g.globalCompositeOperation = 'overlay'; g.fillStyle = th.tint; g.fillRect(0, 0, WORLD_W, WORLD_H);
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(18,20,28,0.34)'; g.fillRect(0, 0, WORLD_W, WORLD_H);
+    g.globalCompositeOperation = 'source-over';
+    drawSceneDecor(g, mapId, th);
+    drawSceneMarkers(g, mapId, th);
+    // 光影：中央戰鬥區提亮、四角壓暗。
+    const light = g.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 120, WORLD_W / 2, WORLD_H / 2, 980);
+    light.addColorStop(0, 'rgba(255,238,196,0.10)'); light.addColorStop(0.62, 'rgba(0,0,0,0)');
+    light.addColorStop(1, 'rgba(0,0,0,0.52)');
+    g.fillStyle = light; g.fillRect(0, 0, WORLD_W, WORLD_H);
+    return canvasEl;
+  }
+  function drawSceneBackground(mapId) {
+    const key = mapId + ':' + (artReady('bg') ? 'art' : 'fallback');
+    if (!sceneCache[key]) sceneCache[key] = buildSceneCanvas(mapId);
+    ctx.drawImage(sceneCache[key], -camera.x, -camera.y);
+    const th = sceneTheme(mapId);
+    const pulse = 0.55 + Math.sin(performance.now() / 520) * 0.18;
+    ctx.save(); ctx.translate(-camera.x, -camera.y);
+    ctx.strokeStyle = 'rgba(125,215,255,' + pulse + ')'; ctx.lineWidth = 3; ctx.shadowColor = '#7dd7ff'; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.ellipse(300, 650, 104, 32, 0, 0, Math.PI * 2); ctx.stroke();
+    if (mapId % 4 === 0) {
+      ctx.strokeStyle = 'rgba(255,107,122,' + pulse + ')'; ctx.shadowColor = '#ff6b7a';
+      ctx.beginPath(); ctx.ellipse(1590, 570, 242, 82, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    if (mapId === 5 || mapId === 3) { ctx.fillStyle = 'rgba(190,220,210,0.08)'; ctx.fillRect(0, 0, W, H); }
     const wlTint = { light: 'rgba(255,220,140,0.06)', disaster: 'rgba(255,90,40,0.10)', rift: 'rgba(80,180,255,0.10)', chaosline: 'rgba(160,90,255,0.10)' }[currentWorldline().id];
     if (wlTint) { ctx.fillStyle = wlTint; ctx.fillRect(0, 0, W, H); }
+    const vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vignette.addColorStop(0, 'rgba(0,0,0,0)'); vignette.addColorStop(1, 'rgba(0,0,0,0.34)');
+    ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H);
     return true;
   }
   function drawBackground() {
-    if (inMap && currentMap >= 5 && drawThemedBackground(currentMap)) return;
-    if (inMap && artReady('bg')) {
-      ctx.drawImage(ART.bg, -camera.x, -camera.y, WORLD_W, WORLD_H);
-      ctx.fillStyle = 'rgba(5,6,12,0.18)'; ctx.fillRect(0, 0, W, H);
-      const wlTint = { light: 'rgba(255,220,140,0.06)', disaster: 'rgba(255,90,40,0.10)', rift: 'rgba(80,180,255,0.10)', chaosline: 'rgba(160,90,255,0.10)' }[currentWorldline().id];
-      if (wlTint) { ctx.fillStyle = wlTint; ctx.fillRect(0, 0, W, H); }
-      return; // 地圖/世界線資訊由 objective 一行顯示，canvas 不再疊字
-    }
+    if (inMap && drawSceneBackground(currentMap)) return;
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     if (inMap) { grad.addColorStop(0, '#14101d'); grad.addColorStop(0.5, '#201713'); grad.addColorStop(1, '#0c0a0f'); }
     else { grad.addColorStop(0, '#1c2738'); grad.addColorStop(0.45, '#33301f'); grad.addColorStop(1, '#171208'); }
