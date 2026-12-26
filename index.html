@@ -24,6 +24,8 @@
     <section id="stageWrap">
       <canvas id="game" width="960" height="540" aria-label="橫版戰鬥畫面"></canvas>
       <div id="objective">先創角，再找傳送商人選地圖01-04、難度、密度與世界線。</div>
+      <canvas id="minimap" width="150" height="104" aria-label="小地圖"></canvas>
+      <div id="eliteBar" class="hidden"><div id="eliteName">精英</div><div class="eliteTrack"><i id="eliteFill"></i><b id="elitePct"></b></div></div>
       <div id="toast" aria-live="polite"></div>
       <div class="orb hpOrb" aria-label="生命圓球"><i id="hpOrbFill"></i><b id="hpOrbText">HP</b></div>
       <div class="orb mpOrb" aria-label="魔力圓球"><i id="mpOrbFill"></i><b id="mpOrbText">MP</b></div>
@@ -45,6 +47,8 @@
         <h2>技能寶石 1 帶 4</h2>
         <div class="activeGem"><span>主動</span><strong>裂地斬</strong><small id="skillMeta">熟練 0 次</small></div>
         <div id="supportSlots"></div>
+        <div id="estimateBox" class="estimateBox"></div>
+        <button id="applyLinkBtn" type="button" class="primary">套用連結</button>
         <p id="buildSummary" class="muted"></p>
         <p class="muted">換輔助即時改變效果、劍氣與武器顏色。屬性輔助佔格，就是取捨。</p>
       </section>
@@ -143,6 +147,7 @@
 </div>
 
 <script src="js/data.js"></script>
+<script src="js/assets.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

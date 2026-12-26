@@ -4,6 +4,12 @@
   const $ = (id) => document.getElementById(id);
   const canvas = $('game');
   const ctx = canvas.getContext('2d');
+  // 生成圖檔資產（js/assets.js base64內嵌）：地牢背景/騎士/五角色怪物，未載入時退回程序繪圖。
+  const ART = {};
+  if (typeof Image !== 'undefined' && window.FUSION_ASSETS) {
+    Object.keys(window.FUSION_ASSETS).forEach((k) => { const img = new Image(); img.src = window.FUSION_ASSETS[k]; ART[k] = img; });
+  }
+  function artReady(k) { const img = ART[k]; return img && img.complete && img.naturalWidth > 0; }
   const SAVE_KEY = 'fusion-knight-prototype-v1';
   const W = 960, H = 540;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -606,9 +612,13 @@
     const wrap = $('supportSlots'); wrap.innerHTML = '';
     const board = document.createElement('div'); board.className = 'gemBoard';
     const slots = document.createElement('div'); slots.className = 'gemSlots';
+    const center = document.createElement('div'); center.className = 'gemCenter';
+    center.innerHTML = '<span class="gemOrb" style="background:radial-gradient(circle at 35% 30%,#fff,#3d8bff 48%,#14100a);color:#7dd7ff">⚡</span>' +
+      '<b>主技能・裂地斬</b><small>主技能＋輔助寶石・即時生效<br>熟練 ' + S.skillCasts + ' 次</small>';
+    slots.appendChild(center);
     S.supports.forEach((value, i) => {
       const gem = D.supports[value];
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'gemSlot';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'gemSlot slotPos' + i;
       btn.setAttribute('aria-label', '輔助寶石槽 ' + (i + 1) + '：' + gem.name + '，點選更換');
       btn.innerHTML = '<span class="gemOrb" style="background:radial-gradient(circle at 35% 30%,#fff,' + gem.color + ' 48%,#14100a);color:' + gem.color + '">' + (gemGlyph[value] || '◆') + '</span>' +
         '<small>輔助 ' + (i + 1) + '<br>' + gem.name.replace('輔助', '') + '</small>';
@@ -1156,6 +1166,11 @@
     $('skillMeta').textContent = '熟練 ' + S.skillCasts + ' 次' + proficiencyLabel();
     const names = S.supports.map((id) => D.supports[id].name).join('＋');
     $('buildSummary').textContent = '裂地斬＋' + names + '｜預估技能傷害約 ' + Math.round(skillDamage(false)) + '｜暴擊 ' + Math.round(d.crit * 100) + '%';
+    if ($('estimateBox')) $('estimateBox').innerHTML =
+      '<div>預估傷害<b>' + Math.round(skillDamage(false)).toLocaleString() + '</b></div>' +
+      '<div>連鎖跳躍<b>' + (hasSupport('chain') ? 2 : 0) + '</b></div>' +
+      '<div>吸血<b>' + Math.round(((hasSupport('lifesteal') ? 0.12 : 0) + d.lifesteal) * 100) + '%</b></div>' +
+      '<div>暴擊率<b>' + Math.round(d.crit * 100) + '%</b></div>';
     $('statGrid').innerHTML = Object.keys(D.statNames).map((k) => {
       const bonus = Math.round((d.effectiveStats[k] - S.stats[k]) * 10) / 10;
       return '<div class="stat"><span>' + D.statNames[k] + '</span><b>' + (Math.round(d.effectiveStats[k] * 10) / 10) +
@@ -2141,6 +2156,19 @@
   }
   function seeded(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function drawBackground() {
+    if (inMap && artReady('bg')) {
+      ctx.drawImage(ART.bg, 0, 0, W, H);
+      ctx.fillStyle = 'rgba(5,6,12,0.18)'; ctx.fillRect(0, 0, W, H);
+      const wlTint = { light: 'rgba(255,220,140,0.06)', disaster: 'rgba(255,90,40,0.10)', rift: 'rgba(80,180,255,0.10)', chaosline: 'rgba(160,90,255,0.10)' }[currentWorldline().id];
+      if (wlTint) { ctx.fillStyle = wlTint; ctx.fillRect(0, 0, W, H); }
+      ctx.fillStyle = 'rgba(244,201,93,0.95)'; ctx.font = '700 15px sans-serif'; ctx.textAlign = 'left';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText(difficultyData().name + '地圖0' + currentMap + '・' + mapData().name + '・' + densityData().name + '（' + mapData().elementName + '，T' + mapData().tier + '）', 16, 88);
+      ctx.fillStyle = currentWorldline().color; ctx.font = '700 12px sans-serif';
+      ctx.fillText(currentWorldline().name + '｜腐敗 ' + segmentState().score + '｜' + elementMemoryText(), 16, 108);
+      ctx.shadowBlur = 0;
+      return;
+    }
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     if (inMap) { grad.addColorStop(0, '#14101d'); grad.addColorStop(0.5, '#201713'); grad.addColorStop(1, '#0c0a0f'); }
     else { grad.addColorStop(0, '#1c2738'); grad.addColorStop(0.45, '#33301f'); grad.addColorStop(1, '#171208'); }
@@ -2291,6 +2319,30 @@
     ctx.restore();
   }
   function drawKnight() {
+    if (artReady('knight')) {
+      const bob = Math.sin(performance.now() / 260) * 3;
+      const h = 168, w = h * ART.knight.naturalWidth / ART.knight.naturalHeight;
+      ctx.save(); ctx.translate(player.x, player.y + 46 + bob);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.ellipse(0, 2, 44, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.scale(player.face, 1);
+      if (player.swingT > 0) ctx.rotate(-0.06 + (0.28 - player.swingT) * 0.35);
+      ctx.drawImage(ART.knight, -w / 2, -h, w, h);
+      if (player.hurtT > 0) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = 'rgba(255,60,40,0.35)'; ctx.fillRect(-w / 2, -h, w, h); ctx.globalCompositeOperation = 'source-over'; }
+      ctx.restore();
+      // 劍氣弧光（程序特效疊圖檔）
+      if (player.swingT > 0) {
+        ctx.save(); ctx.strokeStyle = weaponColor(); ctx.lineWidth = 5; ctx.shadowColor = weaponColor(); ctx.shadowBlur = 16;
+        ctx.beginPath(); ctx.arc(player.x + player.face * 30, player.y - 20, 72, player.face > 0 ? -1.1 : 2.0, player.face > 0 ? 0.9 : 4.2); ctx.stroke(); ctx.restore();
+      }
+      ctx.fillStyle = '#fff'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText((S.name || '騎士') + ' Lv' + S.level, player.x, player.y - 132);
+      ctx.shadowBlur = 0;
+      return;
+    }
+    drawKnightProcedural();
+  }
+  function drawKnightProcedural() {
     const color = weaponColor();
     const bob = Math.sin(performance.now() / 260) * 1.6;
     ctx.save(); ctx.translate(player.x, player.y + bob); ctx.scale(player.face * 1.38, 1.38); // 騎士放大，披風盔甲更明顯
@@ -2381,6 +2433,41 @@
     ctx.shadowBlur = 0;
   }
   function drawMonster(m) {
+    const key = 'monster_' + m.role;
+    if (artReady(key)) {
+      const img = ART[key];
+      const h = m.role === 'boss' ? 190 : m.role === 'elite' ? 160 : 132;
+      const w = h * img.naturalWidth / img.naturalHeight;
+      const bob = Math.sin(performance.now() / 300 + m.x) * 2;
+      if (m.role === 'elite') {
+        ctx.fillStyle = 'rgba(255,184,77,0.10)'; ctx.beginPath(); ctx.arc(m.x, m.y, 145, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,184,77,0.55)'; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.arc(m.x, m.y, 145, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      }
+      if (m.role === 'mage') {
+        ctx.strokeStyle = 'rgba(199,146,255,0.85)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r + 22 + Math.sin(performance.now() / 180) * 3, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.ellipse(m.x, m.y + 48, Math.max(30, w * 0.32), 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      if (m.hitT > 0) ctx.filter = 'brightness(1.9)';
+      ctx.drawImage(img, m.x - w / 2, m.y + 48 - h + bob, w, h);
+      ctx.restore();
+      if (m.shield > 0) { ctx.strokeStyle = 'rgba(125,215,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(m.x, m.y, m.r + 18, 0, Math.PI * 2); ctx.stroke(); }
+      const bw = Math.max(76, w * 0.82), by = m.y + 48 - h - 18;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(m.x - bw / 2, by, bw, 8);
+      ctx.fillStyle = m.role === 'mage' ? '#c792ff' : '#e5483d'; ctx.fillRect(m.x - bw / 2, by, bw * clamp(m.hp / m.maxHp, 0, 1), 8);
+      ctx.fillStyle = '#fff'; ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText(m.name + ' Lv' + (m.monsterLevel || '?') + (m.buffT > 0 ? ' 增益x' + m.buffStacks : ''), m.x, by - 6);
+      const rl2 = resistLabel();
+      if (rl2) { ctx.fillStyle = '#ffb84d'; ctx.font = '700 11px sans-serif'; ctx.fillText(rl2, m.x, m.y + 66); }
+      if (m.role === 'mage') { ctx.fillStyle = '#e3b3ff'; ctx.font = '700 12px sans-serif'; ctx.fillText('優先擊殺', m.x, m.y + (rl2 ? 82 : 66)); }
+      ctx.shadowBlur = 0;
+      return;
+    }
+    drawMonsterProcedural(m);
+  }
+  function drawMonsterProcedural(m) {
     ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1.24, 1.24); // 怪物同步放大比例
     if (m.role === 'elite') {
       ctx.fillStyle = 'rgba(255,184,77,0.10)'; ctx.beginPath(); ctx.arc(0, 0, 145, 0, Math.PI * 2); ctx.fill();
@@ -2561,10 +2648,37 @@
       ctx.font = '17px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('AnimA 手感 × 流亡黯道流派 × 演化反制', W / 2, 274);
     }
   }
+  function drawMinimapAndEliteBar() {
+    const mm = $('minimap');
+    if (mm && mm.getContext) {
+      const c = mm.getContext('2d'); const mw = mm.width, mh = mm.height;
+      c.fillStyle = 'rgba(10,12,18,0.92)'; c.fillRect(0, 0, mw, mh);
+      c.strokeStyle = 'rgba(217,180,91,0.5)'; c.strokeRect(4, 4, mw - 8, mh - 8);
+      c.fillStyle = '#8a7a5c'; c.font = '700 10px sans-serif'; c.textAlign = 'left';
+      c.fillText(inMap ? mapData().name + '・' + wave + '/' + totalWaves() + '波' : '村莊', 8, 16);
+      const px = (x) => 8 + x / W * (mw - 16), py = (y) => 20 + y / H * (mh - 28);
+      drops.forEach((d) => { c.fillStyle = d.item.color; c.fillRect(px(d.x) - 2, py(d.y) - 2, 4, 4); });
+      monsters.forEach((m) => { c.fillStyle = m.role === 'boss' ? '#ff5a3d' : m.role === 'elite' ? '#ffb84d' : m.role === 'mage' ? '#c792ff' : '#e5483d';
+        c.beginPath(); c.arc(px(m.x), py(m.y), m.role === 'boss' ? 4 : 3, 0, Math.PI * 2); c.fill(); });
+      if (S.created) { c.fillStyle = '#fff'; c.beginPath(); c.arc(px(player.x), py(player.y), 4, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#f4c95d'; c.stroke(); }
+    }
+    const bar = $('eliteBar');
+    if (bar) {
+      const target = monsters.filter((m) => m.role === 'boss' || m.role === 'elite')
+        .sort((a, b) => (b.role === 'boss') - (a.role === 'boss') || b.maxHp - a.maxHp)[0];
+      if (inMap && target) {
+        bar.classList.remove('hidden');
+        $('eliteName').textContent = (target.role === 'boss' ? '☠ ' : '精英・') + target.name + ' Lv' + target.monsterLevel;
+        const pct = clamp(target.hp / target.maxHp * 100, 0, 100);
+        $('eliteFill').style.width = pct + '%'; $('elitePct').textContent = Math.round(pct) + '%';
+      } else bar.classList.add('hidden');
+    }
+  }
   function loop(now) {
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
     if (S.created) update(dt);
-    draw();
+    draw(); drawMinimapAndEliteBar();
     requestAnimationFrame(loop);
   }
 
@@ -2633,6 +2747,10 @@
   }));
   $('autoBtn').addEventListener('click', () => { auto = !auto; toast('自動戰鬥' + (auto ? '開啟，會優先切怪物法師' : '關閉')); refreshUI(); });
   $('panelToggle').addEventListener('click', () => { $('sidePanel').classList.toggle('collapsed'); setTimeout(fitCanvas, 230); });
+  if ($('applyLinkBtn')) $('applyLinkBtn').addEventListener('click', () => {
+    save(false); refreshUI(); toast('連結已套用：裂地斬＋' + S.supports.map((id) => D.supports[id].name).join('＋'));
+    log('套用連結：預估傷害約 ' + Math.round(skillDamage(false)));
+  });
   $('teleportBtn').addEventListener('click', showTeleport);
   $('blacksmithBtn').addEventListener('click', showBlacksmith);
   $('saveBtn').addEventListener('click', () => save(true));
