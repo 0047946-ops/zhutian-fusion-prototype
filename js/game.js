@@ -617,7 +617,7 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
   function objective(msg) { $('objective').textContent = msg; }
-  function floater(x, y, text, color) { floaters.push({ x, y, text, color: color || '#fff', t: 0 }); }
+  function floater(x, y, text, color) { floaters.push({ x: x + (Math.random() * 44 - 22), y: y - (floaters.length % 3) * 16, text, color: color || '#fff', t: 0 }); }
 
   let gemPickerSlot = 0;
   const gemGlyph = { none: '○', chain: '⚡', lifesteal: '♥', crit: '◎', split: '✦', fire: '炎', poison: '毒', ice: '冰' };
@@ -2187,13 +2187,7 @@
       ctx.fillStyle = 'rgba(5,6,12,0.18)'; ctx.fillRect(0, 0, W, H);
       const wlTint = { light: 'rgba(255,220,140,0.06)', disaster: 'rgba(255,90,40,0.10)', rift: 'rgba(80,180,255,0.10)', chaosline: 'rgba(160,90,255,0.10)' }[currentWorldline().id];
       if (wlTint) { ctx.fillStyle = wlTint; ctx.fillRect(0, 0, W, H); }
-      ctx.fillStyle = 'rgba(244,201,93,0.95)'; ctx.font = '700 15px sans-serif'; ctx.textAlign = 'left';
-      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
-      ctx.fillText(difficultyData().name + '地圖0' + currentMap + '・' + mapData().name + '・' + densityData().name + '（' + mapData().elementName + '，T' + mapData().tier + '）', 16, 88);
-      ctx.fillStyle = currentWorldline().color; ctx.font = '700 12px sans-serif';
-      ctx.fillText(currentWorldline().name + '｜腐敗 ' + segmentState().score + '｜' + elementMemoryText(), 16, 108);
-      ctx.shadowBlur = 0;
-      return;
+      return; // 地圖/世界線資訊由 objective 一行顯示，canvas 不再疊字
     }
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     if (inMap) { grad.addColorStop(0, '#14101d'); grad.addColorStop(0.5, '#201713'); grad.addColorStop(1, '#0c0a0f'); }
@@ -2263,16 +2257,7 @@
         ctx.stroke();
       }
     }
-    ctx.fillStyle = 'rgba(244,201,93,0.95)'; ctx.font = '700 15px sans-serif'; ctx.textAlign = 'left';
-    ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
-    ctx.fillText(inMap ? difficultyData().name + '地圖0' + currentMap + '・' + mapData().name + '・' + densityData().name + '（' + mapData().elementName + '，T' + mapData().tier + '）' : '村莊・傳送陣', 16, 88);
-    if (inMap) { // 戰鬥畫面世界線小字（不溢出：固定左上第二行）
-      ctx.fillStyle = currentWorldline().color; ctx.font = '700 12px sans-serif';
-      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
-      ctx.fillText(currentWorldline().name + '｜腐敗 ' + segmentState().score + '｜' + elementMemoryText(), 16, 108);
-      ctx.shadowBlur = 0;
-    }
-    ctx.shadowBlur = 0;
+    // 資訊由 objective 一行顯示，canvas 不疊字
     if (!inMap) { drawBlacksmith(); drawMerchant(); }
   }
   function drawMerchant() {
@@ -2482,9 +2467,12 @@
       const bw = Math.max(76, w * 0.82), by = m.y + 48 - h - 18;
       ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(m.x - bw / 2, by, bw, 8);
       ctx.fillStyle = m.role === 'mage' ? '#c792ff' : '#e5483d'; ctx.fillRect(m.x - bw / 2, by, bw * clamp(m.hp / m.maxHp, 0, 1), 8);
-      ctx.fillStyle = '#fff'; ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center';
-      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
-      ctx.fillText(m.name + ' Lv' + (m.monsterLevel || '?') + (m.buffT > 0 ? ' 增益x' + m.buffStacks : ''), m.x, by - 6);
+      ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center';
+      const plate = m.name + ' Lv' + (m.monsterLevel || '?') + (m.buffT > 0 ? ' 增益x' + m.buffStacks : '');
+      const lane = Math.abs(Math.round(m.x * 0.7 + m.y)) % 3, plateY = by - 6 - lane * 14, plateW = ctx.measureText(plate).width + 12;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(m.x - plateW / 2, plateY - 12, plateW, 16, 8); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3;
+      ctx.fillText(plate, m.x, plateY);
       const rl2 = resistLabel();
       if (rl2) { ctx.fillStyle = '#ffb84d'; ctx.font = '700 11px sans-serif'; ctx.fillText(rl2, m.x, m.y + 66); }
       if (m.role === 'mage') { ctx.fillStyle = '#e3b3ff'; ctx.font = '700 12px sans-serif'; ctx.fillText('優先擊殺', m.x, m.y + (rl2 ? 82 : 66)); }
@@ -2705,9 +2693,10 @@
       if (inMap) { c.strokeStyle = 'rgba(255,255,255,0.55)'; c.strokeRect(px(camera.x), py(camera.y), W / WORLD_W * (mw - 16), H / WORLD_H * (mh - 28)); }
       drops.forEach((d) => { c.fillStyle = d.item.color; c.fillRect(px(d.x) - 2, py(d.y) - 2, 4, 4); });
       monsters.forEach((m) => { c.fillStyle = m.role === 'boss' ? '#ff5a3d' : m.role === 'elite' ? '#ffb84d' : m.role === 'mage' ? '#c792ff' : '#e5483d';
-        c.beginPath(); c.arc(px(m.x), py(m.y), m.role === 'boss' ? 4 : 3, 0, Math.PI * 2); c.fill(); });
-      if (S.created) { c.fillStyle = '#fff'; c.beginPath(); c.arc(px(player.x), py(player.y), 4, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#f4c95d'; c.stroke(); }
+        c.beginPath(); c.arc(px(m.x), py(m.y), m.role === 'boss' ? 6 : m.role === 'elite' ? 5 : m.role === 'mage' ? 4 : 3.5, 0, Math.PI * 2); c.fill();
+        if (m.role === 'boss' || m.role === 'elite') { c.strokeStyle = '#fff'; c.lineWidth = 1.4; c.stroke(); } });
+      if (S.created) { c.fillStyle = '#fff'; c.beginPath(); c.arc(px(player.x), py(player.y), 5, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#f4c95d'; c.lineWidth = 2; c.stroke(); }
     }
     const bar = $('eliteBar');
     if (bar) {

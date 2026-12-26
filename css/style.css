@@ -215,3 +215,34 @@ html,body{position:fixed;inset:0;width:100%;height:100%}
   .controlBtns .big{width:62px;height:62px}
   #minimap{width:100px;height:70px}
 }
+
+/* 2026-12-26 真機截圖修復2：頂欄改浮層不佔側欄、資訊分行、modal按鈕正常尺寸 */
+#app{position:relative}
+#hud{position:absolute;top:0;left:0;right:0;z-index:40;height:38px;min-height:38px;flex:none;padding:4px 8px;background:linear-gradient(180deg,rgba(10,8,5,.82),rgba(10,8,5,0));border-bottom:0;pointer-events:none}
+#hud button{pointer-events:auto}
+.brand{background:rgba(10,8,5,.55);border-radius:999px;padding:3px 10px}
+.brand strong{font-size:14px}
+#hudInfo{background:rgba(10,8,5,.45);border-radius:999px;padding:3px 9px}
+#panelToggle{min-height:30px;padding:4px 12px;font-size:13px;border-radius:999px;background:rgba(36,29,20,.92)}
+#layout{height:100%}
+#objective{top:44px;left:8px;max-width:30%;font-size:11px;padding:5px 8px}
+#eliteBar{top:44px;width:min(300px,30%)}
+#minimap{top:44px;right:8px;width:132px;height:92px}
+#toast{top:78px}
+.modal{padding:10px}
+.modalCard{width:min(640px,94%);max-height:94%}
+#modalContent{padding:14px 16px;font-size:14px}
+#modalContent p{line-height:1.5;margin:8px 0}
+#modalContent h2{font-size:19px;margin-bottom:8px}
+#modalContent h3{font-size:15px;margin:12px 0 6px}
+.modalFooter{justify-content:center;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.modalBigBtn{flex:0 1 190px;min-height:46px;font-size:16px;border-radius:12px}
+.worldlineChoice button{min-height:42px;padding:8px 14px;font-size:14px}
+.reportLoot{max-height:150px}
+@media (max-height:500px){
+  #hud{height:34px;min-height:34px}
+  #objective{top:40px}
+  #eliteBar{top:40px}
+  #minimap{top:40px;width:118px;height:82px}
+  .modalBigBtn{min-height:42px;font-size:15px;flex-basis:170px}
+}
