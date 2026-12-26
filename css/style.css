@@ -173,3 +173,45 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 .gemCenter b{color:#ffe2a0}.gemCenter small{color:#d8c99e;text-align:center;line-height:1.35}
 .slotPos0{grid-column:1;grid-row:1}.slotPos1{grid-column:3;grid-row:1}.slotPos2{grid-column:1;grid-row:2}.slotPos3{grid-column:3;grid-row:2}
 @media (max-width:900px){#sidePanel{width:min(340px,88vw)}#minimap{width:104px;height:72px;top:46px}.orb{width:64px;height:64px;bottom:12px}.hpOrb{left:calc(50% - 104px)}.mpOrb{left:calc(50% - 28px)}#joystick{width:104px;height:104px}#stick{left:29px;top:29px;width:46px;height:46px}.controlBtns .big{width:72px;height:72px}#eliteBar{width:46%}}
+
+/* 2026-12-26 真機修復：全螢幕適配、面板可關、資訊不重疊、HP/MP只留圓球 */
+:root{--appW:100dvw;--appH:100dvh}
+html,body{position:fixed;inset:0;width:100%;height:100%}
+#app{width:var(--appW);height:var(--appH)}
+#hud{min-height:44px;height:44px;padding:4px 10px;gap:10px;flex:0 0 44px}
+#hud .bars{display:none}
+.brand{flex-direction:row;align-items:baseline;gap:8px}.brand strong{font-size:17px}.brand span{display:none}
+#hudInfo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#panelToggle{min-height:36px;padding:6px 14px;font-weight:800}
+#layout{flex:1;min-height:0}
+#stageWrap{position:absolute;inset:0}
+#game{position:absolute;inset:0;width:100%;height:100%}
+#objective{top:8px;left:8px;max-width:56%;padding:6px 9px;font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:6}
+#toast{top:42px;z-index:7;font-size:13px}
+#minimap{top:8px;right:8px;width:118px;height:82px;z-index:6}
+#eliteBar{top:8px;width:min(360px,36%);z-index:6}
+#eliteName{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sidePanel{position:absolute;top:0;right:0;bottom:0;z-index:30;width:min(360px,46%);flex:none;transform:translateX(0);transition:transform .22s ease,visibility .22s;box-shadow:-18px 0 44px rgba(0,0,0,.62);padding-top:0}
+#sidePanel.collapsed{margin-right:0;transform:translateX(105%);visibility:hidden;pointer-events:none}
+.panelHead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -10px 10px;padding:10px 12px;background:rgba(18,14,8,.97);border-bottom:1px solid #a98235}
+.panelHead strong{color:#f4c95d}
+#panelClose{min-height:42px;min-width:92px;font-weight:900;background:#6d4c12;border-color:#f4c95d}
+#controls{padding:10px 12px;z-index:8}
+#joystick{width:104px;height:104px;flex:0 0 auto}
+#stick{left:29px;top:29px;width:46px;height:46px}
+.controlBtns{max-width:46%;gap:6px}
+.controlBtns button{padding:7px 10px;font-size:12px;min-height:36px}
+.controlBtns .big{width:70px;height:70px;font-size:14px}
+.orb{width:64px;height:64px;bottom:10px;z-index:7}
+.hpOrb{left:calc(50% - 104px)}.mpOrb{left:calc(50% - 28px)}
+@media (orientation:portrait){
+  #app{width:var(--appH);height:var(--appW)}
+  .modal,.gemPicker{width:var(--appH);height:var(--appW)}
+}
+@media (max-height:500px){
+  #hud{min-height:40px;height:40px;flex-basis:40px}
+  .orb{width:56px;height:56px}.hpOrb{left:calc(50% - 92px)}.mpOrb{left:calc(50% - 24px)}
+  #joystick{width:92px;height:92px}#stick{left:25px;top:25px;width:42px;height:42px}
+  .controlBtns .big{width:62px;height:62px}
+  #minimap{width:100px;height:70px}
+}

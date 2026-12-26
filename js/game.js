@@ -11,7 +11,7 @@
   }
   function artReady(k) { const img = ART[k]; return img && img.complete && img.naturalWidth > 0; }
   const SAVE_KEY = 'fusion-knight-prototype-v1';
-  const W = 960, H = 540; // 畫面視口
+  let W = 960, H = 540; // 畫面視口（依舞台比例動態調整，填滿全螢幕不留黑邊）
   const WORLD_W = 1920, WORLD_H = 1080; // 地牢地圖比畫面大（2x2），鏡頭跟隨；村莊固定一畫面
   const camera = { x: 0, y: 0 };
   function worldW() { return inMap ? WORLD_W : W; }
@@ -641,6 +641,7 @@
     board.appendChild(slots); wrap.appendChild(board);
   }
   function openGemPicker(slot) {
+    setPanel(false);
     gemPickerSlot = slot;
     $('gemPickerTitle').textContent = '選擇輔助寶石・槽 ' + (slot + 1) + '（1帶4）';
     const grid = $('gemPickerGrid'); grid.innerHTML = '';
@@ -1172,7 +1173,7 @@
     $('shieldText').textContent = '盾 ' + Math.ceil(player.shield) + ' / ' + d.maxShield;
     $('mpText').textContent = 'MP ' + Math.ceil(player.mp) + ' / ' + d.maxMp;
     $('xpText').textContent = 'Lv' + S.level + '　EXP ' + Math.floor(S.xp) + ' / ' + xpNeed();
-    $('hudInfo').textContent = S.created ? (S.name + ' Lv' + S.level + ' 騎士｜金幣 ' + S.coins + '｜鍛造材料 ' + S.materials) : '未創角';
+    $('hudInfo').textContent = S.created ? (S.name + ' Lv' + S.level + ' 騎士｜金幣 ' + S.coins + '｜盾 ' + Math.ceil(player.shield) + '/' + d.maxShield + '｜EXP ' + Math.floor(S.xp) + '/' + xpNeed()) : '未創角';
     $('weaponBtn').textContent = d.stance === 'shield' ? '切換雙手巨劍' : '切換單手劍＋盾';
     $('autoBtn').textContent = '自動戰鬥：' + (auto ? '開' : '關');
     $('potionBtn').textContent = '喝紅水（' + S.hpPotions + '）';
@@ -1246,7 +1247,17 @@
     return '・下一階 100 次';
   }
 
+  function setPanel(open) {
+    const panel = $('sidePanel'); if (!panel) return;
+    panel.classList.toggle('collapsed', !open);
+    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    const btn = $('panelToggle');
+    if (btn) { btn.textContent = open ? '關閉面板' : '寶石面板'; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    setTimeout(fitCanvas, 240);
+  }
+  function panelOpen() { const p = $('sidePanel'); return p && !p.classList.contains('collapsed'); }
   function showModal(html, footerHtml) {
+    setPanel(false);
     $('modalContent').innerHTML = html;
     $('modalContent').dataset.view = '';
     $('modalContent').scrollTop = 0;
@@ -1283,7 +1294,7 @@
     S.equipped = starterEquipment(); S.weapon = 'shield';
     S.stats = mode === 'open' ? Object.assign({}, D.knightStats) : blindStats();
     resetPlayer(true); buildSupportUI(); buildLootFilterUI(); save(false); hideModal(); refreshUI();
-    objective('村莊：點傳送商人選地圖01-04、難度與密度，點鐵匠分解白胚子／打造／洗煉。');
+    objective('村莊：傳送商人選地圖｜鐵匠分解/打造/洗煉');
     toast(mode === 'open' ? '明牌騎士創建完成' : '盲盒揭曉：' + Object.keys(D.statNames).map((k) => D.statNames[k] + S.stats[k]).join(' '));
     log('創角完成：' + name + '（' + (mode === 'open' ? '明牌' : '盲盒') + '）');
   }
@@ -1403,9 +1414,7 @@
     pack.forEach((role, i) => spawnMonster(role, i));
     const ad = mapAdaptation || computeAdaptation(); const rl = resistLabel(); const f = mapData();
     const diff = difficultyData(); const dens = densityData();
-    objective(diff.name + '地圖0' + f.id + '・' + f.name + '・' + dens.name + '（' + f.elementName + '屬性，T' + f.tier + '底材）第 ' + wave + ' / ' + totalWaves() + ' 波｜' +
-      wl.name + '（腐敗' + segmentState().score + '，' + elementMemoryText() + '）｜怪物 Lv' + f.minLevel + '～' + f.maxLevel +
-      '｜難度血x' + diff.hpMult + ' 傷x' + diff.dmgMult + ' 全抗' + Math.round(diff.resistPenalty * 100) + '%｜適應 血x' + ad.hp.toFixed(2) + ' 攻x' + ad.atk.toFixed(2) + (rl ? '｜怪已' + rl + '，換屬性可解除' : '') + '：先殺怪物法師。');
+    objective('地圖0' + f.id + ' ' + f.name + '・' + diff.name + '・' + dens.name + ' 第' + wave + '/' + totalWaves() + '波｜' + wl.name + ' 腐敗' + segmentState().score + '｜Lv' + f.minLevel + '~' + f.maxLevel + (rl ? '｜怪已' + rl : '') + '｜先殺法師');
     toast(wave === totalWaves() && f.bossName ? f.bossName + '與群落出現' : '第 ' + wave + ' 波群落出現');
   }
   function monsterLevelFor(role) {
@@ -2022,7 +2031,7 @@
       '<h3>本輪戰利品（全部進背包，未自動分解）</h3><p>' + allSetProgressText() + '<br>' + setProgressText() + '</p><div class="reportLoot">' + lootHtml + '</div>' + hitHtml + wlHtml + '<p>' + evo + '</p>',
       '<button id="reportVillage" type="button" class="primary modalBigBtn">回村莊</button><button id="reportAgain" type="button" class="modalBigBtn">再刷地圖0' + finishedMap + '</button>' + nextMapBtn);
     monsters = []; projectiles = []; drops = []; player.elementT = {};
-    resetPlayer(true); objective('村莊：找傳送商人選地圖/難度/密度，找鐵匠處理白胚子，或在右側面板換 1帶4 搭配。' + unlockProgressText());
+    resetPlayer(true); objective('村莊：傳送選圖｜鐵匠處理白胚子｜寶石面板換1帶4');
     if ($('wlPurify')) {
       const choose = (outcome) => {
         const r = applyWorldlineShift(outcome, finishedMap, currentDifficulty, currentDensity);
@@ -2721,16 +2730,28 @@
   }
 
   function isPortrait() { return window.matchMedia('(orientation: portrait)').matches; }
+  function syncViewport() {
+    const vv = window.visualViewport;
+    const w = Math.round(vv ? vv.width : window.innerWidth);
+    const h = Math.round(vv ? vv.height : window.innerHeight);
+    document.documentElement.style.setProperty('--appW', w + 'px');
+    document.documentElement.style.setProperty('--appH', h + 'px');
+    fitCanvas();
+  }
   function fitCanvas() {
     const wrap = $('stageWrap');
     const aw = wrap.clientWidth, ah = wrap.clientHeight;
     if (!aw || !ah) return;
-    const scale = Math.min(aw / W, ah / H); // 保持16:9，不拉伸變形
-    canvas.style.width = Math.floor(W * scale) + 'px';
-    canvas.style.height = Math.floor(H * scale) + 'px';
+    // 依舞台實際比例調整視口寬（高固定540）：填滿全螢幕、無黑邊、不拉伸、不裁切UI
+    W = clamp(Math.round(H * aw / ah), 800, 1320);
+    if (canvas.width !== W) canvas.width = W;
+    if (canvas.height !== H) canvas.height = H;
+    canvas.style.width = aw + 'px';
+    canvas.style.height = ah + 'px';
   }
-  window.addEventListener('resize', fitCanvas);
-  window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 60));
+  window.addEventListener('resize', syncViewport);
+  window.addEventListener('orientationchange', () => setTimeout(syncViewport, 60));
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', syncViewport); window.visualViewport.addEventListener('scroll', syncViewport); }
   function canvasPoint(evt) {
     const rect = canvas.getBoundingClientRect();
     if (isPortrait()) {
@@ -2743,6 +2764,7 @@
     return { x: (evt.clientX - rect.left) / rect.width * W, y: (evt.clientY - rect.top) / rect.height * H };
   }
   canvas.addEventListener('pointerdown', (evt) => {
+    if (panelOpen()) setPanel(false);
     if (!S.created) return;
     const p = canvasPoint(evt);
     if (!inMap && Math.hypot(p.x - 735, p.y - 320) < 95) { showTeleport(); return; }
@@ -2784,7 +2806,8 @@
     toast('一鍵換裝模式：' + oneClickModeLabel(S.oneClickMode) + '（先偵測最高階級）');
   }));
   $('autoBtn').addEventListener('click', () => { auto = !auto; toast('自動戰鬥' + (auto ? '開啟，會優先切怪物法師' : '關閉')); refreshUI(); });
-  $('panelToggle').addEventListener('click', () => { $('sidePanel').classList.toggle('collapsed'); setTimeout(fitCanvas, 230); });
+  $('panelToggle').addEventListener('click', () => setPanel(!panelOpen()));
+  if ($('panelClose')) $('panelClose').addEventListener('click', () => setPanel(false));
   if ($('applyLinkBtn')) $('applyLinkBtn').addEventListener('click', () => {
     save(false); refreshUI(); toast('連結已套用：裂地斬＋' + S.supports.map((id) => D.supports[id].name).join('＋'));
     log('套用連結：預估傷害約 ' + Math.round(skillDamage(false)));
@@ -2808,16 +2831,17 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('gemPicker').classList.contains('hidden')) closeGemPicker();
+    else if (panelOpen()) setPanel(false);
     else if (S.created && !$('modal').classList.contains('hidden')) { if (overLevelCancelAction) overLevelCancelAction(); else hideModal(); }
   });
   $('gemPickerClose').addEventListener('click', closeGemPicker);
   $('gemPicker').addEventListener('pointerdown', (e) => { if (e.target === $('gemPicker')) closeGemPicker(); });
   $('mfGem').addEventListener('change', (e) => { S.mfGem = e.target.checked; toast(S.mfGem ? '打寶石已鑲：面板掉寶 +10（邊際遞減）' : '打寶石卸下'); save(false); refreshUI(); });
 
-  if (Math.max(window.innerWidth, window.innerHeight) <= 900) $('sidePanel').classList.add('collapsed');
-  fitCanvas(); setTimeout(fitCanvas, 80);
+  setPanel(false); // 戰鬥預設收起面板，不蓋畫面
+  syncViewport(); setTimeout(syncViewport, 80); setTimeout(syncViewport, 350);
   buildSupportUI(); buildLootFilterUI(); resetPlayer(true); refreshUI();
-  if (S.created) objective('村莊：點傳送商人選地圖/難度/密度，點鐵匠分解白胚子／打造／洗煉。' + unlockProgressText());
+  if (S.created) objective('村莊：傳送選圖｜鐵匠分解/打造/洗煉');
   else showCreate();
   log('原型載入：單人騎士、地圖矩陣01-04、困難風險層、初/中/高密度、群落五角色、1帶4。' + unlockProgressText());
   requestAnimationFrame(loop);

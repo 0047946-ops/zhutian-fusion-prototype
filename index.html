@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>融合版單人騎士測試原型</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -17,7 +17,7 @@
       <div class="bar xp"><i id="xpFill"></i><b id="xpText">EXP</b></div>
     </div>
     <div id="hudInfo">未創角</div>
-    <button id="panelToggle" type="button">寶石面板</button>
+    <button id="panelToggle" type="button" aria-expanded="false">寶石面板</button>
   </header>
 
   <main id="layout">
@@ -42,7 +42,8 @@
       </div>
     </section>
 
-    <aside id="sidePanel">
+    <aside id="sidePanel" class="collapsed" aria-hidden="true">
+      <div class="panelHead"><strong>寶石／裝備面板</strong><button id="panelClose" type="button" aria-label="關閉面板">✕ 關閉</button></div>
       <section class="card">
         <h2>技能寶石 1 帶 4</h2>
         <div class="activeGem"><span>主動</span><strong>裂地斬</strong><small id="skillMeta">熟練 0 次</small></div>
