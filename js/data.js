@@ -98,5 +98,18 @@ window.FUSION_DATA = {
   // 負詞綴是取捨設計：低機率、小幅度、最多1條；白胚子不帶，避免新手被壓垮。
   negativeAffixChance: { white: 0, blue: 0.05, green: 0.08, yellow: 0.15, purple: 0.20, orange: 0.25, gold: 0.30 },
   blacksmith: { forgeBlueCost: 6, forgeYellowCost: 15, rerollCost: 8 }, // 單位：鍛造材料（白胚子分解取得）
-  mfGemPanel: 10 // 打寶石面板MF +10（由+25下修），實際倍率走邊際遞減公式
+  mfGemPanel: 10, // 打寶石面板MF +10（由+25下修），實際倍率走邊際遞減公式
+  // 世界線演化（2026-12-26 Zhang 拍板）：每4圖一段共用腐敗分數 -100~100，六線主要改組成/詞綴池/材料/王招式，
+  // 數值加成壓小（已有難度與密度倍率，防膨脹）。舊存檔預設重生線（分數-35）。
+  worldlines: [
+    { id: 'light', name: '光之世界線', short: '光', maxScore: -70, color: '#ffe9a8', hpMult: 0.92, dmgMult: 0.92, material: 'purify', materialName: '淨化材料', note: '怪溫和、法師增益弱，掉淨化材料', bossMove: '淨化衝擊' },
+    { id: 'rebirth', name: '重生世界線', short: '重生', maxScore: -20, color: '#9fe8b4', hpMult: 1.0, dmgMult: 1.0, material: 'repair', materialName: '修復材料', note: '基準生態，掉建設/修復材料', bossMove: '重生召喚' },
+    { id: 'ruins', name: '廢墟世界線', short: '廢墟', maxScore: 14, color: '#d8c99e', hpMult: 1.05, dmgMult: 1.03, material: 'relic', materialName: '遺物碎片', note: '前排變遺物守衛（高防），王帶遺物護盾，掉遺物碎片', bossMove: '遺物護盾' },
+    { id: 'chaosline', name: '混沌世界線', short: '混沌', maxScore: 44, color: '#c792ff', hpMult: 1.08, dmgMult: 1.06, material: 'mutant', materialName: '變異材料', note: '變異怪多（額外適應型），掉變異材料', bossMove: '混沌變異' },
+    { id: 'disaster', name: '災厄世界線', short: '災厄', maxScore: 74, color: '#ff8a5c', hpMult: 1.12, dmgMult: 1.12, material: 'corruption', materialName: '腐敗材料', note: '血傷較高、王提早狂暴，掉腐敗材料', bossMove: '災厄狂暴' },
+    { id: 'rift', name: '裂隙世界線', short: '裂隙', maxScore: 100, color: '#7dd7ff', hpMult: 1.18, dmgMult: 1.15, material: 'rift', materialName: '跨界材料', note: '最強、法師增益與召喚加強，掉跨界材料', bossMove: '裂隙召喚' }
+  ],
+  // 適應型（諸天版反制型併入精英詞綴池）：小怪輕量版、精英完整版、王疊世界線招式；弱玩家出遲緩型。
+  adaptTypes: ['厚血', '高防', '高傷', '破盾', '降攻', '抗淨化', '高命中'],
+  adaptWeakType: '遲緩型'
 };

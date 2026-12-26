@@ -132,3 +132,14 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 .overLevelBox p{margin:8px 0}
 .overLevelWarning{color:#ff5f4d;font-weight:900;background:rgba(255,60,40,.12);border:1px solid rgba(255,95,77,.55);border-radius:8px;padding:8px 10px}
 .powerEnough{color:#7dff9a}.powerTough{color:#ffe36e}.powerDanger{color:#ff5f4d}
+
+/* 世界線演化：腐敗進度條與區域王淨化/吸收選擇（手機橫版不溢出） */
+.worldlineBox{background:#0e0d0b;border:1px solid #a98235;border-radius:12px;padding:12px 14px;margin:10px 0}
+.worldlineBox p{margin:6px 0}
+.worldlineBar{position:relative;height:14px;border-radius:999px;margin:10px 0 4px;background:linear-gradient(90deg,#ffe9a8,#9fe8b4 30%,#d8c99e 47%,#c792ff 62%,#ff8a5c 80%,#7dd7ff);border:1px solid #55431f}
+.worldlineBar i{position:absolute;top:-4px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:#fff;border:2px solid #14100a;box-shadow:0 0 8px #fff}
+.worldlineScale{display:flex;justify-content:space-between;font-size:11px;color:#bfb49a}
+.worldlineChoice{border:1px dashed #a98235;border-radius:12px;padding:12px;margin-top:10px}
+.worldlineChoice button{min-height:48px;margin:6px 8px 6px 0;padding:10px 16px;font-weight:800}
+.worldlineChoice button:disabled{opacity:.45}
+.forgeBtns{flex-wrap:wrap;justify-content:flex-end}

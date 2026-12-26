@@ -88,7 +88,10 @@
       hpPotions: 8, mpPotions: 6, hpThreshold: 50, mpThreshold: 30,
       beamFilterColors: { white: true, green: true, blue: true, yellow: true, purple: true, orange: true, gold: true }, mfGem: false, loot: [], equipped: emptyEquipped(), setFragments: 0, elementUse: { fire: 0, poison: 0, ice: 0 },
       unlockedMap: 1, clearedMaps: [], hardUnlocked: false, hardClearedMaps: [], selectedDifficulty: 'normal', selectedDensity: 'mid', overLevelConfirmed: [],
-      elementMaterials: { fire: 0, ice: 0, lightning: 0, poison: 0, dark: 0 }
+      elementMaterials: { fire: 0, ice: 0, lightning: 0, poison: 0, dark: 0 },
+      // 世界線段落狀態（每4圖一段；原型01-04為seg1）：腐敗分數-100~100，預設-35重生線。
+      worldlines: { seg1: { score: -35, runs: 0, clears: 0, deaths: 0, abandons: 0, purify: 0, absorb: 0, momentumDir: 0, momentumRuns: 0, elementMemory: { fire: 0, poison: 0, ice: 0 } } },
+      worldlineMaterials: { purify: 0, repair: 0, relic: 0, mutant: 0, corruption: 0, rift: 0 }
     };
   }
   let S = defaultState();
@@ -102,6 +105,15 @@
       S.behaviorXp = Object.assign(defaultState().behaviorXp, parsed.behaviorXp || {});
       S.elementUse = Object.assign({ fire: 0, poison: 0, ice: 0 }, parsed.elementUse || {});
       S.elementMaterials = Object.assign({ fire: 0, ice: 0, lightning: 0, poison: 0, dark: 0 }, parsed.elementMaterials || {});
+      // 世界線遷移：舊存檔無此欄位預設重生線（-35），進度不倒退；數值夾制防壞存檔。
+      const defSeg = defaultState().worldlines.seg1;
+      const savedSeg = (parsed.worldlines && parsed.worldlines.seg1) || {};
+      S.worldlines = { seg1: Object.assign({}, defSeg, savedSeg) };
+      S.worldlines.seg1.score = clamp(Number(S.worldlines.seg1.score) || -35, -100, 100);
+      S.worldlines.seg1.elementMemory = Object.assign({ fire: 0, poison: 0, ice: 0 }, savedSeg.elementMemory || {});
+      ['fire', 'poison', 'ice'].forEach((el) => { S.worldlines.seg1.elementMemory[el] = clamp(Number(S.worldlines.seg1.elementMemory[el]) || 0, 0, 0.35); });
+      S.worldlineMaterials = Object.assign(defaultState().worldlineMaterials, parsed.worldlineMaterials || {});
+      Object.keys(S.worldlineMaterials).forEach((k) => { S.worldlineMaterials[k] = Math.max(0, Math.floor(Number(S.worldlineMaterials[k]) || 0)); });
       // 地圖矩陣遷移（2026-12-26）：舊普通五層映射新地圖01-04，舊第五層通關=04圖通關+困難解鎖。
       // 存檔 key 不變、進度不倒退；新欄位已存在時以新欄位為準，舊欄位只作遷移來源。
       const legacyCleared = Array.isArray(parsed.normalClearedFloors) ? parsed.normalClearedFloors.filter((f) => f >= 1 && f <= 5) : [];
@@ -154,14 +166,81 @@
     }
   } catch (e) { console.warn('存檔讀取失敗，使用新狀態', e); }
 
-  const player = { x: 210, y: 330, r: 30, hp: 120, mp: 48, shield: 40, face: 1, atkCd: 0, skillCd: 0, potionCd: 0, hurtT: 0, swingT: 0, elementT: {}, elementDotT: 0 };
+  const player = { x: 210, y: 330, r: 30, hp: 120, mp: 48, shield: 40, face: 1, atkCd: 0, skillCd: 0, potionCd: 0, hurtT: 0, swingT: 0, elementT: {}, elementDotT: 0, atkDownT: 0, atkDownFactor: 1 };
   let monsters = [], projectiles = [], drops = [], effects = [], floaters = [];
   let inMap = false, wave = 0, mapLoot = [], mapKills = 0, auto = false, moveTarget = null;
-  let currentMap = 1, currentDifficulty = 'normal', currentDensity = 'mid', mapElementMaterials = 0;
+  let currentMap = 1, currentDifficulty = 'normal', currentDensity = 'mid', mapElementMaterials = 0, mapWorldlineMaterials = 0;
+  let lastWorldlineShift = null; // 本場結算推移（from/to/raw/effective/lineBefore/lineAfter）
   function mapData(mapId) { return D.maps[clamp(mapId || currentMap, 1, D.maps.length) - 1]; }
   function mapUnlocked(mapId) { return mapId <= clamp(S.unlockedMap || 1, 1, D.openMapMax); }
   function difficultyData(id) { return D.difficulties.find((d) => d.id === (id || currentDifficulty)) || D.difficulties[0]; }
   function densityData(id) { return D.densities.find((d) => d.id === (id || currentDensity)) || D.densities[1]; }
+  // 世界線演化（2026-12-26 Zhang 拍板）：每4圖一段共用腐敗分數，六線改組成/詞綴/材料/王招式，數值壓小。
+  // 推移公式（慢、慣性）：raw = 通關-2（區域王圖再-2）／死亡+4／放棄+3，密度中+0.5高+1.5，困難+1.5；
+  // 區域王結算淨化-6／吸收腐敗+6。慣性：同方向連續第1場x0.7、第2場x0.85、第3場起x1.0，反向第一場x0.5。
+  // 例：普通中密度通關 raw-1.5，約19場由重生(-35)推到光(<=-70)；困難高密度通關 raw+1，約18場推到廢墟(>=-19)。
+  function segmentKey(mapId) { return 'seg' + Math.ceil(clamp(mapId || currentMap, 1, 20) / 4); }
+  function segmentState(mapId) {
+    if (!S.worldlines) S.worldlines = defaultState().worldlines;
+    const key = segmentKey(mapId);
+    if (!S.worldlines[key]) S.worldlines[key] = { score: -35, runs: 0, clears: 0, deaths: 0, abandons: 0, purify: 0, absorb: 0, momentumDir: 0, momentumRuns: 0, elementMemory: { fire: 0, poison: 0, ice: 0 } };
+    return S.worldlines[key];
+  }
+  function worldlineOf(score) { return D.worldlines.find((w) => score <= w.maxScore) || D.worldlines[D.worldlines.length - 1]; }
+  function currentWorldline(mapId) { return worldlineOf(segmentState(mapId).score); }
+  function worldlineShiftRaw(outcome, mapId, difficultyId, densityId) {
+    let raw = outcome === 'clear' ? -2 : outcome === 'death' ? 4 : outcome === 'abandon' ? 3 : 0;
+    if (outcome === 'clear' && (mapId % 4 === 0)) raw -= 2; // 區域王圖通關淨化力更強
+    if (outcome === 'purify') raw = -6;
+    if (outcome === 'absorb') raw = 6;
+    if (outcome === 'clear' || outcome === 'death') {
+      raw += densityId === 'high' ? 1.5 : densityId === 'mid' ? 0.5 : 0;
+      if (difficultyId === 'hard') raw += 1.5;
+    }
+    return raw;
+  }
+  function applyWorldlineShift(outcome, mapId, difficultyId, densityId) {
+    const seg = segmentState(mapId);
+    const before = seg.score; const lineBefore = worldlineOf(before);
+    const raw = worldlineShiftRaw(outcome, mapId, difficultyId, densityId);
+    const dir = Math.sign(raw) || 0;
+    let factor = 1;
+    if (dir !== 0) {
+      if (seg.momentumDir === dir) { seg.momentumRuns = (seg.momentumRuns || 0) + 1; factor = seg.momentumRuns >= 3 ? 1 : seg.momentumRuns === 2 ? 0.85 : 0.7; }
+      else if (seg.momentumDir === -dir) { seg.momentumDir = dir; seg.momentumRuns = 1; factor = 0.5; }
+      else { seg.momentumDir = dir; seg.momentumRuns = 1; factor = 0.7; }
+    }
+    const effective = Math.round(raw * factor * 10) / 10;
+    seg.score = clamp(Math.round((before + effective) * 10) / 10, -100, 100);
+    if (outcome === 'clear') { seg.runs++; seg.clears++; }
+    if (outcome === 'death') { seg.runs++; seg.deaths++; }
+    if (outcome === 'abandon') { seg.runs++; seg.abandons++; }
+    if (outcome === 'purify') seg.purify++;
+    if (outcome === 'absorb') seg.absorb++;
+    const result = { outcome, raw, factor, effective, from: before, to: seg.score, lineBefore, lineAfter: worldlineOf(seg.score) };
+    if (outcome !== 'purify' && outcome !== 'absorb') lastWorldlineShift = result;
+    return result;
+  }
+  function elementMemoryText(mapId) {
+    const mem = segmentState(mapId).elementMemory || {};
+    const names = { fire: '火抗', poison: '毒抗', ice: '冰抗' };
+    const parts = ['fire', 'poison', 'ice'].filter((el) => mem[el] >= 0.02)
+      .map((el) => names[el] + '演化中 +' + Math.round(mem[el] * 100) + '%');
+    return parts.length ? parts.join('、') : '段落元素記憶尚淺';
+  }
+  function worldlineBarHtml(mapId) {
+    const seg = segmentState(mapId); const line = currentWorldline(mapId);
+    const pct = clamp((seg.score + 100) / 200 * 100, 0, 100);
+    return '<div class="worldlineBox"><p><b style="color:' + line.color + '">世界線：' + line.name + '</b>（地圖01-04段共用，腐敗分數 ' +
+      seg.score + '／-100淨化～100腐敗）</p>' +
+      '<div class="worldlineBar"><i style="left:' + pct + '%"></i></div>' +
+      '<div class="worldlineScale"><span>光</span><span>重生</span><span>廢墟</span><span>混沌</span><span>災厄</span><span>裂隙</span></div>' +
+      '<p class="muted">' + line.note + '｜王招式：' + line.bossMove + '｜' + elementMemoryText(mapId) +
+      '。通關與淨化推向光/重生，死亡、放棄、吸收腐敗、高密度高難度刷推向廢墟/混沌/災厄/裂隙；推移慢，十幾場才明顯移動。</p></div>';
+  }
+  function worldlineMaterialsText() {
+    return D.worldlines.map((w) => w.materialName + ' ' + ((S.worldlineMaterials || {})[w.material] || 0)).join('、');
+  }
   // 越級提示（2026-12-26 Zhang 拍板）：通關/傳送進已解鎖地圖時，等級未到建議下限先告知等級差與怪物強度，
   // 玩家同意才進、不硬擋；同圖同難度確認過一次不再跳，換更高難度再跳。達標直接進。
   function overLevelKey(mapId, difficultyId) { return mapId + ':' + difficultyId; }
@@ -221,6 +300,8 @@
       '<p>怪物強度約高你 ' + gapMin + '～' + gapMax + ' 級；' + diff.name + '難度：怪物血量x' + diff.hpMult + '、傷害x' + diff.dmgMult +
       '、玩家全抗' + Math.round(diff.resistPenalty * 100) + '%、精英詞綴' + diff.eliteAffixes[0] + '～' + diff.eliteAffixes[1] + '條。</p>' +
       '<p>目前密度：' + dens.name + '。' + densityEliteText(densId) + '。</p>' +
+      '<p>當前世界線：<b style="color:' + currentWorldline(mapId).color + '">' + currentWorldline(mapId).name + '</b>（腐敗分數 ' +
+      segmentState(mapId).score + '，' + currentWorldline(mapId).note + '；王招式' + currentWorldline(mapId).bossMove + '）。災厄/裂隙線越級比光線更危險。</p>' +
       '<p>戰力參考：你目前綜合戰力指數 <b>' + power.playerPower.toFixed(2) + '</b>（攻擊 ' + power.attack.toFixed(1) +
       '／防禦 ' + power.defence.toFixed(1) + '／血盾池 ' + power.pool + '，與遇強則強同一合成指標）；' +
       '下一圖建議戰力約 <b>' + power.low.toFixed(2) + '～' + power.high.toFixed(2) + '</b>（估算：依怪物等級帶基準成長，乘難度與密度因子，非精確門檻）。</p>' +
@@ -416,8 +497,14 @@
     // 本層主屬性怪抗同屬性：玩家同屬性技能/持續傷害被壓 30%，逼換搭配；非本層屬性不受影響。
     return inMap && mapData().element === el ? 0.30 : 0;
   }
+  function segmentElementMemory(el) {
+    // 地圖段記憶：長期同元素流派刷同段，該元素抗性緩慢成長（每場+2%、封頂35%），換流派舊記憶每場衰退1.5%。
+    if (!inMap) return 0;
+    return clamp((segmentState(currentMap).elementMemory || {})[el] || 0, 0, 0.35);
+  }
   function combinedElementResist(el) {
-    return 1 - (1 - elementResist(el)) * (1 - mapElementResist(el));
+    const total = 1 - (1 - elementResist(el)) * (1 - mapElementResist(el)) * (1 - segmentElementMemory(el));
+    return clamp(total, 0, 0.55); // 總抗封頂55%，防無解
   }
   function equippedResist() {
     const els = elements(); if (!els.length) return 0;
@@ -1113,7 +1200,8 @@
     $('lootInfo').textContent = '不自動分解，全部進背包自行判斷；勾選只控制光柱顯示。面板MF ' + Math.round(d.mfPanel) +
       '（魅力＋打寶石+10），實際掉寶倍率 ' + d.mf.toFixed(2) + 'x（1+0.7ln遞減，面板100約1.49x）；密度加成進同一總池，只加數量與黃以下升階，綠紫橘閘門不突破。' +
       '地圖定底材T階、難度定顏色上限：普通最高史詩（王紫約5%、精英約1%，橘0%），困難橘極低（王約1.5%、精英約0.3%），金融合不直接掉。綠套只精英/王。' + unlockProgressText() + '。屬性材料：' + D.maps.slice(0, D.openMapMax).map((f) => f.material + ' ' + ((S.elementMaterials || {})[f.element] || 0)).join('、') + '。套裝全色白除外：' +
-      allSetProgressText() + '。綠套碎片 ' + (S.setFragments || 0) + '/' + D.setFragmentCost + '。紫/橘自動拾取，其餘走近拾取。';
+      allSetProgressText() + '。綠套碎片 ' + (S.setFragments || 0) + '/' + D.setFragmentCost + '。世界線：' + currentWorldline(1).name +
+      '（腐敗' + segmentState(1).score + '），材料：' + worldlineMaterialsText() + '（鐵匠兌換/洗煉）。紫/橘自動拾取，其餘走近拾取。';
     $('lootList').innerHTML = S.loot.map((it, idx) =>
       '<li>' + itemLineHtml(it) + '<span class="compareText">' + itemCompareText(it, d) + '</span>' +
       '<span class="lootActions"><button type="button" class="equipBtn" data-equip="' + idx + '">穿戴（' + it.equipPartLabel + '）</button>' +
@@ -1210,7 +1298,7 @@
     }).join('');
     showModal('<h2>傳送商人・地圖矩陣（混合模式）</h2>' +
       '<p>20張核心地圖每5級一張（1-100級），原型開放地圖01-04，05-20鎖定預覽。先選難度與密度，再點地圖進圖。越級提示：等級未到建議下限會先告知怪物強度與戰力參考（目前戰力指數／下一圖建議區間／足夠・吃力・危險評級），同意才進；同圖同難度確認過不再跳。</p>' +
-      '<p>' + unlockProgressText() + '</p>' +
+      '<p>' + unlockProgressText() + '</p>' + worldlineBarHtml(1) +
       '<h3>難度（風險層）</h3><div class="diffGrid">' + diffCards + '</div>' +
       '<h3>密度</h3><div class="diffGrid">' + densityCards + '</div>' +
       '<h3>選擇地圖</h3><div class="diffGrid mapGrid">' + mapCards + '</div>' +
@@ -1235,19 +1323,24 @@
   }
 
   function startMap(mapId, difficultyId, densityId) {
+    if (inMap && monsters.length) { // 未通關就換圖＝放棄，世界線往腐敗推
+      const ab = applyWorldlineShift('abandon', currentMap, currentDifficulty, currentDensity);
+      log('放棄本輪：世界線腐敗 ' + ab.from + '→' + ab.to + '（' + ab.lineAfter.name + '）');
+    }
     currentMap = clamp(mapId || currentMap || 1, 1, D.openMapMax);
     currentDifficulty = difficultyId === 'hard' && S.hardUnlocked ? 'hard' : 'normal';
     currentDensity = densityData(densityId || S.selectedDensity).id;
     S.selectedDifficulty = currentDifficulty; S.selectedDensity = currentDensity;
     if (!mapUnlocked(currentMap)) { toast('地圖0' + currentMap + '尚未解鎖'); showTeleport(); return; }
-    inMap = true; wave = 0; mapLoot = []; mapKills = 0; mapHitStats = {}; mapElementMaterials = 0;
+    inMap = true; wave = 0; mapLoot = []; mapKills = 0; mapHitStats = {}; mapElementMaterials = 0; mapWorldlineMaterials = 0; lastWorldlineShift = null;
     mapAdaptation = computeAdaptation();
     monsters = []; projectiles = []; drops = []; effects = [];
     resetPlayer(false); player.x = 150; player.y = 330; player.elementT = {};
     const d = derived(); player.hp = Math.max(player.hp, d.maxHp * 0.85); player.mp = d.maxMp; player.shield = d.maxShield;
     spawnWave(); refreshUI(); save(false);
     const f = mapData(); const diff = difficultyData(); const dens = densityData();
-    log('傳送進' + diff.name + '地圖0' + f.id + ' ' + f.name + '・' + dens.name + '（怪物 Lv' + f.minLevel + '～' + f.maxLevel + '，T' + f.tier + '底材，' + f.elementName + '屬性）' +
+    log('傳送進' + diff.name + '地圖0' + f.id + ' ' + f.name + '・' + dens.name + '（怪物 Lv' + f.minLevel + '～' + f.maxLevel + '，T' + f.tier + '底材，' + f.elementName + '屬性，' +
+      currentWorldline().name + '腐敗' + segmentState().score + '，' + elementMemoryText() + '）' +
       '｜難度血x' + diff.hpMult + ' 傷x' + diff.dmgMult + ' 全抗' + Math.round(diff.resistPenalty * 100) + '% 精英詞綴' + diff.eliteAffixes[0] + '-' + diff.eliteAffixes[1] + '條' +
       '｜適應倍率 血x' + mapAdaptation.hp.toFixed(2) + ' 攻x' + mapAdaptation.atk.toFixed(2) + ' 防x' + mapAdaptation.def.toFixed(2) +
       '｜預期下數（含難度血倍率）前排約' + (targetHitsFor('front', f.maxLevel - 3) * diff.hpMult).toFixed(1) + '下 精英約' + (targetHitsFor('elite', f.maxLevel - 1) * diff.hpMult).toFixed(1) + '下 ' + (f.bossName || '小王') + '約' + (targetHitsFor('boss', f.maxLevel) * diff.hpMult).toFixed(1) + '下');
@@ -1274,11 +1367,16 @@
       ]
     };
     const packs = packsByDensity[currentDensity] || packsByDensity.mid;
-    const pack = packs[Math.min(wave - 1, packs.length - 1)];
+    let pack = packs[Math.min(wave - 1, packs.length - 1)].slice();
+    // 世界線改組成：光線精英退為前排（溫和）、裂隙法師增援、混沌變異在spawnMonster處理。
+    const wl = currentWorldline();
+    if (wl.id === 'light' && wave < totalWaves()) pack = pack.map((r) => r === 'elite' ? 'front' : r);
+    if (wl.id === 'rift' && wave === 2 && !pack.includes('mage')) pack.push('mage');
     pack.forEach((role, i) => spawnMonster(role, i));
     const ad = mapAdaptation || computeAdaptation(); const rl = resistLabel(); const f = mapData();
     const diff = difficultyData(); const dens = densityData();
-    objective(diff.name + '地圖0' + f.id + '・' + f.name + '・' + dens.name + '（' + f.elementName + '屬性，T' + f.tier + '底材）第 ' + wave + ' / ' + totalWaves() + ' 波｜怪物 Lv' + f.minLevel + '～' + f.maxLevel +
+    objective(diff.name + '地圖0' + f.id + '・' + f.name + '・' + dens.name + '（' + f.elementName + '屬性，T' + f.tier + '底材）第 ' + wave + ' / ' + totalWaves() + ' 波｜' +
+      wl.name + '（腐敗' + segmentState().score + '，' + elementMemoryText() + '）｜怪物 Lv' + f.minLevel + '～' + f.maxLevel +
       '｜難度血x' + diff.hpMult + ' 傷x' + diff.dmgMult + ' 全抗' + Math.round(diff.resistPenalty * 100) + '%｜適應 血x' + ad.hp.toFixed(2) + ' 攻x' + ad.atk.toFixed(2) + (rl ? '｜怪已' + rl + '，換屬性可解除' : '') + '：先殺怪物法師。');
     toast(wave === totalWaves() && f.bossName ? f.bossName + '與群落出現' : '第 ' + wave + ' 波群落出現');
   }
@@ -1309,17 +1407,47 @@
       def: t.def + (level - 1) * 1.1, speed: t.speed + Math.min(10, level * 0.4),
       r: t.r, xp: Math.round(t.xp), level, color: role === 'boss' || role === 'elite' ? t.color : f.elementColor
     };
-    // 精英詞綴（難度表）：普通0-1條、困難1-2條，實際改血/攻/防/速/護盾，名牌顯示。
+    // 適應型併入精英詞綴池（難度表條數：普通0-1、困難1-2）；小怪35%輕量版、王1條疊世界線招式。
+    // 弱玩家（戰力指數<0.9或等級低於地圖下限）適應池加入遲緩型且權重高，遇弱則弱。
     const diff = difficultyData();
-    let affixNames = [];
+    const wl = currentWorldline();
+    const weakPlayer = computeAdaptation().power < 0.9 || (S.level || 1) < f.minLevel;
+    const adaptPool = () => {
+      const pool = D.adaptTypes.slice();
+      if (weakPlayer) pool.push(D.adaptWeakType, D.adaptWeakType, D.adaptWeakType);
+      // 世界線詞綴池偏向：廢墟多高防、災厄多高傷/破盾、裂隙多抗淨化/高命中、光線少破盾/降攻。
+      if (wl.id === 'ruins') pool.push('高防', '高防');
+      if (wl.id === 'disaster') pool.push('高傷', '破盾');
+      if (wl.id === 'rift') pool.push('抗淨化', '高命中');
+      if (wl.id === 'light') return pool.filter((a) => a !== '破盾' && a !== '降攻');
+      return pool;
+    };
+    let affixNames = []; let adaptLight = false;
+    const rollAdapt = (count) => {
+      const pool = adaptPool(); const picked = [];
+      for (let k = 0; k < count && pool.length; k++) {
+        const name = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+        if (!picked.includes(name)) picked.push(name);
+        // 去掉同名權重複本，避免重複條
+        for (let i = pool.length - 1; i >= 0; i--) if (pool[i] === name) pool.splice(i, 1);
+      }
+      return picked;
+    };
     if (role === 'elite') {
-      const pool = ['厚血', '高傷', '堅甲', '疾行', '護盾'];
       const count = diff.eliteAffixes[0] + Math.floor(Math.random() * (diff.eliteAffixes[1] - diff.eliteAffixes[0] + 1));
-      for (let k = 0; k < count && pool.length; k++) affixNames.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-      if (affixNames.includes('高傷')) base.atk *= 1.2;
-      if (affixNames.includes('堅甲')) base.def *= 1.3;
-      if (affixNames.includes('疾行')) base.speed *= 1.2;
+      affixNames = rollAdapt(count);
+      if (wl.id === 'chaosline' && Math.random() < 0.5) { const extra = rollAdapt(1).filter((a) => !affixNames.includes(a)); affixNames = affixNames.concat(extra); }
+    } else if (role === 'boss') {
+      affixNames = rollAdapt(1);
+    } else if (Math.random() < (wl.id === 'chaosline' ? 0.55 : 0.35)) {
+      affixNames = rollAdapt(1); adaptLight = true;
     }
+    const adaptScale = adaptLight ? 0.5 : 1; // 輕量版效果減半
+    if (affixNames.includes('高傷')) base.atk *= 1 + 0.2 * adaptScale;
+    if (affixNames.includes('高防')) base.def *= 1 + 0.3 * adaptScale;
+    if (affixNames.includes(D.adaptWeakType)) { base.speed *= 0.65; base.atk *= 0.85; }
+    if (wl.id === 'ruins' && role === 'front') { base.name = '遺物守衛'; base.def *= 1.25; }
+    if (wl.id === 'chaosline' && Math.random() < 0.3) base.name = '變異' + base.name;
     const back = role === 'mage' || role === 'ranged';
     const ad = mapAdaptation || computeAdaptation();
     const def = base.def * ad.def;
@@ -1329,15 +1457,20 @@
     const targetHits = targetHitsFor(role, level);
     const floorHp = Math.round(expected.avg * targetHits * diff.hpMult); // 難度血倍率疊在預期下數錨定上
     let scaledHp = Math.max(Math.round(base.hp * ad.hp * diff.hpMult), floorHp);
-    if (affixNames.includes('厚血')) scaledHp = Math.round(scaledHp * 1.25);
+    scaledHp = Math.round(scaledHp * wl.hpMult); // 世界線數值壓小：光0.92～裂隙1.18
+    if (affixNames.includes('厚血')) scaledHp = Math.round(scaledHp * (1 + 0.25 * adaptScale));
     monsters.push({
-      role, name: base.name + (affixNames.length ? '【' + affixNames.join('・') + '】' : ''), affixes: affixNames, x: back ? rand(720, 875) : rand(560, 800), y: 150 + i * 52 + rand(-18, 18),
-      r: base.r, hp: scaledHp, maxHp: scaledHp, atk: pressureAttack(role, base.atk, ad, level), def,
+      role, name: base.name + (affixNames.length ? '【適應・' + affixNames.join('・') + (adaptLight ? '（輕）' : '') + '】' : '') +
+        (role === 'boss' ? '【' + wl.bossMove + '】' : ''), affixes: affixNames, adaptLight, worldline: wl.id,
+      x: back ? rand(720, 875) : rand(560, 800), y: 150 + i * 52 + rand(-18, 18),
+      r: base.r, hp: scaledHp, maxHp: scaledHp,
+      atk: pressureAttack(role, base.atk, ad, level) * wl.dmgMult * (affixNames.includes('高傷') ? 1 + 0.1 * adaptScale : 1), def,
       speed: base.speed, xp: base.xp, monsterLevel: base.level, color: base.color,
       element: f.element, elementName: f.elementName, elementColor: f.elementColor,
-      atkCd: rand(0.3, 1), buffCd: rand(1.2, 2.2), buffT: 0, buffStacks: 0, shield: affixNames.includes('護盾') ? Math.round(scaledHp * 0.15) : 0,
+      atkCd: rand(0.3, 1) * (affixNames.includes(D.adaptWeakType) ? 1.5 : 1), buffCd: rand(1.2, 2.2), buffT: 0, buffStacks: 0,
+      shield: role === 'boss' && wl.id === 'ruins' ? Math.round(scaledHp * 0.15) : 0,
       dot: { fire: 0, poison: 0, ice: 0 }, dotAction: {}, dotT: 0, summoned: false, hitT: 0,
-      expectedHits: targetHits * diff.hpMult * (affixNames.includes('厚血') ? 1.25 : 1), expectedDamage: expected.avg, hitsTaken: 0, lastActionId: 0
+      expectedHits: targetHits * diff.hpMult * wl.hpMult * (affixNames.includes('厚血') ? 1 + 0.25 * adaptScale : 1), expectedDamage: expected.avg, hitsTaken: 0, lastActionId: 0
     });
   }
 
@@ -1360,7 +1493,7 @@
     }
   }
   function skillDamage(isCrit) {
-    let dmg = derived().attack * (S.weapon === 'greatsword' ? 2.15 : 1.75);
+    let dmg = derived().attack * playerAtkFactor() * (S.weapon === 'greatsword' ? 2.15 : 1.75);
     if (hasSupport('split')) dmg *= 1.12;
     if (elements().length) dmg *= 1 + elements().length * 0.08;
     if (isCrit) dmg *= hasSupport('crit') ? 1.85 : 1.55;
@@ -1380,7 +1513,8 @@
     if (!monsters.includes(m)) return 0;
     let dmg = raw * rand(0.9, 1.1);
     dmg *= 100 / (100 + (m.def || 0)); // 怪物防禦（已含適應縮放）
-    if (opts.element) dmg *= 1 - combinedElementResist(opts.element); // 持續傷害吃演化抗性＋本層同屬性抗性
+    if (opts.element) dmg *= 1 - combinedElementResist(opts.element); // 持續傷害吃演化抗性＋本層同屬性抗性＋段落記憶
+    if (opts.element && (m.affixes || []).includes('抗淨化')) dmg *= m.adaptLight ? 0.8 : 0.6; // 抗淨化適應：持續傷害再減
     else if (opts.applyElements && elements().length) dmg *= 1 - equippedResist() * 0.35; // 技能屬性部分吃抗性
     const isCrit = opts.canCrit && Math.random() < derived().crit;
     if (isCrit && !opts.critApplied) dmg *= hasSupport('crit') ? 1.85 : 1.55;
@@ -1390,7 +1524,8 @@
     floater(m.x, m.y - m.r - 8, Math.round(dmg) + (isCrit ? ' 暴擊' : ''), isCrit ? '#ffe36e' : (opts.color || '#fff'));
     if (opts.applyElements) {
       elements().forEach((g) => {
-        const dur = (g.element === 'ice' ? 2.5 : 3.5) * (1 - combinedElementResist(g.element) * 0.6);
+        const dur = (g.element === 'ice' ? 2.5 : 3.5) * (1 - combinedElementResist(g.element) * 0.6) *
+          ((m.affixes || []).includes('抗淨化') ? (m.adaptLight ? 0.75 : 0.5) : 1);
         m.dot[g.element] = Math.max(m.dot[g.element], dur);
         if (!m.dotAction) m.dotAction = {};
         m.dotAction[g.element] = opts.actionId || m.lastActionId;
@@ -1415,7 +1550,7 @@
     const xpMult = xpSafetyMultiplier(m.monsterLevel || S.level);
     const xpGain = Math.max(1, Math.round(m.xp * xpMult * (1 + densityEffectiveBonus()))); // 密度經驗進邊際遞減池
     gainXp(xpGain); S.coins += Math.round(rand(4, 12) * (1 + ((m.monsterLevel || 1) - 1) * 0.18) * (m.role === 'boss' ? 12 : m.role === 'elite' ? 4 : 1));
-    grantElementMaterial(m);
+    grantElementMaterial(m); grantWorldlineMaterial(m);
     behaviorGain('str', m.role === 'boss' ? 8 : 2);
     rollDrop(m);
     if (m.role === 'boss' && wave >= totalWaves()) grantSetFragment(); // 高密度小王高頻不刷碎片，碎片只尾波王
@@ -1438,6 +1573,18 @@
     mapElementMaterials += amount;
     floater(m.x, m.y - m.r - 26, f.material + ' +' + amount, f.elementColor);
     log('取得' + f.material + ' +' + amount + '（累計 ' + S.elementMaterials[f.element] + '）');
+  }
+  function grantWorldlineMaterial(m) {
+    // 世界線材料：線別決定材料種類，鐵匠兌換/洗煉消耗（原型消耗口），不只堆背包數字。
+    const wl = currentWorldline();
+    const chance = m.role === 'boss' ? 1 : m.role === 'elite' ? 0.7 : m.role === 'mage' ? 0.35 : 0.12;
+    if (Math.random() > chance) return;
+    const amount = m.role === 'boss' ? (currentMap === 4 ? 5 : 3) : m.role === 'elite' ? 2 : 1;
+    if (!S.worldlineMaterials) S.worldlineMaterials = defaultState().worldlineMaterials;
+    S.worldlineMaterials[wl.material] = (S.worldlineMaterials[wl.material] || 0) + amount;
+    mapWorldlineMaterials += amount;
+    floater(m.x, m.y - m.r - 40, wl.materialName + ' +' + amount, wl.color);
+    log('取得' + wl.materialName + ' +' + amount + '（' + wl.name + '，累計 ' + S.worldlineMaterials[wl.material] + '；鐵匠可兌換/洗煉）');
   }
   function setProgressText() {
     // 綠套保底進度（碎片兌換只補綠套缺件）；全色套裝進度見 allSetProgressText。
@@ -1599,11 +1746,15 @@
       '<div class="forgeRow">' + itemLineHtml(it) +
       '<span class="forgeBtns"><button type="button" data-forge-equip="' + idx + '">穿戴</button>' +
       ((it.rarity === 'blue' || it.rarity === 'yellow')
-        ? '<button type="button" data-reroll="' + idx + '">洗煉（' + D.blacksmith.rerollCost + '材料）</button>' : '') +
+        ? '<button type="button" data-reroll="' + idx + '">洗煉（' + D.blacksmith.rerollCost + '材料）</button>' +
+          '<button type="button" data-reroll-wl="' + idx + '">世界線洗煉（2材料）</button>' : '') +
       '<button type="button" data-forge-decompose="' + idx + '">分解</button></span></div>').join('') ||
       '<p class="muted">背包尚無裝備。白胚子刷圖掉落，分解成鍛造材料。</p>';
+    const wlTotal = Object.values(S.worldlineMaterials || {}).reduce((a, b) => a + b, 0);
     showModal('<h2>村莊鐵匠</h2><p>白胚子不做套裝，是鐵匠打造材料；其餘顏色皆可套裝，藍綠滿Roll也是極品，分解前自己看清楚。</p>' +
       '<p>鍛造材料 <b>' + S.materials + '</b>｜背包白胚子 <b>' + whites.length + '</b> 件（全分解約 +' + whiteMaterials + ' 材料）｜金幣 ' + S.coins + '</p>' +
+      '<p>世界線材料（原型消耗口）：' + worldlineMaterialsText() + '｜合計 <b>' + wlTotal + '</b>。3個任意世界線材料兌換5鍛造材料；洗煉藍/黃裝可用2個世界線材料折抵（取代8鍛造材料）。</p>' +
+      '<div class="forgeActions"><button type="button" id="wlExchange">世界線材料兌換（3換5鍛造材料）</button></div>' +
       '<div class="forgeActions">' +
       '<button type="button" id="forgeDecomposeWhites">分解全部白胚子</button>' +
       '<button type="button" id="forgeBlue">打造藍色胚子（' + D.blacksmith.forgeBlueCost + '材料）</button>' +
@@ -1613,6 +1764,18 @@
       '<button id="forgeClose" type="button" class="primary modalBigBtn">回村莊</button>');
     $('modalContent').dataset.view = 'blacksmith';
     $('forgeClose').addEventListener('click', hideModal);
+    const spendWorldlineMaterials = (n) => {
+      let left = n;
+      const keys = Object.keys(S.worldlineMaterials || {}).sort((a, b) => S.worldlineMaterials[b] - S.worldlineMaterials[a]);
+      if (keys.reduce((sum, k) => sum + S.worldlineMaterials[k], 0) < n) return false;
+      keys.forEach((k) => { const take = Math.min(left, S.worldlineMaterials[k]); S.worldlineMaterials[k] -= take; left -= take; });
+      return true;
+    };
+    $('wlExchange').addEventListener('click', () => {
+      if (!spendWorldlineMaterials(3)) { toast('世界線材料不足3個（刷圖依世界線掉落）'); return; }
+      S.materials += 5; toast('兌換完成：世界線材料-3、鍛造材料+5');
+      log('鐵匠兌換世界線材料3個→鍛造材料+5'); save(false); refreshUI(); showBlacksmith();
+    });
     $('forgeDecomposeWhites').addEventListener('click', () => {
       const list = S.loot.filter((it) => it.rarity === 'white');
       if (!list.length) { toast('背包沒有白胚子'); return; }
@@ -1639,10 +1802,12 @@
       btn.addEventListener('click', () => equipItem(Number(btn.dataset.forgeEquip))));
     document.querySelectorAll('[data-forge-decompose]').forEach((btn) =>
       btn.addEventListener('click', () => manualDecompose(Number(btn.dataset.forgeDecompose))));
-    document.querySelectorAll('[data-reroll]').forEach((btn) => btn.addEventListener('click', () => {
-      const it = S.loot[Number(btn.dataset.reroll)]; if (!it) return;
-      if (S.materials < D.blacksmith.rerollCost) { toast('鍛造材料不足，洗煉需要 ' + D.blacksmith.rerollCost); return; }
-      S.materials -= D.blacksmith.rerollCost;
+    document.querySelectorAll('[data-reroll],[data-reroll-wl]').forEach((btn) => btn.addEventListener('click', () => {
+      const useWl = btn.dataset.rerollWl !== undefined;
+      const it = S.loot[Number(useWl ? btn.dataset.rerollWl : btn.dataset.reroll)]; if (!it) return;
+      if (useWl) { if (!spendWorldlineMaterials(2)) { toast('世界線材料不足2個'); return; } }
+      else if (S.materials < D.blacksmith.rerollCost) { toast('鍛造材料不足，洗煉需要 ' + D.blacksmith.rerollCost); return; }
+      else S.materials -= D.blacksmith.rerollCost;
       it.affixes = rollAffixes(it.rarity);
       const positiveAffixes = it.affixes.filter((a) => a.value >= 0);
       it.rollPct = Math.round(positiveAffixes.reduce((sum, a) => sum + a.roll, 0) / Math.max(1, positiveAffixes.length));
@@ -1652,6 +1817,7 @@
     }));
   }
 
+  function playerAtkFactor() { return player.atkDownT > 0 ? player.atkDownFactor : 1; } // 降攻適應型命中後短暫降攻
   function basicAttack() {
     if (!S.created || player.atkCd > 0) return;
     player.atkCd = (S.weapon === 'greatsword' ? 0.58 : 0.42) / (1 + derived().attackSpeed); player.swingT = 0.18;
@@ -1660,7 +1826,7 @@
     effects.push({ type: 'slash', x: player.x + player.face * 34, y: player.y, r: S.weapon === 'greatsword' ? 58 : 42, t: 0, color: weaponColor(), face: player.face });
     if (!target) return;
     player.face = target.x >= player.x ? 1 : -1;
-    damageMonster(target, derived().attack * rand(0.95, 1.15), { canCrit: true, color: weaponColor(), actionId: ++actionSeq });
+    damageMonster(target, derived().attack * playerAtkFactor() * rand(0.95, 1.15), { canCrit: true, color: weaponColor(), actionId: ++actionSeq });
     refreshUI();
   }
   function castSkill() {
@@ -1692,7 +1858,9 @@
     }
     save(false); refreshUI();
   }
-  function hurtPlayer(raw, source, element) {
+  function hurtPlayer(raw, source, element, attacker) {
+    const atkAffixes = (attacker && attacker.affixes) || [];
+    const atkLight = !!(attacker && attacker.adaptLight);
     if (!inMap || player.hp <= 0) return;
     let dmg = Math.max(1, raw - derived().defence * 0.45);
     const resist = element
@@ -1700,9 +1868,17 @@
     if (resist) dmg *= 1 - resist; // 負抗性（含難度懲罰）resist<0，傷害放大
     const eliteNear = monsters.some((m) => m.role === 'elite' && dist(player, m) < 150);
     if (eliteNear) dmg *= mapBalance().aura.damage; // 精英光環逐層上調，先切精英或拉開距離
-    const blocked = derived().block > 0 && Math.random() < derived().block; // 盾牌格擋：成功該次傷害減半
+    const blockChance = derived().block * (atkAffixes.includes('高命中') ? (atkLight ? 0.75 : 0.5) : 1); // 高命中適應：格擋機率減半
+    const blocked = derived().block > 0 && Math.random() < blockChance; // 盾牌格擋：成功該次傷害減半
     if (blocked) { dmg *= 0.5; floater(player.x, player.y - 62, '格擋', '#9fd8ff'); }
-    if (player.shield > 0) { const absorbed = Math.min(player.shield, dmg * 0.65); player.shield -= absorbed; dmg -= absorbed; }
+    if (player.shield > 0) { // 破盾適應：護盾吸收比例下降，更多傷害直達生命
+      const absorbRate = atkAffixes.includes('破盾') ? (atkLight ? 0.45 : 0.25) : 0.65;
+      const absorbed = Math.min(player.shield, dmg * absorbRate); player.shield -= absorbed; dmg -= absorbed;
+    }
+    if (atkAffixes.includes('降攻') && player.hp > 0) {
+      player.atkDownT = 4; player.atkDownFactor = atkLight ? 0.92 : 0.85;
+      floater(player.x, player.y - 70, '降攻！攻擊-' + (atkLight ? 8 : 15) + '%', '#ffb84d');
+    }
     player.hp -= dmg; player.hurtT = 0.18; behaviorGain('vit', 1);
     const f = mapData();
     floater(player.x, player.y - 46, '-' + Math.round(dmg) + (element ? ' ' + f.elementName : ''), element ? f.elementColor : '#ff8f7d');
@@ -1766,6 +1942,25 @@
         unlockMsg = currentDifficulty === 'hard' ? '困難地圖04通關。地圖05-20原型未開放，可重刷困難拚傳奇。' : '地圖04通關，困難風險層可挑戰；地圖05-20原型未開放。';
       }
     } else { S.deaths++; unlockMsg = '未通關，不解鎖下一圖；已解鎖地圖保留。'; }
+    // 世界線推移與段落元素記憶（每場結算一次）
+    const wlShift = applyWorldlineShift(cleared ? 'clear' : 'death', finishedMap, currentDifficulty, currentDensity);
+    const segMem = segmentState(finishedMap).elementMemory;
+    const usedEls = elements().map((g) => g.element);
+    ['fire', 'poison', 'ice'].forEach((el) => {
+      segMem[el] = clamp((segMem[el] || 0) + (usedEls.includes(el) ? 0.02 : -0.015), 0, 0.35);
+    });
+    const wlLine = currentWorldline(finishedMap);
+    const wlHtml = '<h3>世界線演化（地圖01-04段）</h3><p>本場推移：腐敗分數 ' + wlShift.from + '→' + wlShift.to +
+      '（' + (wlShift.effective > 0 ? '+' : '') + wlShift.effective + '，raw ' + wlShift.raw + 'x慣性' + wlShift.factor + '）；' +
+      wlShift.lineBefore.name + (wlShift.lineAfter.id !== wlShift.lineBefore.id ? ' → <b style="color:' + wlLine.color + '">' + wlLine.name + '</b>' : '（維持）') +
+      '。本輪' + wlLine.materialName + ' +' + mapWorldlineMaterials + '（累計 ' + ((S.worldlineMaterials || {})[wlLine.material] || 0) + '，鐵匠兌換/洗煉可用）。' +
+      '<br>' + elementMemoryText(finishedMap) + '（同元素刷同段每場+2%、封頂35%，換流派舊記憶每場衰退1.5%）。</p>' +
+      (cleared && finishedMap === 4
+        ? '<div class="worldlineChoice"><p><b>區域王結算選擇</b>（只能選一次）：淨化此段，世界線往光/重生推（腐敗-6，怪變溫和、掉淨化材料）；' +
+          '或吸收腐敗，往廢墟/混沌/災厄/裂隙推（腐敗+6，怪更強、掉腐敗系材料，拚高壓高回報）。</p>' +
+          '<button type="button" id="wlPurify">淨化（腐敗-6）</button><button type="button" id="wlAbsorb">吸收腐敗（腐敗+6）</button>' +
+          '<p class="muted" id="wlChoiceResult"></p></div>'
+        : '');
     const topElement = Object.keys(S.elementUse).sort((a, b) => S.elementUse[b] - S.elementUse[a])[0];
     const ad = mapAdaptation || computeAdaptation();
     const resistText = ['fire', 'poison', 'ice'].map((el) => ({ fire: '抗火', poison: '抗毒', ice: '抗冰' }[el]) + Math.round(combinedElementResist(el) * 100) + '%').join('、') + '（含本圖' + f.elementName + '同屬性抗30%）';
@@ -1795,10 +1990,22 @@
       '<p>' + unlockProgressText() + '</p>' +
       '<p>擊殺 ' + mapKills + '｜怪物法師擊殺累計 ' + S.mageKills + '｜裂地斬熟練 ' + S.skillCasts + ' 次｜金幣 ' + S.coins + '｜鍛造材料 ' + S.materials +
       '｜本輪' + f.material + ' +' + mapElementMaterials + '（累計 ' + ((S.elementMaterials || {})[f.element] || 0) + '）</p>' +
-      '<h3>本輪戰利品（全部進背包，未自動分解）</h3><p>' + allSetProgressText() + '<br>' + setProgressText() + '</p><div class="reportLoot">' + lootHtml + '</div>' + hitHtml + '<p>' + evo + '</p>',
+      '<h3>本輪戰利品（全部進背包，未自動分解）</h3><p>' + allSetProgressText() + '<br>' + setProgressText() + '</p><div class="reportLoot">' + lootHtml + '</div>' + hitHtml + wlHtml + '<p>' + evo + '</p>',
       '<button id="reportVillage" type="button" class="primary modalBigBtn">回村莊</button><button id="reportAgain" type="button" class="modalBigBtn">再刷地圖0' + finishedMap + '</button>' + nextMapBtn);
     monsters = []; projectiles = []; drops = []; player.elementT = {};
     resetPlayer(true); objective('村莊：找傳送商人選地圖/難度/密度，找鐵匠處理白胚子，或在右側面板換 1帶4 搭配。' + unlockProgressText());
+    if ($('wlPurify')) {
+      const choose = (outcome) => {
+        const r = applyWorldlineShift(outcome, finishedMap, currentDifficulty, currentDensity);
+        $('wlPurify').disabled = true; $('wlAbsorb').disabled = true;
+        $('wlChoiceResult').textContent = (outcome === 'purify' ? '已淨化' : '已吸收腐敗') + '：腐敗分數 ' + r.from + '→' + r.to +
+          '，目前' + r.lineAfter.name + '。下場進圖即生效。';
+        log('區域王結算' + (outcome === 'purify' ? '淨化' : '吸收腐敗') + '：世界線 ' + r.from + '→' + r.to + '（' + r.lineAfter.name + '）');
+        save(false); refreshUI();
+      };
+      $('wlPurify').addEventListener('click', () => choose('purify'));
+      $('wlAbsorb').addEventListener('click', () => choose('absorb'));
+    }
     $('reportVillage').addEventListener('click', hideModal);
     $('reportAgain').addEventListener('click', () => { hideModal(); startMap(finishedMap, currentDifficulty, currentDensity); });
     if ($('reportNext')) $('reportNext').addEventListener('click', () => {
@@ -1810,6 +2017,7 @@
 
   function update(dt) {
     player.atkCd = Math.max(0, player.atkCd - dt); player.skillCd = Math.max(0, player.skillCd - dt);
+    player.atkDownT = Math.max(0, (player.atkDownT || 0) - dt); if (player.atkDownT <= 0) player.atkDownFactor = 1;
     player.potionCd = Math.max(0, player.potionCd - dt); player.hurtT = Math.max(0, player.hurtT - dt); player.swingT = Math.max(0, player.swingT - dt);
     const d = derived();
     player.mp = clamp(player.mp + dt * (1.2 + S.stats.spi * 0.08), 0, d.maxMp);
@@ -1872,8 +2080,9 @@
         if (m.buffCd <= 0) {
           // 怪物法師增益逐層更勤、更厚：不先切法師，群落會疊到打不動。
           const mb = mapBalance().mageBuff;
-          m.buffCd = mb.cd;
-          monsters.forEach((ally) => { if (ally !== m) { ally.buffT = mb.duration; ally.buffStacks++; ally.shield = Math.min(mb.cap, ally.shield + mb.shield); } });
+          const wlBuff = currentWorldline().id === 'light' ? 0.7 : currentWorldline().id === 'rift' ? 1.3 : 1;
+          m.buffCd = mb.cd / wlBuff;
+          monsters.forEach((ally) => { if (ally !== m) { ally.buffT = mb.duration; ally.buffStacks++; ally.shield = Math.min(mb.cap * wlBuff, ally.shield + mb.shield * wlBuff); } });
           effects.push({ type: 'ring', x: m.x, y: m.y, r: 18, t: 0, color: '#c792ff' });
           floater(m.x, m.y - 44, '群體增益！先殺法師', '#e3b3ff');
           log('怪物法師施放群體增益：友軍攻擊／速度／護盾提升');
@@ -1884,19 +2093,21 @@
         m.x = clamp(m.x, 50, W - 45); m.y = clamp(m.y, 92, H - 45);
         if (m.atkCd <= 0 && dd < 390) {
           m.atkCd = 1.55;
-          projectiles.push({ friendly: false, x: m.x, y: m.y, vx: (player.x - m.x) / dd * 285, vy: (player.y - m.y) / dd * 285, r: 6, dmg: m.atk * (m.buffT > 0 ? mapBalance().mageBuff.ranged : 1), color: m.elementColor || '#b7d977', element: m.element, source: m.name, t: 0 });
+          projectiles.push({ friendly: false, x: m.x, y: m.y, vx: (player.x - m.x) / dd * 285, vy: (player.y - m.y) / dd * 285, r: 6, dmg: m.atk * (m.buffT > 0 ? mapBalance().mageBuff.ranged : 1), color: m.elementColor || '#b7d977', element: m.element, source: m.name, affixes: m.affixes, adaptLight: m.adaptLight, t: 0 });
         }
       } else {
         const range = m.r + player.r + 8;
         if (dd > range) { m.x += (player.x - m.x) / dd * m.speed * speedMul * dt; m.y += (player.y - m.y) / dd * m.speed * speedMul * dt; }
         else if (m.atkCd <= 0) {
-          const enraged = currentMap === 4 && m.role === 'boss' && m.hp < m.maxHp * 0.55; // 區域王半血狂暴：攻速與傷害提高
+          const enrageAt = currentWorldline().id === 'disaster' ? 0.65 : 0.55; // 災厄線王招式：提早狂暴
+          const enraged = currentMap === 4 && m.role === 'boss' && m.hp < m.maxHp * enrageAt; // 區域王半血狂暴：攻速與傷害提高
           m.atkCd = m.role === 'boss' ? (enraged ? 0.75 : currentMap === 4 ? 0.92 : 1.05) : 1.25;
-          hurtPlayer(m.atk * (m.buffT > 0 ? mapBalance().mageBuff.melee : 1) * (enraged ? 1.3 : 1), m.name, m.element);
+          hurtPlayer(m.atk * (m.buffT > 0 ? mapBalance().mageBuff.melee : 1) * (enraged ? 1.3 : 1), m.name, m.element, m);
         }
         if (m.role === 'boss' && !m.summoned && m.hp < m.maxHp * 0.55) {
           m.summoned = true; spawnMonster('front', 1); spawnMonster('mage', 4);
           if (currentMap >= 3) spawnMonster('ranged', 5); // 三圖以上小王/區域王半血多召遠程，逼走位不能站樁喝水
+          if (currentWorldline().id === 'rift') spawnMonster('mage', 6); // 裂隙線王招式：多召一隻怪物法師
           toast((mapData().bossName || '小王') + '召喚群落，怪物法師進場'); log((mapData().bossName || '小王') + '半血召喚前排與怪物法師');
         }
       }
@@ -1909,7 +2120,7 @@
         const hit = monsters.find((m) => Math.hypot(m.x - p.x, m.y - p.y) < m.r + p.r);
         if (hit) { damageMonster(hit, p.dmg, { canCrit: true, applyElements: true, lifesteal: true, color: p.color, actionId: p.actionId }); return false; }
       } else if (Math.hypot(player.x - p.x, player.y - p.y) < player.r + p.r) {
-        hurtPlayer(p.dmg, p.source || '遠程腐弓手', p.element); return false;
+        hurtPlayer(p.dmg, p.source || '遠程腐弓手', p.element, p); return false;
       }
       return true;
     });
@@ -2001,6 +2212,12 @@
     ctx.fillStyle = 'rgba(244,201,93,0.95)'; ctx.font = '700 15px sans-serif'; ctx.textAlign = 'left';
     ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
     ctx.fillText(inMap ? difficultyData().name + '地圖0' + currentMap + '・' + mapData().name + '・' + densityData().name + '（' + mapData().elementName + '，T' + mapData().tier + '）' : '村莊・傳送陣', 16, 88);
+    if (inMap) { // 戰鬥畫面世界線小字（不溢出：固定左上第二行）
+      ctx.fillStyle = currentWorldline().color; ctx.font = '700 12px sans-serif';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText(currentWorldline().name + '｜腐敗 ' + segmentState().score + '｜' + elementMemoryText(), 16, 108);
+      ctx.shadowBlur = 0;
+    }
     ctx.shadowBlur = 0;
     if (!inMap) { drawBlacksmith(); drawMerchant(); }
   }
