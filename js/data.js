@@ -13,16 +13,16 @@ window.FUSION_DATA = {
   },
   // 練功地圖矩陣（2026-12-26 Zhang 拍板混合模式）：20張核心地圖每5級一張1-100級，
   // 每4圖區域王、每4圖一底材階級T1-T5；取代舊普通五層（舊第五層守關王併入04圖區域王）。
-  // 原型先開放01-04，05-20傳送選單鎖定預覽未開放。
+  // 原型開放01-08（2026-12-26 Zhang 糾正：通關04後05要真的能進，越級提示後自己決定），09-20鎖定預覽。
   maps: [
     { id: 1, name: '暮光林間空地', minLevel: 1, maxLevel: 5, tier: 1, element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', note: '新手教學區：前排、遠程、怪物法師、精英、小王' },
     { id: 2, name: '荒廢修道院花園', minLevel: 6, maxLevel: 10, tier: 1, element: 'ice', elementName: '寒冰', elementColor: '#8fe8ff', material: '寒冰材料', note: '骷髏與殭屍群，寒冰怪攻擊帶緩速' },
     { id: 3, name: '潮濕地窖迴廊', minLevel: 11, maxLevel: 15, tier: 1, element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', note: '毒蜘蛛與蝙蝠，劇毒怪攻擊疊持續傷害' },
     { id: 4, name: '幽暗墓穴深處', minLevel: 16, maxLevel: 20, tier: 1, element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '區域王・處刑者戈爾', note: '區域王處刑者戈爾；打贏解鎖困難風險層，普通最高史詩約5%、傳奇0%' },
-    { id: 5, name: '迷霧荊棘森林', minLevel: 21, maxLevel: 25, tier: 2 },
-    { id: 6, name: '蜘蛛女王巢穴', minLevel: 26, maxLevel: 30, tier: 2 },
-    { id: 7, name: '古代祭壇遺跡', minLevel: 31, maxLevel: 35, tier: 2 },
-    { id: 8, name: '鮮血大教堂', minLevel: 36, maxLevel: 40, tier: 2, bossName: '區域王・墮落主教馬拉基' },
+    { id: 5, name: '迷霧荊棘森林', minLevel: 21, maxLevel: 25, tier: 2, element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', note: '腐化樹精與荊棘弓手，適合測試分裂與擴散輔助' },
+    { id: 6, name: '蜘蛛女王巢穴', minLevel: 26, maxLevel: 30, tier: 2, element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', note: '高密度蟲群與毒液噴吐者，刷經驗與技能熟練度' },
+    { id: 7, name: '古代祭壇遺跡', minLevel: 31, maxLevel: 35, tier: 2, element: 'lightning', elementName: '雷電', elementColor: '#ffe36e', material: '雷電材料', note: '祭壇守衛與符文祭司，怪物自帶基礎光環；35級副職業門檻（原型未實作）' },
+    { id: 8, name: '鮮血大教堂', minLevel: 36, maxLevel: 40, tier: 2, element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '區域王・墮落主教馬拉基', note: '區域王墮落主教馬拉基；打贏解鎖惡夢風險層' },
     { id: 9, name: '凛冬雪原哨站', minLevel: 41, maxLevel: 45, tier: 3 },
     { id: 10, name: '冰脈晶礦洞窟', minLevel: 46, maxLevel: 50, tier: 3 },
     { id: 11, name: '失落矮人熔爐', minLevel: 51, maxLevel: 55, tier: 3 },
@@ -36,13 +36,13 @@ window.FUSION_DATA = {
     { id: 19, name: '終焉王座前哨', minLevel: 91, maxLevel: 95, tier: 5 },
     { id: 20, name: '混沌深淵核心', minLevel: 96, maxLevel: 100, tier: 5, bossName: '終局王・深淵魔王萊卡尚' }
   ],
-  openMapMax: 4, // 原型開放地圖上限；05-20鎖定預覽
+  openMapMax: 8, // 原型開放地圖上限；09-20鎖定預覽
   // 五難度倍率（防數值膨脹）：血/傷倍率、玩家全抗懲罰、精英詞綴條數。
-  // 混合推進：20級區域王解鎖困難、40惡夢、60地獄、80混亂；原型先開放普通/困難。
+  // 混合推進：20級區域王解鎖困難、40惡夢、60地獄、80混亂；原型開放普通/困難/惡夢。
   difficulties: [
     { id: 'normal', name: '普通', hpMult: 1.0, dmgMult: 1.0, resistPenalty: 0, eliteAffixes: [0, 1], note: '最高史詩紫，傳奇0%' },
     { id: 'hard', name: '困難', hpMult: 1.6, dmgMult: 1.4, resistPenalty: -0.15, eliteAffixes: [1, 2], note: '血x1.6 傷x1.4 全抗-15% 精英詞綴1-2條；傳奇橘極低' },
-    { id: 'nightmare', name: '惡夢', hpMult: 2.5, dmgMult: 1.9, resistPenalty: -0.30, eliteAffixes: [2, 2], note: '40級區域王解鎖（原型未開放）' },
+    { id: 'nightmare', name: '惡夢', hpMult: 2.5, dmgMult: 1.9, resistPenalty: -0.30, eliteAffixes: [2, 2], note: '血x2.5 傷x1.9 全抗-30% 精英詞綴2條；紫常見、橘高於困難低於地獄' },
     { id: 'hell', name: '地獄', hpMult: 3.8, dmgMult: 2.5, resistPenalty: -0.45, eliteAffixes: [2, 3], note: '60級區域王解鎖（原型未開放）' },
     { id: 'chaos', name: '混亂', hpMult: 5.5, dmgMult: 3.2, resistPenalty: -0.60, eliteAffixes: [3, 4], note: '80級區域王解鎖（原型未開放）' }
   ],
