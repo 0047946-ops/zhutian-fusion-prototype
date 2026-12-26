@@ -315,20 +315,20 @@
     return { playerPower, low, high, ratio, rating, advice, attack: d.attack, defence: d.defence, pool: d.maxHp + d.maxShield };
   }
   // 等級懲罰（2026-12-26 Zhang 拍板，力度設計）：自身等級低於地圖最低標準觸發。
-  // 等級差=地圖下限-玩家等級，寬限3級無懲罰；超出每級造成傷害-3%（上限-60%）、承受傷害+4%（上限+80%）。
-  // 例：15級打圖05下限21差6→有效3→輸出-9%承傷+12%；圖06下限26→-24%/+32%；圖08下限36→-54%/+72%。
+  // 等級差=地圖下限-玩家等級，寬限1級無懲罰；超出每級造成傷害-4%（上限-70%）、承受傷害+5%（上限+90%）。
+  // Zhang校準：15級在15-20級圖好打、20-25級圖吃力。例：15級打圖04下限16差1寬限內無懲罰；圖05下限21差6→有效5→輸出-20%承傷+25%吃力；圖06下限26差11→有效10→-40%/+50%牆；圖08下限36差21→-70%/+90%封頂。
   // 經驗安全帶衰減保留，不再疊加經驗懲罰。HP錨定用未懲罰預期傷害，懲罰才真的拉長下數。
   function levelPenalty(mapId) {
     const f = mapData(mapId || currentMap);
     const gap = Math.max(0, f.minLevel - (S.level || 1));
-    const eff = Math.max(0, gap - 3);
-    const outPct = Math.min(60, eff * 3), inPct = Math.min(80, eff * 4);
+    const eff = Math.max(0, gap - 1);
+    const outPct = Math.min(70, eff * 4), inPct = Math.min(90, eff * 5);
     return { gap, eff, outPct, inPct, outMult: 1 - outPct / 100, inMult: 1 + inPct / 100, active: eff > 0 };
   }
   function levelPenaltyText(mapId) {
     const p = levelPenalty(mapId);
-    if (!p.active) return '等級懲罰：無（寬限3級內）';
-    return '等級懲罰：等級差' + p.gap + '級（寬限3級，有效' + p.eff + '級）→造成傷害-' + p.outPct + '%、承受傷害+' + p.inPct + '%';
+    if (!p.active) return '等級懲罰：無（寬限1級內）';
+    return '等級懲罰：等級差' + p.gap + '級（寬限1級，有效' + p.eff + '級）→造成傷害-' + p.outPct + '%、承受傷害+' + p.inPct + '%';
   }
   let overLevelCancelAction = null; // 提示框叉叉等同取消鈕，避免關掉後遺失傳送選單/結算去向
   function requestEnterMap(mapId, difficultyId, densityId, context, fromMapId) {
@@ -1388,7 +1388,7 @@
     }).join('');
     showModal('<h2>傳送商人・地圖矩陣（混合模式）</h2>' +
       '<p>20張核心地圖每5級一張（1-100級），原型開放地圖01-08，09-20鎖定預覽。通關04後05可直接挑戰，等級未到跳越級提示、同意就進。先選難度與密度，再點地圖進圖。越級提示：等級未到建議下限會先告知怪物強度與戰力參考（目前戰力指數／下一圖建議區間／足夠・吃力・危險評級），同意才進；同圖同難度確認過不再跳。</p>' +
-      '<p>' + unlockProgressText() + '</p><p>等級懲罰：等級低於地圖下限超過3級起，每級造成傷害-3%（上限-60%）、承受傷害+4%（上限+80%）。</p>' + worldlineBarHtml(1) + worldlineBarHtml(5) +
+      '<p>' + unlockProgressText() + '</p><p>等級懲罰：等級低於地圖下限超過1級起，每級造成傷害-4%（上限-70%）、承受傷害+5%（上限+90%）。</p>' + worldlineBarHtml(1) + worldlineBarHtml(5) +
       '<h3>難度（風險層）</h3><div class="diffGrid">' + diffCards + '</div>' +
       '<h3>密度</h3><div class="diffGrid">' + densityCards + '</div>' +
       '<h3>選擇地圖</h3><div class="diffGrid mapGrid">' + mapCards + '</div>' +
