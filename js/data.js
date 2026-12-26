@@ -11,21 +11,46 @@ window.FUSION_DATA = {
     poison: { name: '劇毒輔助', desc: '疊毒持續傷害，武器轉毒綠', color: '#62e66f', element: 'poison' },
     ice: { name: '寒冰輔助', desc: '緩速敵人，武器轉冰藍', color: '#8fe8ff', element: 'ice' }
   },
-  // 普通五層（Zhang 定）：1-5 / 5-10 / 10-15 / 15-20 / 第五層直接守關王。
-  // 通關解鎖下一層、已解鎖可重刷；第五層打贏顯示解鎖困難（原型困難地圖尚未開放）。
-  normalFloors: [
-    { floor: 1, name: '灰燼地牢・一層', minLevel: 1, maxLevel: 5, element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', note: '教學群落：前排、遠程、怪物法師、精英、小王' },
-    { floor: 2, name: '寒霜地牢・二層', minLevel: 5, maxLevel: 10, element: 'ice', elementName: '寒冰', elementColor: '#8fe8ff', material: '寒冰材料', note: '寒冰怪攻擊帶緩速，同屬性技能被抗' },
-    { floor: 3, name: '雷鳴地牢・三層', minLevel: 10, maxLevel: 15, element: 'lightning', elementName: '雷電', elementColor: '#ffe36e', material: '雷電材料', note: '雷電怪攻擊干擾出手節奏' },
-    { floor: 4, name: '劇毒地牢・四層', minLevel: 15, maxLevel: 20, element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', note: '劇毒怪攻擊疊持續傷害' },
-    { floor: 5, name: '暗影王座・五層', minLevel: 20, maxLevel: 20, element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', note: '直接守關王＋群落；打贏解鎖困難，史詩約5%、傳奇0%' }
+  // 練功地圖矩陣（2026-12-26 Zhang 拍板混合模式）：20張核心地圖每5級一張1-100級，
+  // 每4圖區域王、每4圖一底材階級T1-T5；取代舊普通五層（舊第五層守關王併入04圖區域王）。
+  // 原型先開放01-04，05-20傳送選單鎖定預覽未開放。
+  maps: [
+    { id: 1, name: '暮光林間空地', minLevel: 1, maxLevel: 5, tier: 1, element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', note: '新手教學區：前排、遠程、怪物法師、精英、小王' },
+    { id: 2, name: '荒廢修道院花園', minLevel: 6, maxLevel: 10, tier: 1, element: 'ice', elementName: '寒冰', elementColor: '#8fe8ff', material: '寒冰材料', note: '骷髏與殭屍群，寒冰怪攻擊帶緩速' },
+    { id: 3, name: '潮濕地窖迴廊', minLevel: 11, maxLevel: 15, tier: 1, element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', note: '毒蜘蛛與蝙蝠，劇毒怪攻擊疊持續傷害' },
+    { id: 4, name: '幽暗墓穴深處', minLevel: 16, maxLevel: 20, tier: 1, element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '區域王・處刑者戈爾', note: '區域王處刑者戈爾；打贏解鎖困難風險層，普通最高史詩約5%、傳奇0%' },
+    { id: 5, name: '迷霧荊棘森林', minLevel: 21, maxLevel: 25, tier: 2 },
+    { id: 6, name: '蜘蛛女王巢穴', minLevel: 26, maxLevel: 30, tier: 2 },
+    { id: 7, name: '古代祭壇遺跡', minLevel: 31, maxLevel: 35, tier: 2 },
+    { id: 8, name: '鮮血大教堂', minLevel: 36, maxLevel: 40, tier: 2, bossName: '區域王・墮落主教馬拉基' },
+    { id: 9, name: '凛冬雪原哨站', minLevel: 41, maxLevel: 45, tier: 3 },
+    { id: 10, name: '冰脈晶礦洞窟', minLevel: 46, maxLevel: 50, tier: 3 },
+    { id: 11, name: '失落矮人熔爐', minLevel: 51, maxLevel: 55, tier: 3 },
+    { id: 12, name: '霜火雙子神殿', minLevel: 56, maxLevel: 60, tier: 3, bossName: '區域王・霜火領主' },
+    { id: 13, name: '灼熱流沙荒漠', minLevel: 61, maxLevel: 65, tier: 4 },
+    { id: 14, name: '蛇王黃金金字塔', minLevel: 66, maxLevel: 70, tier: 4 },
+    { id: 15, name: '奧術懸浮高塔', minLevel: 71, maxLevel: 75, tier: 4 },
+    { id: 16, name: '虛空星界迴廊', minLevel: 76, maxLevel: 80, tier: 4, bossName: '區域王・星界編織者' },
+    { id: 17, name: '焦土煉獄邊境', minLevel: 81, maxLevel: 85, tier: 5 },
+    { id: 18, name: '絕望深淵裂谷', minLevel: 86, maxLevel: 90, tier: 5 },
+    { id: 19, name: '終焉王座前哨', minLevel: 91, maxLevel: 95, tier: 5 },
+    { id: 20, name: '混沌深淵核心', minLevel: 96, maxLevel: 100, tier: 5, bossName: '終局王・深淵魔王萊卡尚' }
   ],
+  openMapMax: 4, // 原型開放地圖上限；05-20鎖定預覽
+  // 五難度倍率（防數值膨脹）：血/傷倍率、玩家全抗懲罰、精英詞綴條數。
+  // 混合推進：20級區域王解鎖困難、40惡夢、60地獄、80混亂；原型先開放普通/困難。
   difficulties: [
-    { id: 'normal', name: '普通', level: '1～20', map: '五層：1-5／5-10／10-15／15-20／守關王', unlocked: true, note: '傳送陣選層，通關解鎖下一層' },
-    { id: 'hard', name: '困難', level: '20～40', map: '未開放', unlocked: false, note: '通關普通第五層後解鎖（原型地圖未開放）' },
-    { id: 'nightmare', name: '惡夢', level: '40～60', map: '未開放', unlocked: false, note: '通關困難後解鎖' },
-    { id: 'hell', name: '地獄', level: '60～80', map: '未開放', unlocked: false, note: '通關惡夢後解鎖' },
-    { id: 'chaos', name: '混亂', level: '80～100', map: '未開放', unlocked: false, note: '通關地獄後解鎖' }
+    { id: 'normal', name: '普通', hpMult: 1.0, dmgMult: 1.0, resistPenalty: 0, eliteAffixes: [0, 1], note: '最高史詩紫，傳奇0%' },
+    { id: 'hard', name: '困難', hpMult: 1.6, dmgMult: 1.4, resistPenalty: -0.15, eliteAffixes: [1, 2], note: '血x1.6 傷x1.4 全抗-15% 精英詞綴1-2條；傳奇橘極低' },
+    { id: 'nightmare', name: '惡夢', hpMult: 2.5, dmgMult: 1.9, resistPenalty: -0.30, eliteAffixes: [2, 2], note: '40級區域王解鎖（原型未開放）' },
+    { id: 'hell', name: '地獄', hpMult: 3.8, dmgMult: 2.5, resistPenalty: -0.45, eliteAffixes: [2, 3], note: '60級區域王解鎖（原型未開放）' },
+    { id: 'chaos', name: '混亂', hpMult: 5.5, dmgMult: 3.2, resistPenalty: -0.60, eliteAffixes: [3, 4], note: '80級區域王解鎖（原型未開放）' }
+  ],
+  // 每圖初/中/高密度：名義經驗掉寶加成進邊際遞減池，實際低於名義、不破顏色閘門。無離線掛機。
+  densities: [
+    { id: 'low', name: '初級區', bonus: 0, note: '單波1-2隻白怪，低密度親手/自動戰鬥' },
+    { id: 'mid', name: '中級區', bonus: 0.25, note: '單波3-4隻含1精英，經驗掉寶名義+25%' },
+    { id: 'high', name: '高級區', bonus: 0.60, note: '單波5-7隻含2精英加小王，經驗掉寶名義+60%' }
   ],
   // 七色功能分流（定案）：顏色定義機制，不做純數值階梯；金神話不直接掉落。
   rarities: [

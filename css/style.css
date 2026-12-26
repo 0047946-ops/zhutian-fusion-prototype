@@ -119,3 +119,10 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 .oneClickModes button{min-height:40px;font-weight:700;opacity:.72}
 .oneClickModes button.active{opacity:1;background:#6d4c12;border-color:#f4c95d;box-shadow:0 0 0 1px #f4c95d,0 0 14px rgba(244,201,93,.28)}
 #oneClickEquipBtn{width:100%;min-height:44px;margin-bottom:7px}
+
+/* 地圖矩陣：難度/密度選中態、20圖格（手機橫版捲動不溢出） */
+.diff.selectedCard{border-color:#f4c95d;background:#3a2a0e;box-shadow:0 0 0 1px #f4c95d,0 0 14px rgba(244,201,93,.30)}
+.mapGrid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.mapGrid .floorCard{min-height:118px;padding:10px}
+.mapGrid .floorCard b{font-size:15px}
+@media (max-width:900px){.mapGrid{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}.diff{min-height:96px;padding:10px}}
