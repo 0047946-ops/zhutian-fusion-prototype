@@ -147,7 +147,7 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 /* 美術成品化版面（對齊驗收標準圖）：左2/3戰鬥、右1/3寶石面板 */
 #sidePanel{width:min(400px,34vw);flex:0 0 min(400px,34vw)}
 #sidePanel.collapsed{margin-right:max(-400px,-34vw)}
-#minimap{position:absolute;top:52px;left:12px;width:150px;height:104px;border:2px solid #a98235;border-radius:8px;background:rgba(8,10,14,.82);z-index:4;pointer-events:none}
+#minimap{position:absolute;top:52px;right:12px;left:auto;width:150px;height:104px;border:2px solid #a98235;border-radius:8px;background:rgba(8,10,14,.82);z-index:4;pointer-events:none}
 #eliteBar{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(420px,52%);z-index:4;pointer-events:none;text-align:center}
 #eliteBar.hidden{display:none}
 #eliteName{font-weight:900;color:#ffe2a0;text-shadow:0 2px 4px #000;font-size:15px;margin-bottom:3px}

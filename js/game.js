@@ -11,7 +11,20 @@
   }
   function artReady(k) { const img = ART[k]; return img && img.complete && img.naturalWidth > 0; }
   const SAVE_KEY = 'fusion-knight-prototype-v1';
-  const W = 960, H = 540;
+  const W = 960, H = 540; // 畫面視口
+  const WORLD_W = 1920, WORLD_H = 1080; // 地牢地圖比畫面大（2x2），鏡頭跟隨；村莊固定一畫面
+  const camera = { x: 0, y: 0 };
+  function worldW() { return inMap ? WORLD_W : W; }
+  function worldH() { return inMap ? WORLD_H : H; }
+  function updateCamera(dt) {
+    if (!inMap) { camera.x = 0; camera.y = 0; return; }
+    const lookX = (joy.active ? joy.x * 90 : player.face * 45);
+    const lookY = (joy.active ? joy.y * 55 : 0);
+    const tx = clamp(player.x + lookX - W / 2, 0, WORLD_W - W);
+    const ty = clamp(player.y + lookY - H / 2, 0, WORLD_H - H);
+    const k = dt ? 1 - Math.pow(0.0015, dt) : 1; // 平滑跟隨
+    camera.x += (tx - camera.x) * k; camera.y += (ty - camera.y) * k;
+  }
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -1350,7 +1363,7 @@
     inMap = true; wave = 0; mapLoot = []; mapKills = 0; mapHitStats = {}; mapElementMaterials = 0; mapWorldlineMaterials = 0; lastWorldlineShift = null;
     mapAdaptation = computeAdaptation();
     monsters = []; projectiles = []; drops = []; effects = [];
-    resetPlayer(false); player.x = 150; player.y = 330; player.elementT = {};
+    resetPlayer(false); player.x = 300; player.y = 540; player.elementT = {}; updateCamera(0);
     const d = derived(); player.hp = Math.max(player.hp, d.maxHp * 0.85); player.mp = d.maxMp; player.shield = d.maxShield;
     spawnWave(); refreshUI(); save(false);
     const f = mapData(); const diff = difficultyData(); const dens = densityData();
@@ -1477,7 +1490,8 @@
     monsters.push({
       role, name: base.name + (affixNames.length ? '【適應・' + affixNames.join('・') + (adaptLight ? '（輕）' : '') + '】' : '') +
         (role === 'boss' ? '【' + wl.bossMove + '】' : ''), affixes: affixNames, adaptLight, worldline: wl.id,
-      x: back ? rand(720, 875) : rand(560, 800), y: 150 + i * 52 + rand(-18, 18),
+      x: clamp((back ? 240 : 0) + [1480, 1620, 1180][Math.min(wave - 1, 2)] + rand(-90, 90), 80, WORLD_W - 80),
+      y: clamp([320, 760, 540][Math.min(wave - 1, 2)] + (i - 2) * 64 + rand(-24, 24), 110, WORLD_H - 80),
       r: base.r, hp: scaledHp, maxHp: scaledHp,
       atk: pressureAttack(role, base.atk, ad, level) * wl.dmgMult * (affixNames.includes('高傷') ? 1 + 0.1 * adaptScale : 1), def,
       speed: base.speed, xp: base.xp, monsterLevel: base.level, color: base.color,
@@ -2057,12 +2071,14 @@
     let mx = joy.x, my = joy.y;
     if (keys.arrowleft || keys.a) mx -= 1; if (keys.arrowright || keys.d) mx += 1;
     if (keys.arrowup || keys.w) my -= 1; if (keys.arrowdown || keys.s) my += 1;
+    // 自動練功中搖桿一推即手動接管移動（不需先關自動）；自動攻擊在射程內繼續，鬆開搖桿恢復自動找怪。
+    const manualOverride = Math.hypot(mx, my) > 0.15;
     if (auto && inMap && monsters.length) {
       const target = nearestMonster(9999, true);
       if (target) {
         const dd = dist(player, target);
-        if (dd > (S.weapon === 'greatsword' ? 92 : 76)) { mx = (target.x - player.x) / dd; my = (target.y - player.y) / dd; }
-        else { mx = 0; my = 0; if (player.skillCd <= 0 && player.mp >= 10) castSkill(); else basicAttack(); }
+        if (!manualOverride && dd > (S.weapon === 'greatsword' ? 92 : 76)) { mx = (target.x - player.x) / dd; my = (target.y - player.y) / dd; }
+        else if (dd <= (S.weapon === 'greatsword' ? 118 : 96)) { if (!manualOverride) { mx = 0; my = 0; } if (player.skillCd <= 0 && player.mp >= 10) castSkill(); else basicAttack(); }
       }
     } else if (moveTarget && Math.abs(mx) + Math.abs(my) < 0.05) {
       const dd = Math.hypot(moveTarget.x - player.x, moveTarget.y - player.y);
@@ -2071,8 +2087,8 @@
     const len = Math.hypot(mx, my);
     if (len > 0.05 && S.created) {
       const slow = (monsters.some((m) => m.role === 'elite' && dist(player, m) < 145) ? mapBalance().aura.slow : 1) * (player.elementT && player.elementT.ice > 0 ? 0.68 : 1);
-      player.x = clamp(player.x + mx / Math.max(1, len) * d.speed * slow * dt, 36, W - 36);
-      player.y = clamp(player.y + my / Math.max(1, len) * d.speed * slow * dt, 92, H - 42);
+      player.x = clamp(player.x + mx / Math.max(1, len) * d.speed * slow * dt, 36, worldW() - 36);
+      player.y = clamp(player.y + my / Math.max(1, len) * d.speed * slow * dt, inMap ? 70 : 92, worldH() - 42);
       if (Math.abs(mx) > 0.1) player.face = mx > 0 ? 1 : -1;
       behaviorGain('dex', dt * 0.55);
     }
@@ -2091,8 +2107,8 @@
       const dd = dist(player, m);
       const speedMul = (m.dot.ice > 0 ? 0.55 : 1) * (m.buffT > 0 ? 1.12 : 1);
       if (m.role === 'mage') {
-        if (dd < 250) { m.x = clamp(m.x + (m.x - player.x) / Math.max(1, dd) * m.speed * speedMul * dt, 60, W - 50); m.y = clamp(m.y + (m.y - player.y) / Math.max(1, dd) * m.speed * speedMul * dt, 92, H - 50); }
-        if (m.buffCd <= 0) {
+        if (dd < 250) { m.x = clamp(m.x + (m.x - player.x) / Math.max(1, dd) * m.speed * speedMul * dt, 60, WORLD_W - 50); m.y = clamp(m.y + (m.y - player.y) / Math.max(1, dd) * m.speed * speedMul * dt, 80, WORLD_H - 50); }
+        if (m.buffCd <= 0 && dd < 640) {
           // 怪物法師增益逐層更勤、更厚：不先切法師，群落會疊到打不動。
           const mb = mapBalance().mageBuff;
           const wlBuff = currentWorldline().id === 'light' ? 0.7 : currentWorldline().id === 'rift' ? 1.3 : 1;
@@ -2105,14 +2121,15 @@
       } else if (m.role === 'ranged') {
         if (dd < 230) { m.x -= (player.x - m.x) / Math.max(1, dd) * m.speed * speedMul * dt; m.y -= (player.y - m.y) / Math.max(1, dd) * m.speed * speedMul * dt; }
         else if (dd > 330) { m.x += (player.x - m.x) / dd * m.speed * speedMul * dt; m.y += (player.y - m.y) / dd * m.speed * speedMul * dt; }
-        m.x = clamp(m.x, 50, W - 45); m.y = clamp(m.y, 92, H - 45);
+        m.x = clamp(m.x, 50, WORLD_W - 45); m.y = clamp(m.y, 80, WORLD_H - 45);
         if (m.atkCd <= 0 && dd < 390) {
           m.atkCd = 1.55;
           projectiles.push({ friendly: false, x: m.x, y: m.y, vx: (player.x - m.x) / dd * 285, vy: (player.y - m.y) / dd * 285, r: 6, dmg: m.atk * (m.buffT > 0 ? mapBalance().mageBuff.ranged : 1), color: m.elementColor || '#b7d977', element: m.element, source: m.name, affixes: m.affixes, adaptLight: m.adaptLight, t: 0 });
         }
       } else {
         const range = m.r + player.r + 8;
-        if (dd > range) { m.x += (player.x - m.x) / dd * m.speed * speedMul * dt; m.y += (player.y - m.y) / dd * m.speed * speedMul * dt; }
+        const aggro = (m.role === 'boss' || m.role === 'elite') ? 760 : 560; // 大地圖：怪在各處，進仇恨範圍才追
+        if (dd > range && dd < aggro) { m.x += (player.x - m.x) / dd * m.speed * speedMul * dt; m.y += (player.y - m.y) / dd * m.speed * speedMul * dt; }
         else if (m.atkCd <= 0) {
           const enrageAt = currentWorldline().id === 'disaster' ? 0.65 : 0.55; // 災厄線王招式：提早狂暴
           const enraged = currentMap === 4 && m.role === 'boss' && m.hp < m.maxHp * enrageAt; // 區域王半血狂暴：攻速與傷害提高
@@ -2157,7 +2174,7 @@
   function seeded(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function drawBackground() {
     if (inMap && artReady('bg')) {
-      ctx.drawImage(ART.bg, 0, 0, W, H);
+      ctx.drawImage(ART.bg, -camera.x, -camera.y, WORLD_W, WORLD_H);
       ctx.fillStyle = 'rgba(5,6,12,0.18)'; ctx.fillRect(0, 0, W, H);
       const wlTint = { light: 'rgba(255,220,140,0.06)', disaster: 'rgba(255,90,40,0.10)', rift: 'rgba(80,180,255,0.10)', chaosline: 'rgba(160,90,255,0.10)' }[currentWorldline().id];
       if (wlTint) { ctx.fillStyle = wlTint; ctx.fillRect(0, 0, W, H); }
@@ -2598,8 +2615,26 @@
     if (m.role === 'mage') { ctx.fillStyle = '#e3b3ff'; ctx.font = '700 12px sans-serif'; ctx.fillText('優先擊殺', m.x, m.y + m.r * 1.24 + (rl2 ? 46 : 30)); }
     ctx.shadowBlur = 0;
   }
+  function drawEdgeArrows() {
+    if (!inMap) return;
+    monsters.filter((m) => m.role === 'boss' || m.role === 'elite').forEach((m) => {
+      const sx = m.x - camera.x, sy = m.y - camera.y;
+      if (sx > 30 && sx < W - 30 && sy > 30 && sy < H - 30) return; // 畫面內不畫箭頭
+      const cx = clamp(sx, 42, W - 42), cy = clamp(sy, 64, H - 64);
+      const ang = Math.atan2(sy - H / 2, sx - W / 2);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+      ctx.fillStyle = m.role === 'boss' ? '#ff5a3d' : '#ffb84d'; ctx.shadowColor = '#000'; ctx.shadowBlur = 5;
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#ffe2a0'; ctx.font = '700 11px sans-serif'; ctx.textAlign = 'center';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText((m.role === 'boss' ? '王' : '精英') + ' ' + Math.round(dist(player, m) / 10) + 'm', cx, cy + 24);
+      ctx.shadowBlur = 0;
+    });
+  }
   function draw() {
     drawBackground();
+    ctx.save(); ctx.translate(-camera.x, -camera.y);
     drops.forEach((drop) => {
       const pulse = 0.72 + Math.sin(performance.now() / 160 + drop.x) * 0.22;
       const fullBeamH = drop.item.rarity === 'gold' ? 235 : drop.item.rarity === 'orange' ? 210 : drop.item.rarity === 'purple' ? 175 : drop.item.rarity === 'green' ? 145 : 118;
@@ -2642,6 +2677,7 @@
       ctx.restore();
     });
     floaters.forEach((f) => { ctx.globalAlpha = 1 - f.t; ctx.fillStyle = f.color; ctx.font = '800 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.text, f.x, f.y); ctx.globalAlpha = 1; });
+    ctx.restore(); drawEdgeArrows();
     if (!S.created) {
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#ffe2a0'; ctx.font = '800 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('融合版單人騎士測試', W / 2, 240);
@@ -2656,7 +2692,8 @@
       c.strokeStyle = 'rgba(217,180,91,0.5)'; c.strokeRect(4, 4, mw - 8, mh - 8);
       c.fillStyle = '#8a7a5c'; c.font = '700 10px sans-serif'; c.textAlign = 'left';
       c.fillText(inMap ? mapData().name + '・' + wave + '/' + totalWaves() + '波' : '村莊', 8, 16);
-      const px = (x) => 8 + x / W * (mw - 16), py = (y) => 20 + y / H * (mh - 28);
+      const px = (x) => 8 + x / worldW() * (mw - 16), py = (y) => 20 + y / worldH() * (mh - 28);
+      if (inMap) { c.strokeStyle = 'rgba(255,255,255,0.55)'; c.strokeRect(px(camera.x), py(camera.y), W / WORLD_W * (mw - 16), H / WORLD_H * (mh - 28)); }
       drops.forEach((d) => { c.fillStyle = d.item.color; c.fillRect(px(d.x) - 2, py(d.y) - 2, 4, 4); });
       monsters.forEach((m) => { c.fillStyle = m.role === 'boss' ? '#ff5a3d' : m.role === 'elite' ? '#ffb84d' : m.role === 'mage' ? '#c792ff' : '#e5483d';
         c.beginPath(); c.arc(px(m.x), py(m.y), m.role === 'boss' ? 4 : 3, 0, Math.PI * 2); c.fill(); });
@@ -2678,6 +2715,7 @@
   function loop(now) {
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
     if (S.created) update(dt);
+    updateCamera(dt);
     draw(); drawMinimapAndEliteBar();
     requestAnimationFrame(loop);
   }
@@ -2709,7 +2747,7 @@
     const p = canvasPoint(evt);
     if (!inMap && Math.hypot(p.x - 735, p.y - 320) < 95) { showTeleport(); return; }
     if (!inMap && Math.hypot(p.x - 500, p.y - 330) < 90) { showBlacksmith(); return; }
-    moveTarget = { x: clamp(p.x, 36, W - 36), y: clamp(p.y, 92, H - 42) };
+    moveTarget = { x: clamp(p.x + camera.x, 36, worldW() - 36), y: clamp(p.y + camera.y, inMap ? 70 : 92, worldH() - 42) };
   });
   window.addEventListener('keydown', (e) => {
     keys[e.key.toLowerCase()] = true;
