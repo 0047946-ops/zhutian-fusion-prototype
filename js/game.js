@@ -315,14 +315,14 @@
     return { playerPower, low, high, ratio, rating, advice, attack: d.attack, defence: d.defence, pool: d.maxHp + d.maxShield };
   }
   // 等級懲罰（2026-12-26 Zhang 拍板，力度設計）：自身等級低於地圖最低標準觸發。
-  // 等級差=地圖下限-玩家等級，寬限1級無懲罰；超出每級造成傷害-4%（上限-70%）、承受傷害+5%（上限+90%）。
-  // Zhang校準：15級在15-20級圖好打、20-25級圖吃力。例：15級打圖04下限16差1寬限內無懲罰；圖05下限21差6→有效5→輸出-20%承傷+25%吃力；圖06下限26差11→有效10→-40%/+50%牆；圖08下限36差21→-70%/+90%封頂。
+  // 等級差=地圖下限-玩家等級，寬限1級無懲罰；超出每級造成傷害-4%（上限-85%）、承受傷害+5%（上限+150%）。
+  // Zhang校準：越5恰當、越10看裝備。15級打圖04無懲罰好打；圖05差6→-20%/+25%吃力；圖06差11→-40%/+50%看裝備；圖08差21→-80%/+100%不應撐到王（2026-12-26實測舊封頂-70/+90仍撐到第三波王，封頂拉高）。
   // 經驗安全帶衰減保留，不再疊加經驗懲罰。HP錨定用未懲罰預期傷害，懲罰才真的拉長下數。
   function levelPenalty(mapId) {
     const f = mapData(mapId || currentMap);
     const gap = Math.max(0, f.minLevel - (S.level || 1));
     const eff = Math.max(0, gap - 1);
-    const outPct = Math.min(70, eff * 4), inPct = Math.min(90, eff * 5);
+    const outPct = Math.min(85, eff * 4), inPct = Math.min(150, eff * 5); // 封頂拉高：越21級 eff20→-80%/+100%，不再與越19級同壓制
     return { gap, eff, outPct, inPct, outMult: 1 - outPct / 100, inMult: 1 + inPct / 100, active: eff > 0 };
   }
   function levelPenaltyText(mapId) {
@@ -631,7 +631,7 @@
     // 再乘越級壓制，12級全藍打守關王預期約65下，戰鬥拉長到藥水見底；
     // 18級黃/綠裝回到約53下預期，穩定但要喝水走位。
     const baseHits = mapBalance().hits[role] || TARGET_HITS[role];
-    const underMult = 1 + Math.min(0.45, underLevelGap(monsterLevel) * 0.045);
+    const underMult = 1 + Math.min(0.90, underLevelGap(monsterLevel) * 0.045); // 封頂+90%（舊+45%越13級即封頂，圖08與圖06同壓制）
     return baseHits * adj * underMult;
   }
   function pressureAttack(role, baseAtk, ad, monsterLevel) {
@@ -643,7 +643,7 @@
     const d = derived();
     const pct = mapBalance().pressure[role] || mapBalance().pressure.front;
     const adj = clamp(1 + (ad.power - 1) * 0.10, 0.90, 1.12);
-    const underMult = 1 + Math.min(0.50, underLevelGap(monsterLevel) * 0.055);
+    const underMult = 1 + Math.min(1.10, underLevelGap(monsterLevel) * 0.055); // 封頂+110%（舊+50%）
     const floorRaw = (d.maxHp + d.maxShield) * pct * adj * underMult + d.defence * 0.45;
     return Math.max(baseAtk * ad.atk, floorRaw) * difficultyData().dmgMult; // 難度傷倍率：普通x1.0、困難x1.4
   }
@@ -1505,10 +1505,10 @@
       r: t.r, xp: Math.round(t.xp), level, color: role === 'boss' || role === 'elite' ? t.color : f.elementColor
     };
     // 適應型併入精英詞綴池（難度表條數：普通0-1、困難1-2）；小怪35%輕量版、王1條疊世界線招式。
-    // 弱玩家（戰力指數<0.9或等級低於地圖下限）適應池加入遲緩型且權重高，遇弱則弱。
+    // 弱玩家（戰力指數<0.9）適應池加入遲緩型且權重高，遇弱則弱；低等但裝備強不算弱。
     const diff = difficultyData();
     const wl = currentWorldline();
-    const weakPlayer = computeAdaptation().power < 0.9 || (S.level || 1) < f.minLevel;
+    const weakPlayer = computeAdaptation().power < 0.9; // 只看戰力：全身黃低等越級不是弱玩家，不出遲緩型送頭（舊版等級<下限即弱，誤判）
     const adaptPool = () => {
       const pool = D.adaptTypes.slice();
       if (weakPlayer) pool.push(D.adaptWeakType, D.adaptWeakType, D.adaptWeakType);
@@ -2003,7 +2003,7 @@
     refreshUI();
   }
   function drinkPotion(kind, manual) {
-    if (player.potionCd > 0 && !manual) return false;
+    if (player.potionCd > 0) return false; // 手動也吃冷卻（舊版手動繞冷卻可連灌45%）
     const d = derived();
     if (kind === 'hp') {
       if (S.hpPotions <= 0 || player.hp >= d.maxHp) return false;
@@ -2014,7 +2014,7 @@
       S.mpPotions--; player.mp = clamp(player.mp + d.maxMp * 0.55, 0, d.maxMp);
       floater(player.x, player.y - 52, '藍水 +' + Math.round(d.maxMp * 0.55), '#7db7ff');
     }
-    player.potionCd = 1.1; behaviorGain('spi', 0.4);
+    player.potionCd = 2.5; // 紅水冷卻2.5秒，45%回復不能當無敵續航 behaviorGain('spi', 0.4);
     toast((manual ? '手動' : '系統偵測自動') + '喝' + (kind === 'hp' ? '紅水' : '藍水'));
     save(false); refreshUI(); return true;
   }
@@ -2151,7 +2151,7 @@
         player.elementDotT = 0;
         ['fire', 'poison'].forEach((el) => {
           if (player.elementT[el] > 0 && player.hp > 0) {
-            const dotDmg = Math.max(1, (d.maxHp + d.maxShield) * 0.006 *
+            const dotDmg = Math.max(1, (d.maxHp + d.maxShield) * 0.006 * levelPenalty().inMult * // 屬性DoT也吃等級懲罰承傷
               (1 - clamp((d.resistances[el] || 0) / 100 + difficultyData().resistPenalty, -0.60, 0.60)));
             player.hp -= dotDmg;
             floater(player.x, player.y - 58, '-' + Math.round(dotDmg) + ' ' + mapData().elementName, mapData().elementColor);
@@ -2221,6 +2221,13 @@
         }
       } else {
         const range = m.r + player.r + 8;
+        // 區域王反放風箏：距離>200每2.2秒放屬性彈（玩家移速175+遠超王速64，舊版可無傷風箏到王）
+        if (m.role === 'boss' && currentMap % 4 === 0 && dd > 200 && dd < 520) {
+          m.boltCd = (m.boltCd || 0) - dt;
+          if (m.boltCd <= 0) { m.boltCd = 2.2;
+            projectiles.push({ friendly: false, x: m.x, y: m.y, vx: (player.x - m.x) / dd * 340, vy: (player.y - m.y) / dd * 340, r: 8, dmg: m.atk * 0.8, color: m.elementColor || '#ff6b57', element: m.element, source: m.name + '屬性彈', affixes: m.affixes, adaptLight: m.adaptLight, t: 0 });
+          }
+        }
         const aggro = (m.role === 'boss' || m.role === 'elite') ? 760 : 560; // 大地圖：怪在各處，進仇恨範圍才追
         if (dd > range && dd < aggro) { m.x += (player.x - m.x) / dd * m.speed * speedMul * dt; m.y += (player.y - m.y) / dd * m.speed * speedMul * dt; }
         else if (m.atkCd <= 0) {
