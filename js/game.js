@@ -197,7 +197,7 @@
 
   const player = { x: 210, y: 330, r: 30, hp: 120, mp: 48, shield: 40, face: 1, atkCd: 0, skillCd: 0, potionCd: 0, hurtT: 0, swingT: 0, elementT: {}, elementDotT: 0, atkDownT: 0, atkDownFactor: 1 };
   let monsters = [], projectiles = [], drops = [], effects = [], floaters = [];
-  let inMap = false, wave = 0, mapLoot = [], mapKills = 0, auto = false, moveTarget = null;
+  let inMap = false, wave = 0, mapLoot = [], mapKills = 0, auto = false, moveTarget = null, autoSkillT = 0;
   let currentMap = 1, currentDifficulty = 'normal', currentDensity = 'mid', mapElementMaterials = 0, mapWorldlineMaterials = 0;
   let lastWorldlineShift = null; // 本場結算推移（from/to/raw/effective/lineBefore/lineAfter）
   function mapData(mapId) { return D.maps[clamp(mapId || currentMap, 1, D.maps.length) - 1]; }
@@ -422,15 +422,15 @@
          pressure: { front: 0.033, ranged: 0.046, elite: 0.066, boss: 0.105 }, lifestealFactor: 0.55,
          mageBuff: { cd: 2.6, shield: 30, cap: 100, duration: 4.5, melee: 1.38, ranged: 1.35 },
          aura: { damage: 1.24, slow: 0.72 } },
-    4: { hits: { front: 6, ranged: 6, mage: 4.5, elite: 16, boss: 56 },
-         pressure: { front: 0.033, ranged: 0.046, elite: 0.066, boss: 0.110 }, lifestealFactor: 0.5,
+    4: { hits: { front: 6, ranged: 6, mage: 4.5, elite: 16, boss: 36 },
+         pressure: { front: 0.033, ranged: 0.046, elite: 0.066, boss: 0.090 }, lifestealFactor: 0.5,
          mageBuff: { cd: 2.2, shield: 50, cap: 140, duration: 5, melee: 1.42, ranged: 1.38 },
          aura: { damage: 1.30, slow: 0.70 } },
-    5: { hits: { front: 6.5, ranged: 6.5, mage: 5, elite: 17, boss: 36 },
-         pressure: { front: 0.035, ranged: 0.048, elite: 0.068, boss: 0.095 }, lifestealFactor: 0.45,
+    5: { hits: { front: 6.5, ranged: 6.5, mage: 5, elite: 17, boss: 42 },
+         pressure: { front: 0.040, ranged: 0.055, elite: 0.072, boss: 0.100 }, lifestealFactor: 0.45,
          mageBuff: { cd: 2.1, shield: 58, cap: 160, duration: 5, melee: 1.44, ranged: 1.40 },
          aura: { damage: 1.32, slow: 0.69 } },
-    6: { hits: { front: 6.5, ranged: 6.5, mage: 5, elite: 18, boss: 38 },
+    6: { hits: { front: 6.5, ranged: 6.5, mage: 5, elite: 18, boss: 34 },
          pressure: { front: 0.036, ranged: 0.050, elite: 0.070, boss: 0.098 }, lifestealFactor: 0.42,
          mageBuff: { cd: 2.0, shield: 66, cap: 180, duration: 5, melee: 1.46, ranged: 1.42 },
          aura: { damage: 1.34, slow: 0.68 } },
@@ -644,7 +644,7 @@
     const pct = mapBalance().pressure[role] || mapBalance().pressure.front;
     const adj = clamp(1 + (ad.power - 1) * 0.10, 0.90, 1.12);
     const underMult = 1 + Math.min(1.10, underLevelGap(monsterLevel) * 0.055); // 封頂+110%（舊+50%）
-    const floorRaw = (d.maxHp + d.maxShield) * pct * adj * underMult + d.defence * 0.45;
+    const floorRaw = (d.maxHp + d.maxShield) * pct * 0.82 * adj * underMult + d.defence * 0.45; // 同級壓力x0.82抵銷續航校準，同級帶維持好打、長戰越級靠續航衰減擋
     return Math.max(baseAtk * ad.atk, floorRaw) * difficultyData().dmgMult; // 難度傷倍率：普通x1.0、困難x1.4
   }
   function hasSupport(id) { return S.supports.includes(id); }
@@ -1388,7 +1388,7 @@
     }).join('');
     showModal('<h2>傳送商人・地圖矩陣（混合模式）</h2>' +
       '<p>20張核心地圖每5級一張（1-100級），原型開放地圖01-08，09-20鎖定預覽。通關04後05可直接挑戰，等級未到跳越級提示、同意就進。先選難度與密度，再點地圖進圖。越級提示：等級未到建議下限會先告知怪物強度與戰力參考（目前戰力指數／下一圖建議區間／足夠・吃力・危險評級），同意才進；同圖同難度確認過不再跳。</p>' +
-      '<p>' + unlockProgressText() + '</p><p>等級懲罰：等級低於地圖下限超過1級起，每級造成傷害-4%（上限-70%）、承受傷害+5%（上限+90%）。</p>' + worldlineBarHtml(1) + worldlineBarHtml(5) +
+      '<p>' + unlockProgressText() + '</p><p>等級懲罰：等級低於地圖下限超過1級起，每級造成傷害-4%（上限-85%）、承受傷害+5%（上限+150%）。</p>' + worldlineBarHtml(1) + worldlineBarHtml(5) +
       '<h3>難度（風險層）</h3><div class="diffGrid">' + diffCards + '</div>' +
       '<h3>密度</h3><div class="diffGrid">' + densityCards + '</div>' +
       '<h3>選擇地圖</h3><div class="diffGrid mapGrid">' + mapCards + '</div>' +
@@ -1602,7 +1602,7 @@
     let best = null, bestScore = Infinity;
     monsters.forEach((m) => {
       const d = dist(player, m); if (d > maxDist) return;
-      const score = d - (preferMage && m.role === 'mage' ? 90 : 0) - (m.role === 'boss' ? 25 : 0);
+      const score = d - (preferMage && m.role === 'mage' ? 260 : 0) - (m.role === 'boss' ? 25 : 0); // 自動強優先切法師（舊-90常被前排擋住先打前排，法師增益疊滿）
       if (score < bestScore) { bestScore = score; best = m; }
     });
     return best;
@@ -1632,9 +1632,12 @@
         S.elementUse[g.element]++;
       });
     }
-    const lifestealRate = ((opts.lifesteal && hasSupport('lifesteal') ? 0.12 : 0) +
-      (opts.noLifesteal ? 0 : derived().lifesteal)) * mapBalance().lifestealFactor;
-    // 裝備吸血詞綴普攻/技能都生效；各層屬性侵蝕逐層壓吸血（五層減半），不能靠吸血站樁磨王
+    // 吸血續航校準（2026-12-26 自動練功實測）：全身黃裝備吸血可疊到20%+、加寶石12%，
+    // 舊版有效吸血13~16%且隨怪物錨定血量等比回血，自動站樁長戰磨穿越21級。
+    // 有效吸血封頂12%，再乘越級續航衰減 sqrt(輸出倍率)：越5約x0.89、越10約x0.77、越21約x0.45。
+    const lifestealRate = Math.min(0.12, ((opts.lifesteal && hasSupport('lifesteal') ? 0.12 : 0) +
+      (opts.noLifesteal ? 0 : derived().lifesteal)) * mapBalance().lifestealFactor) * Math.sqrt(levelPenalty().outMult);
+    // 裝備吸血詞綴普攻/技能都生效；各層屬性侵蝕逐層壓吸血，不能靠吸血站樁磨王
     if (lifestealRate > 0 && dmg > 0) {
       const heal = dmg * lifestealRate; player.hp = clamp(player.hp + heal, 0, derived().maxHp);
       if (heal >= 1) floater(player.x, player.y - 42, '+' + Math.round(heal), '#7dff9a');
@@ -2007,14 +2010,17 @@
     const d = derived();
     if (kind === 'hp') {
       if (S.hpPotions <= 0 || player.hp >= d.maxHp) return false;
-      S.hpPotions--; player.hp = clamp(player.hp + d.maxHp * 0.45, 0, d.maxHp);
-      floater(player.x, player.y - 52, '紅水 +' + Math.round(d.maxHp * 0.45), '#ff7d8a');
+      // 紅水續航校準：回復45%→40%，越級再乘 sqrt(輸出倍率) 衰減（越21約17.9%），
+      // 20瓶不能把越21級自動練功續航到區域王；同級地圖不受影響。
+      const healPct = 0.40 * Math.sqrt(levelPenalty().outMult);
+      S.hpPotions--; player.hp = clamp(player.hp + d.maxHp * healPct, 0, d.maxHp);
+      floater(player.x, player.y - 52, '紅水 +' + Math.round(d.maxHp * healPct), '#ff7d8a');
     } else {
       if (S.mpPotions <= 0 || player.mp >= d.maxMp) return false;
       S.mpPotions--; player.mp = clamp(player.mp + d.maxMp * 0.55, 0, d.maxMp);
       floater(player.x, player.y - 52, '藍水 +' + Math.round(d.maxMp * 0.55), '#7db7ff');
     }
-    player.potionCd = 2.5; // 紅水冷卻2.5秒，45%回復不能當無敵續航 behaviorGain('spi', 0.4);
+    player.potionCd = 3.0; // 紅水冷卻3.0秒（自動喝水同吃），40%回復不能當無敵續航 behaviorGain('spi', 0.4);
     toast((manual ? '手動' : '系統偵測自動') + '喝' + (kind === 'hp' ? '紅水' : '藍水'));
     save(false); refreshUI(); return true;
   }
@@ -2171,7 +2177,11 @@
       if (target) {
         const dd = dist(player, target);
         if (!manualOverride && dd > (S.weapon === 'greatsword' ? 92 : 76)) { mx = (target.x - player.x) / dd; my = (target.y - player.y) / dd; }
-        else if (dd <= (S.weapon === 'greatsword' ? 118 : 96)) { if (!manualOverride) { mx = 0; my = 0; } if (player.skillCd <= 0 && player.mp >= 10) castSkill(); else basicAttack(); }
+        else if (dd <= (S.weapon === 'greatsword' ? 118 : 96)) { if (!manualOverride) { mx = 0; my = 0; }
+          // 自動練功節奏校準：自動施放裂地斬最快每1.3秒一次（手動冷卻0.9秒不變），
+          // 自動完美輪替不再等於手動高手；手動走位+技能節奏應比自動強，但續航牆同樣生效不破牆。
+          autoSkillT = Math.max(0, autoSkillT - dt);
+          if (player.skillCd <= 0 && player.mp >= 10 && autoSkillT <= 0) { castSkill(); autoSkillT = 1.3; } else basicAttack(); }
       }
     } else if (moveTarget && Math.abs(mx) + Math.abs(my) < 0.05) {
       const dd = Math.hypot(moveTarget.x - player.x, moveTarget.y - player.y);
