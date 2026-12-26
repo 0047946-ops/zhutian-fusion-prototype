@@ -2908,6 +2908,26 @@
     toast('一鍵換裝模式：' + oneClickModeLabel(S.oneClickMode) + '（先偵測最高階級）');
   }));
   $('autoBtn').addEventListener('click', () => { auto = !auto; toast('自動戰鬥' + (auto ? '開啟，會優先切怪物法師' : '關閉')); refreshUI(); });
+  // 全螢幕：Android Chrome 工具列不會自己消失，必須由使用者手勢呼叫 Fullscreen API。
+  // 直版開啟時請求全螢幕後再鎖橫版；鎖定失敗（瀏覽器不支援）提示手動轉橫或加到主畫面。
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+      const el = document.documentElement;
+      if (el.requestFullscreen) { try { await el.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { await el.requestFullscreen(); } }
+      else { toast('此瀏覽器不支援全螢幕，請用 Chrome 選單「加到主畫面」後開啟'); return; }
+      if (screen.orientation && screen.orientation.lock) {
+        try { await screen.orientation.lock('landscape'); }
+        catch (e) { toast('已全螢幕，請手動把手機轉橫'); }
+      }
+      setTimeout(syncViewport, 120); setTimeout(syncViewport, 450);
+    } catch (e) { toast('全螢幕失敗，請手動轉橫，或用 Chrome 選單「加到主畫面」'); }
+  }
+  function refreshFullscreenBtn() {
+    const b = $('fullscreenBtn'); if (b) b.textContent = document.fullscreenElement ? '⛶ 退出全螢幕' : '⛶ 全螢幕';
+  }
+  if ($('fullscreenBtn')) $('fullscreenBtn').addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => { refreshFullscreenBtn(); setTimeout(syncViewport, 80); setTimeout(syncViewport, 400); });
   $('panelToggle').addEventListener('click', () => setPanel(!panelOpen()));
   if ($('panelClose')) $('panelClose').addEventListener('click', () => setPanel(false));
   if ($('applyLinkBtn')) $('applyLinkBtn').addEventListener('click', () => {
