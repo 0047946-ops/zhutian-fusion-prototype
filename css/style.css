@@ -126,3 +126,9 @@ input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #6b
 .mapGrid .floorCard{min-height:118px;padding:10px}
 .mapGrid .floorCard b{font-size:15px}
 @media (max-width:900px){.mapGrid{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}.diff{min-height:96px;padding:10px}}
+
+/* 越級提示：內容盒與差5級以上紅字警告，按鈕走modalFooter固定區不裁切 */
+.overLevelBox{background:#0e0d0b;border:1px solid #a98235;border-radius:12px;padding:12px 14px;margin:10px 0}
+.overLevelBox p{margin:8px 0}
+.overLevelWarning{color:#ff5f4d;font-weight:900;background:rgba(255,60,40,.12);border:1px solid rgba(255,95,77,.55);border-radius:8px;padding:8px 10px}
+.powerEnough{color:#7dff9a}.powerTough{color:#ffe36e}.powerDanger{color:#ff5f4d}

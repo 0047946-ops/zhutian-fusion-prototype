@@ -87,7 +87,7 @@
       skillCasts: 0, kills: 0, mageKills: 0, clears: 0, deaths: 0,
       hpPotions: 8, mpPotions: 6, hpThreshold: 50, mpThreshold: 30,
       beamFilterColors: { white: true, green: true, blue: true, yellow: true, purple: true, orange: true, gold: true }, mfGem: false, loot: [], equipped: emptyEquipped(), setFragments: 0, elementUse: { fire: 0, poison: 0, ice: 0 },
-      unlockedMap: 1, clearedMaps: [], hardUnlocked: false, hardClearedMaps: [], selectedDifficulty: 'normal', selectedDensity: 'mid',
+      unlockedMap: 1, clearedMaps: [], hardUnlocked: false, hardClearedMaps: [], selectedDifficulty: 'normal', selectedDensity: 'mid', overLevelConfirmed: [],
       elementMaterials: { fire: 0, ice: 0, lightning: 0, poison: 0, dark: 0 }
     };
   }
@@ -118,6 +118,8 @@
       S.hardClearedMaps = S.hardClearedMaps.filter((f) => f >= 1 && f <= D.openMapMax);
       if (!S.hardUnlocked || !['normal', 'hard'].includes(S.selectedDifficulty)) S.selectedDifficulty = 'normal';
       if (!D.densities.some((d) => d.id === S.selectedDensity)) S.selectedDensity = 'mid';
+      // 越級提示已確認組合（地圖:難度）；舊存檔無此欄位預設空陣列，進度不倒退。
+      S.overLevelConfirmed = Array.isArray(S.overLevelConfirmed) ? [...new Set(S.overLevelConfirmed.filter((k) => /^[1-9][0-9]*:(normal|hard|nightmare|hell|chaos)$/.test(k)))] : [];
       delete S.normalUnlockedFloor; delete S.normalClearedFloors; // 舊五層欄位遷移完成後移除
       if (!Array.isArray(S.supports) || S.supports.length !== 4) S.supports = defaultState().supports;
       if (S.oneClickMode !== 'set' && S.oneClickMode !== 'power') S.oneClickMode = 'power'; // 舊存檔預設最高戰力，存檔 key 不變
@@ -160,6 +162,99 @@
   function mapUnlocked(mapId) { return mapId <= clamp(S.unlockedMap || 1, 1, D.openMapMax); }
   function difficultyData(id) { return D.difficulties.find((d) => d.id === (id || currentDifficulty)) || D.difficulties[0]; }
   function densityData(id) { return D.densities.find((d) => d.id === (id || currentDensity)) || D.densities[1]; }
+  // 越級提示（2026-12-26 Zhang 拍板）：通關/傳送進已解鎖地圖時，等級未到建議下限先告知等級差與怪物強度，
+  // 玩家同意才進、不硬擋；同圖同難度確認過一次不再跳，換更高難度再跳。達標直接進。
+  function overLevelKey(mapId, difficultyId) { return mapId + ':' + difficultyId; }
+  function needsOverLevelPrompt(mapId, difficultyId) {
+    const f = mapData(mapId);
+    return mapId <= D.openMapMax && mapUnlocked(mapId) && (S.level || 1) < f.minLevel &&
+      !(S.overLevelConfirmed || []).includes(overLevelKey(mapId, difficultyId));
+  }
+  function densityEliteText(densityId) {
+    if (densityId === 'high') return '高級區：單波5-7隻含2隻精英加小王高頻出現，越級再加高密度，精英圍毆風險明顯提高';
+    if (densityId === 'mid') return '中級區：單波3-4隻含1隻精英';
+    return '初級區：單波1-2隻白怪（尾波小王），密度最低';
+  }
+  // 戰力參考（Zhang 補充）：有些玩家戰力足夠、等級不足也想拼，有些想等戰力/等級夠留在原圖。
+  // 玩家指數沿用遇強則強 computeAdaptation().power（攻擊/血盾池/防禦合成）；
+  // 建議區間以等級帶基準面板（攻擊23+1.4/級、血盾池160+10/級、防禦14+0.25/級）推估，
+  // 再乘難度因子 sqrt(血倍率x傷倍率)x(1+|全抗懲罰|x0.5) 與密度因子（初1/中1.08/高1.18），標明估算非精確門檻。
+  function baselinePower(level) {
+    const n = Math.max(0, level - 1);
+    return Math.pow((23 + n * 1.4) / 23, 0.45) * Math.pow((160 + n * 10) / 160, 0.30) * Math.pow((14 + n * 0.25) / 14, 0.25);
+  }
+  function powerReference(mapId, difficultyId, densityId) {
+    const f = mapData(mapId); const diff = difficultyData(difficultyId);
+    const densityFactor = densityId === 'high' ? 1.18 : densityId === 'mid' ? 1.08 : 1;
+    const difficultyFactor = Math.sqrt(diff.hpMult * diff.dmgMult) * (1 + Math.abs(diff.resistPenalty) * 0.5);
+    const low = baselinePower(f.minLevel) * difficultyFactor * densityFactor;
+    const high = baselinePower(f.maxLevel) * difficultyFactor * densityFactor;
+    const d = derived(); const playerPower = computeAdaptation().power;
+    const ratio = playerPower / low;
+    const rating = ratio >= 1 ? '足夠' : ratio >= 0.85 ? '吃力' : '危險';
+    const advice = rating === '足夠'
+      ? '戰力已達建議下限，等級不足也可越級拼；想穩一點留在原圖等升級也行。'
+      : rating === '吃力'
+        ? '戰力接近建議下限，越級會吃力、藥水消耗高；可拼，也可留在原圖練到戰力或等級夠。'
+        : '戰力明顯低於建議下限，越級危險；建議留在原圖換裝練功，等戰力或等級夠再進。';
+    return { playerPower, low, high, ratio, rating, advice, attack: d.attack, defence: d.defence, pool: d.maxHp + d.maxShield };
+  }
+  let overLevelCancelAction = null; // 提示框叉叉等同取消鈕，避免關掉後遺失傳送選單/結算去向
+  function requestEnterMap(mapId, difficultyId, densityId, context, fromMapId) {
+    const diffId = difficultyId === 'hard' && S.hardUnlocked ? 'hard' : 'normal';
+    const densId = densityData(densityId || S.selectedDensity).id;
+    if (mapId > D.openMapMax) { toast('地圖' + String(mapId).padStart(2, '0') + '未開放（鎖定預覽），不可進入'); return; }
+    if (!mapUnlocked(mapId)) { toast('地圖0' + mapId + '尚未解鎖：先通關地圖0' + (mapId - 1)); return; }
+    if (!needsOverLevelPrompt(mapId, diffId)) { hideModal(); startMap(mapId, diffId, densId); return; }
+    const f = mapData(mapId); const diff = difficultyData(diffId); const dens = densityData(densId);
+    const level = S.level || 1; const gapMin = f.minLevel - level; const gapMax = f.maxLevel - level;
+    const fromText = context === 'settlement' && fromMapId
+      ? '<p>你已通過地圖' + String(fromMapId).padStart(2, '0') + '「' + mapData(fromMapId).name + '」。</p>' : '';
+    const warning = gapMin >= 5
+      ? '<p class="overLevelWarning">警告：等級差達 ' + gapMin + ' 級以上，怪物強度明顯高於你，藥水與裝備不足很容易倒下。</p>' : '';
+    const cancelLabel = context === 'settlement' ? '留在本圖練功' : '留在傳送選單';
+    const power = powerReference(mapId, diffId, densId);
+    const ratingClass = power.rating === '足夠' ? 'powerEnough' : power.rating === '吃力' ? 'powerTough' : 'powerDanger';
+    showModal('<h2>越級進入提示</h2>' + fromText +
+      '<div class="overLevelBox"><p>下一張地圖' + String(mapId).padStart(2, '0') + '「' + f.name + '」建議等級 Lv' + f.minLevel + '～' + f.maxLevel +
+      '，你目前 Lv' + level + '，尚未滿足建議等級下限。</p>' +
+      '<p>怪物強度約高你 ' + gapMin + '～' + gapMax + ' 級；' + diff.name + '難度：怪物血量x' + diff.hpMult + '、傷害x' + diff.dmgMult +
+      '、玩家全抗' + Math.round(diff.resistPenalty * 100) + '%、精英詞綴' + diff.eliteAffixes[0] + '～' + diff.eliteAffixes[1] + '條。</p>' +
+      '<p>目前密度：' + dens.name + '。' + densityEliteText(densId) + '。</p>' +
+      '<p>戰力參考：你目前綜合戰力指數 <b>' + power.playerPower.toFixed(2) + '</b>（攻擊 ' + power.attack.toFixed(1) +
+      '／防禦 ' + power.defence.toFixed(1) + '／血盾池 ' + power.pool + '，與遇強則強同一合成指標）；' +
+      '下一圖建議戰力約 <b>' + power.low.toFixed(2) + '～' + power.high.toFixed(2) + '</b>（估算：依怪物等級帶基準成長，乘難度與密度因子，非精確門檻）。</p>' +
+      '<p>相對評級：<b class="' + ratingClass + '">' + power.rating + '</b>（約建議下限的 ' + Math.round(power.ratio * 100) + '%）。' + power.advice + '</p>' + warning +
+      '<p class="muted">不硬擋越級挑戰：同意後同圖同難度不再重複提示，換更高難度會再提示。</p></div>',
+      '<button id="overLevelEnter" type="button" class="primary modalBigBtn">越級進入</button>' +
+      '<button id="overLevelCancel" type="button" class="modalBigBtn">' + cancelLabel + '</button>');
+    const cancel = () => {
+      overLevelCancelAction = null;
+      if (context === 'settlement' && fromMapId) { hideModal(); startMap(fromMapId, diffId, densId); }
+      else showTeleport();
+    };
+    overLevelCancelAction = cancel;
+    $('overLevelEnter').addEventListener('click', () => {
+      overLevelCancelAction = null;
+      if (!Array.isArray(S.overLevelConfirmed)) S.overLevelConfirmed = [];
+      const key = overLevelKey(mapId, diffId);
+      if (!S.overLevelConfirmed.includes(key)) S.overLevelConfirmed.push(key);
+      save(false); hideModal(); startMap(mapId, diffId, densId);
+    });
+    $('overLevelCancel').addEventListener('click', cancel);
+  }
+  function showNextMapUnopened(finishedMap, difficultyId, densityId) {
+    const next = mapData(finishedMap + 1);
+    showModal('<h2>下一張地圖未開放</h2><p>你已通過地圖' + String(finishedMap).padStart(2, '0') + '「' + mapData(finishedMap).name + '」。</p>' +
+      '<div class="overLevelBox"><p>下一張地圖' + String(next.id).padStart(2, '0') + '「' + next.name + '」建議等級 Lv' + next.minLevel + '～' + next.maxLevel +
+      '，但原型尚未開放（鎖定預覽），目前不可進入，也不會用越級提示繞過。</p>' +
+      '<p class="muted">可重刷本圖練功，或回村莊換難度與密度。</p></div>',
+      '<button id="unopenedAgain" type="button" class="primary modalBigBtn">留在本圖練功</button>' +
+      '<button id="unopenedVillage" type="button" class="modalBigBtn">回村莊</button>');
+    overLevelCancelAction = () => { overLevelCancelAction = null; hideModal(); };
+    $('unopenedAgain').addEventListener('click', () => { overLevelCancelAction = null; hideModal(); startMap(finishedMap, difficultyId, densityId); });
+    $('unopenedVillage').addEventListener('click', () => { overLevelCancelAction = null; hideModal(); });
+  }
   function densityEffectiveBonus() { return 0.7 * Math.log(1 + densityData().bonus); } // 密度名義加成進邊際遞減池
   function combinedMf() { // 打寶總池：面板MF + 密度名義加成x100，同走 1+0.7ln 遞減，不破顏色閘門
     const panel = derived().mfPanel + densityData().bonus * 100;
@@ -1114,7 +1209,7 @@
         '<br>' + status + (f.note ? '<br>' + f.note : '') + '</small></button>';
     }).join('');
     showModal('<h2>傳送商人・地圖矩陣（混合模式）</h2>' +
-      '<p>20張核心地圖每5級一張（1-100級），原型開放地圖01-04，05-20鎖定預覽。先選難度與密度，再點地圖進圖。</p>' +
+      '<p>20張核心地圖每5級一張（1-100級），原型開放地圖01-04，05-20鎖定預覽。先選難度與密度，再點地圖進圖。越級提示：等級未到建議下限會先告知怪物強度與戰力參考（目前戰力指數／下一圖建議區間／足夠・吃力・危險評級），同意才進；同圖同難度確認過不再跳。</p>' +
       '<p>' + unlockProgressText() + '</p>' +
       '<h3>難度（風險層）</h3><div class="diffGrid">' + diffCards + '</div>' +
       '<h3>密度</h3><div class="diffGrid">' + densityCards + '</div>' +
@@ -1132,9 +1227,9 @@
     }));
     document.querySelectorAll('[data-map]').forEach((btn) => btn.addEventListener('click', () => {
       const mapId = Number(btn.dataset.map);
-      if (mapId > D.openMapMax) { toast('地圖' + String(mapId).padStart(2, '0') + '未開放（鎖定預覽）'); return; }
+      if (mapId > D.openMapMax) { toast('地圖' + String(mapId).padStart(2, '0') + '未開放（鎖定預覽），不可進入'); return; }
       if (!mapUnlocked(mapId)) { toast('地圖0' + mapId + '尚未解鎖：先通關地圖0' + (mapId - 1)); return; }
-      hideModal(); startMap(mapId, S.selectedDifficulty, S.selectedDensity);
+      requestEnterMap(mapId, S.selectedDifficulty, S.selectedDensity, 'teleport');
     }));
     $('closeModal').addEventListener('click', hideModal);
   }
@@ -1692,8 +1787,9 @@
     const lootHtml = mapLoot.length
       ? mapLoot.map((it) => '<div>' + itemLineHtml(it) + '</div>').join('')
       : '<div class="muted">本輪沒有裝備掉落。</div>';
-    const nextMapBtn = cleared && finishedMap < D.openMapMax
-      ? '<button id="reportNext" type="button" class="modalBigBtn">前往地圖0' + (finishedMap + 1) + '</button>' : '';
+    const nextMapBtn = cleared && finishedMap < D.maps.length
+      ? '<button id="reportNext" type="button" class="modalBigBtn">' +
+        (finishedMap < D.openMapMax ? '前往地圖0' + (finishedMap + 1) : '查看地圖' + String(finishedMap + 1).padStart(2, '0') + '（未開放）') + '</button>' : '';
     showModal('<h2>戰鬥結算報告・' + diff.name + '地圖0' + finishedMap + '・' + dens.name + '</h2><p>' + f.name + '（' + f.elementName + '屬性，怪物 Lv' + f.minLevel + '～' + f.maxLevel + '，T' + f.tier + '底材；難度血x' + diff.hpMult + ' 傷x' + diff.dmgMult + ' 全抗' + Math.round(diff.resistPenalty * 100) + '%）' +
       (cleared ? '通關成功。' : '你倒下了，回村休整。掉落保留，不扣經驗（原型規則）。') + unlockMsg + '</p>' +
       '<p>' + unlockProgressText() + '</p>' +
@@ -1705,7 +1801,10 @@
     resetPlayer(true); objective('村莊：找傳送商人選地圖/難度/密度，找鐵匠處理白胚子，或在右側面板換 1帶4 搭配。' + unlockProgressText());
     $('reportVillage').addEventListener('click', hideModal);
     $('reportAgain').addEventListener('click', () => { hideModal(); startMap(finishedMap, currentDifficulty, currentDensity); });
-    if ($('reportNext')) $('reportNext').addEventListener('click', () => { hideModal(); startMap(finishedMap + 1, currentDifficulty, currentDensity); });
+    if ($('reportNext')) $('reportNext').addEventListener('click', () => {
+      if (finishedMap >= D.openMapMax) showNextMapUnopened(finishedMap, currentDifficulty, currentDensity);
+      else requestEnterMap(finishedMap + 1, currentDifficulty, currentDensity, 'settlement', finishedMap);
+    });
     save(false); refreshUI();
   }
 
@@ -2331,12 +2430,12 @@
   });
   $('hpPotionRange').addEventListener('input', (e) => { S.hpThreshold = Number(e.target.value); $('hpPotionOut').textContent = S.hpThreshold + '%'; save(false); });
   $('mpPotionRange').addEventListener('input', (e) => { S.mpThreshold = Number(e.target.value); $('mpPotionOut').textContent = S.mpThreshold + '%'; save(false); });
-  $('modalClose').addEventListener('click', () => { if (S.created) hideModal(); });
-  $('modal').addEventListener('pointerdown', (e) => { if (e.target === $('modal') && S.created) hideModal(); });
+  $('modalClose').addEventListener('click', () => { if (!S.created) return; if (overLevelCancelAction) overLevelCancelAction(); else hideModal(); });
+  $('modal').addEventListener('pointerdown', (e) => { if (e.target !== $('modal') || !S.created) return; if (overLevelCancelAction) overLevelCancelAction(); else hideModal(); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('gemPicker').classList.contains('hidden')) closeGemPicker();
-    else if (S.created && !$('modal').classList.contains('hidden')) hideModal();
+    else if (S.created && !$('modal').classList.contains('hidden')) { if (overLevelCancelAction) overLevelCancelAction(); else hideModal(); }
   });
   $('gemPickerClose').addEventListener('click', closeGemPicker);
   $('gemPicker').addEventListener('pointerdown', (e) => { if (e.target === $('gemPicker')) closeGemPicker(); });
