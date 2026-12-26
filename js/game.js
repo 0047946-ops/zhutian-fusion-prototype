@@ -314,6 +314,22 @@
         : '戰力明顯低於建議下限，越級危險；建議留在原圖換裝練功，等戰力或等級夠再進。';
     return { playerPower, low, high, ratio, rating, advice, attack: d.attack, defence: d.defence, pool: d.maxHp + d.maxShield };
   }
+  // 等級懲罰（2026-12-26 Zhang 拍板，力度設計）：自身等級低於地圖最低標準觸發。
+  // 等級差=地圖下限-玩家等級，寬限3級無懲罰；超出每級造成傷害-3%（上限-60%）、承受傷害+4%（上限+80%）。
+  // 例：15級打圖05下限21差6→有效3→輸出-9%承傷+12%；圖06下限26→-24%/+32%；圖08下限36→-54%/+72%。
+  // 經驗安全帶衰減保留，不再疊加經驗懲罰。HP錨定用未懲罰預期傷害，懲罰才真的拉長下數。
+  function levelPenalty(mapId) {
+    const f = mapData(mapId || currentMap);
+    const gap = Math.max(0, f.minLevel - (S.level || 1));
+    const eff = Math.max(0, gap - 3);
+    const outPct = Math.min(60, eff * 3), inPct = Math.min(80, eff * 4);
+    return { gap, eff, outPct, inPct, outMult: 1 - outPct / 100, inMult: 1 + inPct / 100, active: eff > 0 };
+  }
+  function levelPenaltyText(mapId) {
+    const p = levelPenalty(mapId);
+    if (!p.active) return '等級懲罰：無（寬限3級內）';
+    return '等級懲罰：等級差' + p.gap + '級（寬限3級，有效' + p.eff + '級）→造成傷害-' + p.outPct + '%、承受傷害+' + p.inPct + '%';
+  }
   let overLevelCancelAction = null; // 提示框叉叉等同取消鈕，避免關掉後遺失傳送選單/結算去向
   function requestEnterMap(mapId, difficultyId, densityId, context, fromMapId) {
     const diffId = resolveDifficulty(difficultyId);
@@ -336,6 +352,7 @@
       '<p>怪物強度約高你 ' + gapMin + '～' + gapMax + ' 級；' + diff.name + '難度：怪物血量x' + diff.hpMult + '、傷害x' + diff.dmgMult +
       '、玩家全抗' + Math.round(diff.resistPenalty * 100) + '%、精英詞綴' + diff.eliteAffixes[0] + '～' + diff.eliteAffixes[1] + '條。</p>' +
       '<p>目前密度：' + dens.name + '。' + densityEliteText(densId) + '。</p>' +
+      '<p class="overLevelWarning">' + levelPenaltyText(mapId) + '。敢越級挑戰，就要承受壓力；經驗照安全帶衰減，不再疊加經驗懲罰。</p>' +
       '<p>當前世界線：<b style="color:' + currentWorldline(mapId).color + '">' + currentWorldline(mapId).name + '</b>（腐敗分數 ' +
       segmentState(mapId).score + '，' + currentWorldline(mapId).note + '；王招式' + currentWorldline(mapId).bossMove + '）。災厄/裂隙線越級比光線更危險。</p>' +
       '<p>戰力參考：你目前綜合戰力指數 <b>' + power.playerPower.toFixed(2) + '</b>（攻擊 ' + power.attack.toFixed(1) +
@@ -1371,7 +1388,7 @@
     }).join('');
     showModal('<h2>傳送商人・地圖矩陣（混合模式）</h2>' +
       '<p>20張核心地圖每5級一張（1-100級），原型開放地圖01-08，09-20鎖定預覽。通關04後05可直接挑戰，等級未到跳越級提示、同意就進。先選難度與密度，再點地圖進圖。越級提示：等級未到建議下限會先告知怪物強度與戰力參考（目前戰力指數／下一圖建議區間／足夠・吃力・危險評級），同意才進；同圖同難度確認過不再跳。</p>' +
-      '<p>' + unlockProgressText() + '</p>' + worldlineBarHtml(1) + worldlineBarHtml(5) +
+      '<p>' + unlockProgressText() + '</p><p>等級懲罰：等級低於地圖下限超過3級起，每級造成傷害-3%（上限-60%）、承受傷害+4%（上限+80%）。</p>' + worldlineBarHtml(1) + worldlineBarHtml(5) +
       '<h3>難度（風險層）</h3><div class="diffGrid">' + diffCards + '</div>' +
       '<h3>密度</h3><div class="diffGrid">' + densityCards + '</div>' +
       '<h3>選擇地圖</h3><div class="diffGrid mapGrid">' + mapCards + '</div>' +
@@ -1449,7 +1466,8 @@
     pack.forEach((role, i) => spawnMonster(role, i));
     const ad = mapAdaptation || computeAdaptation(); const rl = resistLabel(); const f = mapData();
     const diff = difficultyData(); const dens = densityData();
-    objective('地圖' + String(f.id).padStart(2, '0') + ' ' + f.name + '・' + diff.name + '・' + dens.name + ' 第' + wave + '/' + totalWaves() + '波｜' + wl.name + ' 腐敗' + segmentState().score + '｜Lv' + f.minLevel + '~' + f.maxLevel + (rl ? '｜怪已' + rl : '') + '｜先殺法師');
+    const lp = levelPenalty();
+    objective('地圖' + String(f.id).padStart(2, '0') + ' ' + f.name + '・' + diff.name + '・' + dens.name + ' 第' + wave + '/' + totalWaves() + '波｜' + wl.name + ' 腐敗' + segmentState().score + '｜Lv' + f.minLevel + '~' + f.maxLevel + (lp.active ? '｜等級懲罰 輸出-' + lp.outPct + '% 承傷+' + lp.inPct + '%' : '') + (rl ? '｜怪已' + rl : '') + '｜先殺法師');
     toast(wave === totalWaves() && f.bossName ? f.bossName + '與群落出現' : '第 ' + wave + ' 波群落出現');
   }
   function monsterLevelFor(role) {
@@ -1593,6 +1611,7 @@
     opts = opts || {};
     if (!monsters.includes(m)) return 0;
     let dmg = raw * rand(0.9, 1.1);
+    dmg *= levelPenalty().outMult; // 等級懲罰：越級造成傷害降低
     dmg *= 100 / (100 + (m.def || 0)); // 怪物防禦（已含適應縮放）
     if (opts.element) dmg *= 1 - combinedElementResist(opts.element); // 持續傷害吃演化抗性＋本層同屬性抗性＋段落記憶
     if (opts.element && (m.affixes || []).includes('抗淨化')) dmg *= m.adaptLight ? 0.8 : 0.6; // 抗淨化適應：持續傷害再減
@@ -1956,6 +1975,7 @@
     if (resist) dmg *= 1 - resist; // 負抗性（含難度懲罰）resist<0，傷害放大
     const eliteNear = monsters.some((m) => m.role === 'elite' && dist(player, m) < 150);
     if (eliteNear) dmg *= mapBalance().aura.damage; // 精英光環逐層上調，先切精英或拉開距離
+    dmg *= levelPenalty().inMult; // 等級懲罰：越級承受傷害提高
     const blockChance = derived().block * (atkAffixes.includes('高命中') ? (atkLight ? 0.75 : 0.5) : 1); // 高命中適應：格擋機率減半
     const blocked = derived().block > 0 && Math.random() < blockChance; // 盾牌格擋：成功該次傷害減半
     if (blocked) { dmg *= 0.5; floater(player.x, player.y - 62, '格擋', '#9fd8ff'); }
@@ -2089,7 +2109,7 @@
         (finishedMap < D.openMapMax ? '前往地圖' + String(finishedMap + 1).padStart(2, '0') : '查看地圖' + String(finishedMap + 1).padStart(2, '0') + '（未開放）') + '</button>' : '';
     showModal('<h2>戰鬥結算報告・' + diff.name + '地圖' + String(finishedMap).padStart(2, '0') + '・' + dens.name + '</h2><p>' + f.name + '（' + f.elementName + '屬性，怪物 Lv' + f.minLevel + '～' + f.maxLevel + '，T' + f.tier + '底材；難度血x' + diff.hpMult + ' 傷x' + diff.dmgMult + ' 全抗' + Math.round(diff.resistPenalty * 100) + '%）' +
       (cleared ? '通關成功。' : '你倒下了，回村休整。掉落保留，不扣經驗（原型規則）。') + unlockMsg + '</p>' +
-      '<p>' + unlockProgressText() + '</p>' +
+      '<p>' + unlockProgressText() + '</p><p>' + levelPenaltyText(finishedMap) + '（本場全程生效；經驗照安全帶衰減，無額外經驗懲罰）</p>' +
       '<p>擊殺 ' + mapKills + '｜怪物法師擊殺累計 ' + S.mageKills + '｜裂地斬熟練 ' + S.skillCasts + ' 次｜金幣 ' + S.coins + '｜鍛造材料 ' + S.materials +
       '｜本輪' + f.material + ' +' + mapElementMaterials + '（累計 ' + ((S.elementMaterials || {})[f.element] || 0) + '）</p>' +
       '<h3>本輪戰利品（全部進背包，未自動分解）</h3><p>' + allSetProgressText() + '<br>' + setProgressText() + '</p><div class="reportLoot">' + lootHtml + '</div>' + hitHtml + wlHtml + '<p>' + evo + '</p>',
