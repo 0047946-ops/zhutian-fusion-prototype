@@ -11,40 +11,54 @@ window.FUSION_DATA = {
     poison: { name: '劇毒輔助', desc: '疊毒持續傷害，武器轉毒綠', color: '#62e66f', element: 'poison' },
     ice: { name: '寒冰輔助', desc: '緩速敵人，武器轉冰藍', color: '#8fe8ff', element: 'ice' }
   },
-  // 練功地圖矩陣（2026-12-26 Zhang 拍板混合模式）：20張核心地圖每5級一張1-100級，
-  // 每4圖區域王、每4圖一底材階級T1-T5；取代舊普通五層（舊第五層守關王併入04圖區域王）。
-  // 原型開放01-08（2026-12-26 Zhang 糾正：通關04後05要真的能進，越級提示後自己決定），09-20鎖定預覽。
-  maps: [
-    { id: 1, name: '暮光林間空地', minLevel: 1, maxLevel: 5, tier: 1, element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', note: '新手教學區：前排、遠程、怪物法師、精英、小王' },
-    { id: 2, name: '荒廢修道院花園', minLevel: 6, maxLevel: 10, tier: 1, element: 'ice', elementName: '寒冰', elementColor: '#8fe8ff', material: '寒冰材料', note: '骷髏與殭屍群，寒冰怪攻擊帶緩速' },
-    { id: 3, name: '潮濕地窖迴廊', minLevel: 11, maxLevel: 15, tier: 1, element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', note: '毒蜘蛛與蝙蝠，劇毒怪攻擊疊持續傷害' },
-    { id: 4, name: '幽暗墓穴深處', minLevel: 16, maxLevel: 20, tier: 1, element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '區域王・處刑者戈爾', note: '區域王處刑者戈爾；打贏解鎖困難風險層，普通最高史詩約5%、傳奇0%' },
-    { id: 5, name: '迷霧荊棘森林', minLevel: 21, maxLevel: 25, tier: 2, element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', note: '腐化樹精與荊棘弓手，適合測試分裂與擴散輔助' },
-    { id: 6, name: '蜘蛛女王巢穴', minLevel: 26, maxLevel: 30, tier: 2, element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', note: '高密度蟲群與毒液噴吐者，刷經驗與技能熟練度' },
-    { id: 7, name: '古代祭壇遺跡', minLevel: 31, maxLevel: 35, tier: 2, element: 'lightning', elementName: '雷電', elementColor: '#ffe36e', material: '雷電材料', note: '祭壇守衛與符文祭司，怪物自帶基礎光環；35級副職業門檻（原型未實作）' },
-    { id: 8, name: '鮮血大教堂', minLevel: 36, maxLevel: 40, tier: 2, element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '區域王・墮落主教馬拉基', note: '區域王墮落主教馬拉基；打贏解鎖惡夢風險層' },
-    { id: 9, name: '凛冬雪原哨站', minLevel: 41, maxLevel: 45, tier: 3 },
-    { id: 10, name: '冰脈晶礦洞窟', minLevel: 46, maxLevel: 50, tier: 3 },
-    { id: 11, name: '失落矮人熔爐', minLevel: 51, maxLevel: 55, tier: 3 },
-    { id: 12, name: '霜火雙子神殿', minLevel: 56, maxLevel: 60, tier: 3, bossName: '區域王・霜火領主' },
-    { id: 13, name: '灼熱流沙荒漠', minLevel: 61, maxLevel: 65, tier: 4 },
-    { id: 14, name: '蛇王黃金金字塔', minLevel: 66, maxLevel: 70, tier: 4 },
-    { id: 15, name: '奧術懸浮高塔', minLevel: 71, maxLevel: 75, tier: 4 },
-    { id: 16, name: '虛空星界迴廊', minLevel: 76, maxLevel: 80, tier: 4, bossName: '區域王・星界編織者' },
-    { id: 17, name: '焦土煉獄邊境', minLevel: 81, maxLevel: 85, tier: 5 },
-    { id: 18, name: '絕望深淵裂谷', minLevel: 86, maxLevel: 90, tier: 5 },
-    { id: 19, name: '終焉王座前哨', minLevel: 91, maxLevel: 95, tier: 5 },
-    { id: 20, name: '混沌深淵核心', minLevel: 96, maxLevel: 100, tier: 5, bossName: '終局王・深淵魔王萊卡尚' }
+  // 正式版基礎地圖（2026-12-26 Zhang 拍板）：25區×每區4層＝100層。
+  // 第1區怪物1-4級，依序至第25區97-100級；每層全部同等級怪，不混等級。
+  // 每5區一章、章節決定底材T1-T5。現有01-08場景映射第1-2區共8層驗證；
+  // 第3-25區只有資料與鎖定預覽，美術未完成，不假裝100層已開放。
+  chapters: [
+    { id: 1, name: '第一章・暮光修道院', tier: 1, regionRange: [1, 5], levelRange: [1, 20] },
+    { id: 2, name: '第二章・荊棘與祭壇', tier: 2, regionRange: [6, 10], levelRange: [21, 40] },
+    { id: 3, name: '第三章・霜火熔爐', tier: 3, regionRange: [11, 15], levelRange: [41, 60] },
+    { id: 4, name: '第四章・流沙星界', tier: 4, regionRange: [16, 20], levelRange: [61, 80] },
+    { id: 5, name: '第五章・煉獄深淵', tier: 5, regionRange: [21, 25], levelRange: [81, 100] }
   ],
-  openMapMax: 8, // 原型開放地圖上限；09-20鎖定預覽
-  // 五難度倍率（防數值膨脹）：血/傷倍率、玩家全抗懲罰、精英詞綴條數。
-  // 混合推進：20級區域王解鎖困難、40惡夢、60地獄、80混亂；原型開放普通/困難/惡夢。
+  regions: [
+    { id: 1, name: '暮光修道院', element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', bossName: '區域王・處刑者戈爾', sceneNames: ['暮光林間空地', '荒廢修道院花園', '潮濕地窖迴廊', '幽暗墓穴深處'], note: '第一章前段驗證：沿用現有01-04場景' },
+    { id: 2, name: '荊棘大教堂', element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', bossName: '區域王・墮落主教馬拉基', sceneNames: ['迷霧荊棘森林', '蜘蛛女王巢穴', '古代祭壇遺跡', '鮮血大教堂'], note: '第一章前段驗證：沿用現有05-08場景；35級副職業門檻未實作' },
+    { id: 3, name: '灰燼村外圍', element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', bossName: '區域王・灰燼督軍' },
+    { id: 4, name: '寒霧墓園', element: 'ice', elementName: '寒冰', elementColor: '#8fe8ff', material: '寒冰材料', bossName: '區域王・寒霧守墓者' },
+    { id: 5, name: '修道院鐘塔', element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '章節王・暮鐘主教' },
+    { id: 6, name: '腐毒沼澤', element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', bossName: '區域王・沼澤母體' },
+    { id: 7, name: '雷鳴遺跡', element: 'lightning', elementName: '雷電', elementColor: '#ffe36e', material: '雷電材料', bossName: '區域王・雷紋巨像' },
+    { id: 8, name: '血色修道院', element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '區域王・血色院長' },
+    { id: 9, name: '荊棘王庭', element: 'poison', elementName: '劇毒', elementColor: '#62e66f', material: '劇毒材料', bossName: '區域王・荊棘女王' },
+    { id: 10, name: '祭壇深井', element: 'lightning', elementName: '雷電', elementColor: '#ffe36e', material: '雷電材料', bossName: '章節王・深井祭司' },
+    { id: 11, name: '凛冬雪原', element: 'ice', elementName: '寒冰', elementColor: '#8fe8ff', material: '寒冰材料', bossName: '區域王・雪原獵手' },
+    { id: 12, name: '冰脈晶礦', element: 'ice', elementName: '寒冰', elementColor: '#8fe8ff', material: '寒冰材料', bossName: '區域王・晶礦守衛' },
+    { id: 13, name: '失落熔爐', element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', bossName: '區域王・熔爐巨人' },
+    { id: 14, name: '霜火神殿', element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', bossName: '區域王・霜火領主' },
+    { id: 15, name: '雙子王座', element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '章節王・霜火雙子' },
+    { id: 16, name: '灼熱流沙', element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', bossName: '區域王・流沙蛇王' },
+    { id: 17, name: '黃金金字塔', element: 'lightning', elementName: '雷電', elementColor: '#ffe36e', material: '雷電材料', bossName: '區域王・金字塔法老' },
+    { id: 18, name: '奧術高塔', element: 'lightning', elementName: '雷電', elementColor: '#ffe36e', material: '雷電材料', bossName: '區域王・奧術塔主' },
+    { id: 19, name: '虛空迴廊', element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '區域王・星界編織者' },
+    { id: 20, name: '星界王庭', element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '章節王・星界君王' },
+    { id: 21, name: '焦土邊境', element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', bossName: '區域王・焦土軍閥' },
+    { id: 22, name: '絕望裂谷', element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '區域王・裂谷魔將' },
+    { id: 23, name: '煉獄熔心', element: 'fire', elementName: '火焰', elementColor: '#ff7a2f', material: '火焰材料', bossName: '區域王・熔心巨獸' },
+    { id: 24, name: '終焉前哨', element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '區域王・終焉守望者' },
+    { id: 25, name: '混沌深淵', element: 'dark', elementName: '暗影', elementColor: '#c792ff', material: '暗影材料', bossName: '終局王・深淵魔王萊卡尚' }
+  ],
+  openStageMax: 8, // 目前可玩：第1-2區共8層；第9-100層鎖定預覽
+  openMapMax: 8, // 舊程式相容別名，數值同 openStageMax
+  // 五難度：不膨脹怪物等級；nextTierMix 為混入下一T階比例，maxColor 為最高可直接掉顏色。
+  // 普通最高紫、橘0%；困難以上才掉橘；金永遠不直接掉，只能融合。
   difficulties: [
-    { id: 'normal', name: '普通', hpMult: 1.0, dmgMult: 1.0, resistPenalty: 0, eliteAffixes: [0, 1], note: '最高史詩紫，傳奇0%' },
-    { id: 'hard', name: '困難', hpMult: 1.6, dmgMult: 1.4, resistPenalty: -0.15, eliteAffixes: [1, 2], note: '血x1.6 傷x1.4 全抗-15% 精英詞綴1-2條；傳奇橘極低' },
-    { id: 'nightmare', name: '惡夢', hpMult: 2.5, dmgMult: 1.9, resistPenalty: -0.30, eliteAffixes: [2, 2], note: '血x2.5 傷x1.9 全抗-30% 精英詞綴2條；紫常見、橘高於困難低於地獄' },
-    { id: 'hell', name: '地獄', hpMult: 3.8, dmgMult: 2.5, resistPenalty: -0.45, eliteAffixes: [2, 3], note: '60級區域王解鎖（原型未開放）' },
-    { id: 'chaos', name: '混亂', hpMult: 5.5, dmgMult: 3.2, resistPenalty: -0.60, eliteAffixes: [3, 4], note: '80級區域王解鎖（原型未開放）' }
+    { id: 'normal', name: '普通', hpMult: 1.0, dmgMult: 1.0, resistPenalty: 0, eliteAffixes: [0, 1], nextTierMix: 0, maxColor: 'purple', maxColorName: '紫色・史詩', note: '純本章T階；最高紫，橘0%，金不直掉' },
+    { id: 'hard', name: '困難', hpMult: 1.6, dmgMult: 1.4, resistPenalty: -0.15, eliteAffixes: [1, 2], nextTierMix: 0.30, maxColor: 'orange', maxColorName: '橘色・傳說', note: '混30%下一T階；橘極低，金不直掉' },
+    { id: 'nightmare', name: '惡夢', hpMult: 2.5, dmgMult: 1.9, resistPenalty: -0.30, eliteAffixes: [2, 2], nextTierMix: 0.50, maxColor: 'orange', maxColorName: '橘色・傳說', note: '混50%下一T階；紫常見、橘提高，金不直掉' },
+    { id: 'hell', name: '地獄', hpMult: 3.8, dmgMult: 2.5, resistPenalty: -0.45, eliteAffixes: [2, 3], nextTierMix: 0.70, maxColor: 'orange', maxColorName: '橘色・傳說', note: '混70%下一T階；原型未開放，金不直掉' },
+    { id: 'chaos', name: '混亂', hpMult: 5.5, dmgMult: 3.2, resistPenalty: -0.60, eliteAffixes: [3, 4], nextTierMix: 0.90, maxColor: 'orange', maxColorName: '橘色・傳說', note: '混90%下一T階；原型未開放，金不直掉' }
   ],
   // 每圖初/中/高密度：名義經驗掉寶加成進邊際遞減池，實際低於名義、不破顏色閘門。無離線掛機。
   densities: [
@@ -113,3 +127,36 @@ window.FUSION_DATA = {
   adaptTypes: ['厚血', '高防', '高傷', '破盾', '降攻', '抗淨化', '高命中'],
   adaptWeakType: '遲緩型'
 };
+
+// 由25區資料生成100層；maps 保留舊名稱供既有程式相容，但 id 現在是「層」而非舊20圖。
+(function buildStages() {
+  const D = window.FUSION_DATA;
+  const roman = ['I', 'II', 'III', 'IV'];
+  D.stages = [];
+  D.regions.forEach((region) => {
+    const chapter = D.chapters[Math.floor((region.id - 1) / 5)];
+    region.chapterId = chapter.id;
+    region.chapterName = chapter.name;
+    region.tier = chapter.tier;
+    region.levelRange = [(region.id - 1) * 4 + 1, region.id * 4];
+    region.open = region.id <= 2;
+    for (let layer = 1; layer <= 4; layer++) {
+      const id = (region.id - 1) * 4 + layer;
+      const sceneName = region.sceneNames ? region.sceneNames[layer - 1] : region.name;
+      D.stages.push({
+        id, stageId: id, regionId: region.id, regionName: region.name,
+        layer, layerName: roman[layer - 1], chapterId: chapter.id, chapterName: chapter.name,
+        name: sceneName + ' ' + roman[layer - 1],
+        monsterLevel: id, minLevel: id, maxLevel: id, tier: chapter.tier,
+        element: region.element, elementName: region.elementName, elementColor: region.elementColor,
+        material: region.material, bossName: layer === 4 ? region.bossName : undefined,
+        sceneId: id <= D.openStageMax ? id : null,
+        open: id <= D.openStageMax,
+        note: id <= D.openStageMax
+          ? (region.note || '第一章前段驗證場景')
+          : '鎖定預覽：資料已建立，場景美術與怪物尚未完成'
+      });
+    }
+  });
+  D.maps = D.stages;
+})();

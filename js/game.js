@@ -62,6 +62,7 @@
     const rarity = rarityOf(it.rarity);
     it.rarity = rarity.id; it.rarityName = rarity.name; it.color = rarity.color;
     if (typeof it.rollPct !== 'number') it.rollPct = legacyRoll(it);
+    it.baseTier = clamp(Math.round(Number(it.baseTier) || 1), 1, 5);
     if (!Array.isArray(it.affixes)) it.affixes = [];
     it.affixes.forEach((a) => { if (a && a.value < 0) a.negative = true; });
     if (typeof it.name === 'string') it.name = it.name.replace(/裂痕長劍/g, '裂痕單手劍'); // 舊名正名為單手劍
@@ -86,7 +87,7 @@
       if (!it.name.includes(it.setName)) it.name = it.setName + '・' + it.name.replace(/^灰燼守望套・/, '');
     } else {
       delete it.setName; delete it.setPart; delete it.setPartLabel;
-      if (typeof it.materialValue !== 'number') it.materialValue = 2 + Math.floor(it.rollPct / 34);
+      if (typeof it.materialValue !== 'number') it.materialValue = (2 + Math.floor(it.rollPct / 34)) * it.baseTier;
     }
     return it;
   }
@@ -106,9 +107,9 @@
       skillCasts: 0, kills: 0, mageKills: 0, clears: 0, deaths: 0,
       hpPotions: 8, mpPotions: 6, hpThreshold: 50, mpThreshold: 30,
       beamFilterColors: { white: true, green: true, blue: true, yellow: true, purple: true, orange: true, gold: true }, mfGem: false, loot: [], equipped: emptyEquipped(), setFragments: 0, elementUse: { fire: 0, poison: 0, ice: 0 },
-      unlockedMap: 1, clearedMaps: [], hardUnlocked: false, hardClearedMaps: [], nightmareUnlocked: false, nightmareClearedMaps: [], selectedDifficulty: 'normal', selectedDensity: 'mid', overLevelConfirmed: [],
+      progressionVersion: 2, unlockedMap: 1, unlockedStage: 1, clearedMaps: [], clearedStages: [], hardUnlocked: false, hardClearedMaps: [], hardClearedStages: [], nightmareUnlocked: false, nightmareClearedMaps: [], nightmareClearedStages: [], selectedDifficulty: 'normal', selectedDensity: 'mid', overLevelConfirmed: [],
       elementMaterials: { fire: 0, ice: 0, lightning: 0, poison: 0, dark: 0 },
-      // 世界線段落狀態（每4圖一段；原型01-04為seg1）：腐敗分數-100~100，預設-35重生線。
+      // 世界線段落狀態（每區4層共用；第1區seg1、第2區seg2）：腐敗分數-100~100，預設-35重生線。
       worldlines: { seg1: { score: -35, runs: 0, clears: 0, deaths: 0, abandons: 0, purify: 0, absorb: 0, momentumDir: 0, momentumRuns: 0, elementMemory: { fire: 0, poison: 0, ice: 0 } }, seg2: { score: -35, runs: 0, clears: 0, deaths: 0, abandons: 0, purify: 0, absorb: 0, momentumDir: 0, momentumRuns: 0, elementMemory: { fire: 0, poison: 0, ice: 0 } } },
       worldlineMaterials: { purify: 0, repair: 0, relic: 0, mutant: 0, corruption: 0, rift: 0 }
     };
@@ -136,25 +137,32 @@
       });
       S.worldlineMaterials = Object.assign(defaultState().worldlineMaterials, parsed.worldlineMaterials || {});
       Object.keys(S.worldlineMaterials).forEach((k) => { S.worldlineMaterials[k] = Math.max(0, Math.floor(Number(S.worldlineMaterials[k]) || 0)); });
-      // 地圖矩陣遷移（2026-12-26）：舊普通五層映射新地圖01-04，舊第五層通關=04圖通關+困難解鎖。
-      // 存檔 key 不變、進度不倒退；新欄位已存在時以新欄位為準，舊欄位只作遷移來源。
+      // 25區×4層遷移（2026-12-26）：舊01-08直接映射第1-2區共8層，存檔key不變、進度不倒退。
+      // unlockedMap/clearedMaps保留相容，unlockedStage/clearedStages為正式版基礎欄位，兩者同步。
       const legacyCleared = Array.isArray(parsed.normalClearedFloors) ? parsed.normalClearedFloors.filter((f) => f >= 1 && f <= 5) : [];
       if (!Array.isArray(S.clearedMaps)) S.clearedMaps = [];
       S.clearedMaps = S.clearedMaps.filter((f) => f >= 1 && f <= D.openMapMax);
-      legacyCleared.forEach((f) => { const m = Math.min(4, f); if (!S.clearedMaps.includes(m)) S.clearedMaps.push(m); }); // 舊第五層=04圖區域王，不映射成05
+      legacyCleared.forEach((f) => { const m = Math.min(4, f); if (!S.clearedMaps.includes(m)) S.clearedMaps.push(m); }); // 更舊五層版第5層=第1區IV，不映射成第2區I
       if ((S.clears || 0) > 0 && !S.clearedMaps.includes(1)) S.clearedMaps.push(1);
       const legacyUnlock = clamp(parsed.normalUnlockedFloor || 1, 1, 5);
       const migratedUnlock = S.clearedMaps.length
         ? Math.min(D.openMapMax, Math.max.apply(null, S.clearedMaps) + (S.clearedMaps.includes(D.openMapMax) ? 0 : 1)) : 1;
       S.unlockedMap = clamp(Math.max(S.unlockedMap || 1, Math.min(4, legacyUnlock), migratedUnlock), 1, D.openMapMax);
-      // 已通關04（Zhang 現況）更新後05直接解鎖可進，等級未到走越級提示，不再鎖定未開放。
+      // 已通關第1區IV（舊04）更新後第2區I（舊05）直接解鎖可進，等級未到走越級提示。
       if (S.clearedMaps.includes(4)) S.unlockedMap = Math.max(S.unlockedMap, 5);
+      S.progressionVersion = 2;
+      S.clearedStages = [...new Set([].concat(S.clearedMaps, Array.isArray(parsed.clearedStages) ? parsed.clearedStages : []).filter((f) => f >= 1 && f <= D.openStageMax))].sort((a, b) => a - b);
+      S.clearedMaps = S.clearedStages.slice();
+      S.unlockedStage = clamp(Math.max(S.unlockedMap || 1, Number(parsed.unlockedStage) || 1), 1, D.openStageMax);
+      S.unlockedMap = S.unlockedStage;
       S.hardUnlocked = !!S.hardUnlocked || legacyCleared.includes(5) || S.clearedMaps.includes(4);
       S.nightmareUnlocked = !!S.nightmareUnlocked || S.clearedMaps.includes(8);
       if (!Array.isArray(S.hardClearedMaps)) S.hardClearedMaps = [];
-      S.hardClearedMaps = S.hardClearedMaps.filter((f) => f >= 1 && f <= D.openMapMax);
+      S.hardClearedMaps = [...new Set([].concat(S.hardClearedMaps, Array.isArray(parsed.hardClearedStages) ? parsed.hardClearedStages : []).filter((f) => f >= 1 && f <= D.openStageMax))];
+      S.hardClearedStages = S.hardClearedMaps.slice();
       if (!Array.isArray(S.nightmareClearedMaps)) S.nightmareClearedMaps = [];
-      S.nightmareClearedMaps = S.nightmareClearedMaps.filter((f) => f >= 1 && f <= D.openMapMax);
+      S.nightmareClearedMaps = [...new Set([].concat(S.nightmareClearedMaps, Array.isArray(parsed.nightmareClearedStages) ? parsed.nightmareClearedStages : []).filter((f) => f >= 1 && f <= D.openStageMax))];
+      S.nightmareClearedStages = S.nightmareClearedMaps.slice();
       if (!['normal', 'hard', 'nightmare'].includes(S.selectedDifficulty) ||
         (S.selectedDifficulty === 'hard' && !S.hardUnlocked) ||
         (S.selectedDifficulty === 'nightmare' && !S.nightmareUnlocked)) S.selectedDifficulty = 'normal';
@@ -200,19 +208,47 @@
   let inMap = false, wave = 0, mapLoot = [], mapKills = 0, auto = false, moveTarget = null, autoSkillT = 0;
   let currentMap = 1, currentDifficulty = 'normal', currentDensity = 'mid', mapElementMaterials = 0, mapWorldlineMaterials = 0;
   let lastWorldlineShift = null; // 本場結算推移（from/to/raw/effective/lineBefore/lineAfter）
-  function mapData(mapId) { return D.maps[clamp(mapId || currentMap, 1, D.maps.length) - 1]; }
-  function mapUnlocked(mapId) { return mapId <= clamp(S.unlockedMap || 1, 1, D.openMapMax); }
+  function mapData(mapId) { return D.stages[clamp(mapId || currentMap, 1, D.stages.length) - 1]; }
+  function mapUnlocked(mapId) { return mapId <= clamp(S.unlockedStage || S.unlockedMap || 1, 1, D.openStageMax); }
   function difficultyData(id) { return D.difficulties.find((d) => d.id === (id || currentDifficulty)) || D.difficulties[0]; }
   function densityData(id) { return D.densities.find((d) => d.id === (id || currentDensity)) || D.densities[1]; }
+  function stageLabel(stageId) {
+    const f = mapData(stageId);
+    return '第' + f.regionId + '區' + f.layerName + '（第' + f.id + '層）';
+  }
+  function lootTierText(stageId, difficultyId) {
+    const f = mapData(stageId); const diff = difficultyData(difficultyId);
+    if (f.tier >= 5) return 'T5底材（已最高階，難度提高Roll與灌注核心追求）';
+    if (!diff.nextTierMix) return 'T' + f.tier + '底材（純本章T階）';
+    return 'T' + f.tier + '底材（混' + Math.round(diff.nextTierMix * 100) + '% T' + (f.tier + 1) + '）';
+  }
+  function dropInfoText(stageId, difficultyId) {
+    const f = mapData(stageId); const diff = difficultyData(difficultyId);
+    return '怪物 Lv' + f.monsterLevel + '｜' + lootTierText(stageId, difficultyId) +
+      '｜下一階混入 ' + Math.round(diff.nextTierMix * 100) + '%｜最高可掉 ' + diff.maxColorName + '｜金不直掉';
+  }
+  function rollDropTier() {
+    const f = mapData(); const diff = difficultyData();
+    return f.tier < 5 && Math.random() < (diff.nextTierMix || 0) ? f.tier + 1 : f.tier;
+  }
+  function syncProgressionAliases() {
+    S.unlockedStage = clamp(S.unlockedMap || S.unlockedStage || 1, 1, D.openStageMax);
+    S.unlockedMap = S.unlockedStage;
+    S.clearedStages = [...new Set(S.clearedMaps || [])].sort((a, b) => a - b);
+    S.clearedMaps = S.clearedStages.slice();
+    S.hardClearedStages = [...new Set(S.hardClearedMaps || [])];
+    S.nightmareClearedStages = [...new Set(S.nightmareClearedMaps || [])];
+    S.progressionVersion = 2;
+  }
   function difficultyUnlocked(id) {
     return id === 'normal' || (id === 'hard' && S.hardUnlocked) || (id === 'nightmare' && S.nightmareUnlocked);
   }
   function resolveDifficulty(id) { return difficultyUnlocked(id) ? id : 'normal'; }
-  // 世界線演化（2026-12-26 Zhang 拍板）：每4圖一段共用腐敗分數，六線改組成/詞綴/材料/王招式，數值壓小。
+  // 世界線演化（2026-12-26 Zhang 拍板）：每區4層共用腐敗分數，六線改組成/詞綴/材料/王招式，數值壓小。
   // 推移公式（慢、慣性）：raw = 通關-2（區域王圖再-2）／死亡+4／放棄+3，密度中+0.5高+1.5，困難+1.5；
   // 區域王結算淨化-6／吸收腐敗+6。慣性：同方向連續第1場x0.7、第2場x0.85、第3場起x1.0，反向第一場x0.5。
   // 例：普通中密度通關 raw-1.5，約19場由重生(-35)推到光(<=-70)；困難高密度通關 raw+1，約18場推到廢墟(>=-19)。
-  function segmentKey(mapId) { return 'seg' + Math.ceil(clamp(mapId || currentMap, 1, 20) / 4); }
+  function segmentKey(mapId) { return 'seg' + mapData(mapId).regionId; }
   function segmentState(mapId) {
     if (!S.worldlines) S.worldlines = defaultState().worldlines;
     const key = segmentKey(mapId);
@@ -265,9 +301,8 @@
   function worldlineBarHtml(mapId) {
     const seg = segmentState(mapId); const line = currentWorldline(mapId);
     const pct = clamp((seg.score + 100) / 200 * 100, 0, 100);
-    const segNo = Math.ceil(clamp(mapId || currentMap, 1, 20) / 4);
-    const segRange = String((segNo - 1) * 4 + 1).padStart(2, '0') + '-' + String(segNo * 4).padStart(2, '0');
-    return '<div class="worldlineBox"><p><b style="color:' + line.color + '">世界線：' + line.name + '</b>（地圖' + segRange + '段共用，腐敗分數 ' +
+    const stage = mapData(mapId);
+    return '<div class="worldlineBox"><p><b style="color:' + line.color + '">世界線：' + line.name + '</b>（第' + stage.regionId + '區「' + stage.regionName + '」4層共用，腐敗分數 ' +
       seg.score + '／-100淨化～100腐敗）</p>' +
       '<div class="worldlineBar"><i style="left:' + pct + '%"></i></div>' +
       '<div class="worldlineScale"><span>光</span><span>重生</span><span>廢墟</span><span>混沌</span><span>災厄</span><span>裂隙</span></div>' +
@@ -282,7 +317,7 @@
   function overLevelKey(mapId, difficultyId) { return mapId + ':' + difficultyId; }
   function needsOverLevelPrompt(mapId, difficultyId) {
     const f = mapData(mapId);
-    return mapId <= D.openMapMax && mapUnlocked(mapId) && (S.level || 1) < f.minLevel &&
+    return mapId <= D.openStageMax && mapUnlocked(mapId) && (S.level || 1) < f.monsterLevel &&
       !(S.overLevelConfirmed || []).includes(overLevelKey(mapId, difficultyId));
   }
   function densityEliteText(densityId) {
@@ -334,22 +369,22 @@
   function requestEnterMap(mapId, difficultyId, densityId, context, fromMapId) {
     const diffId = resolveDifficulty(difficultyId);
     const densId = densityData(densityId || S.selectedDensity).id;
-    if (mapId > D.openMapMax) { toast('地圖' + String(mapId).padStart(2, '0') + '未開放（鎖定預覽），不可進入'); return; }
-    if (!mapUnlocked(mapId)) { toast('地圖' + String(mapId).padStart(2, '0') + '尚未解鎖：先通關地圖' + String(mapId - 1).padStart(2, '0')); return; }
+    if (mapId > D.openStageMax) { toast(stageLabel(mapId) + '未開放（鎖定預覽），不可進入'); return; }
+    if (!mapUnlocked(mapId)) { toast(stageLabel(mapId) + '尚未解鎖：先通關' + stageLabel(mapId - 1)); return; }
     if (!needsOverLevelPrompt(mapId, diffId)) { hideModal(); startMap(mapId, diffId, densId); return; }
     const f = mapData(mapId); const diff = difficultyData(diffId); const dens = densityData(densId);
-    const level = S.level || 1; const gapMin = f.minLevel - level; const gapMax = f.maxLevel - level;
+    const level = S.level || 1; const gapMin = f.monsterLevel - level; const gapMax = gapMin;
     const fromText = context === 'settlement' && fromMapId
-      ? '<p>你已通過地圖' + String(fromMapId).padStart(2, '0') + '「' + mapData(fromMapId).name + '」。</p>' : '';
+      ? '<p>你已通過' + stageLabel(fromMapId) + '「' + mapData(fromMapId).name + '」。</p>' : '';
     const warning = gapMin >= 5
       ? '<p class="overLevelWarning">警告：等級差達 ' + gapMin + ' 級以上，怪物強度明顯高於你，藥水與裝備不足很容易倒下。</p>' : '';
     const cancelLabel = context === 'settlement' ? '留在本圖練功' : '留在傳送選單';
     const power = powerReference(mapId, diffId, densId);
     const ratingClass = power.rating === '足夠' ? 'powerEnough' : power.rating === '吃力' ? 'powerTough' : 'powerDanger';
     showModal('<h2>越級進入提示</h2>' + fromText +
-      '<div class="overLevelBox"><p>下一張地圖' + String(mapId).padStart(2, '0') + '「' + f.name + '」建議等級 Lv' + f.minLevel + '～' + f.maxLevel +
-      '，你目前 Lv' + level + '，尚未滿足建議等級下限。</p>' +
-      '<p>怪物強度約高你 ' + gapMin + '～' + gapMax + ' 級；' + diff.name + '難度：怪物血量x' + diff.hpMult + '、傷害x' + diff.dmgMult +
+      '<div class="overLevelBox"><p>下一層' + stageLabel(mapId) + '「' + f.name + '」怪物 Lv' + f.monsterLevel +
+      '，你目前 Lv' + level + '，尚未達到怪物等級。</p><p>' + dropInfoText(mapId, diffId) + '</p>' +
+      '<p>怪物強度約高你 ' + gapMin + ' 級；' + diff.name + '難度：怪物血量x' + diff.hpMult + '、傷害x' + diff.dmgMult +
       '、玩家全抗' + Math.round(diff.resistPenalty * 100) + '%、精英詞綴' + diff.eliteAffixes[0] + '～' + diff.eliteAffixes[1] + '條。</p>' +
       '<p>目前密度：' + dens.name + '。' + densityEliteText(densId) + '。</p>' +
       '<p class="overLevelWarning">' + levelPenaltyText(mapId) + '。敢越級挑戰，就要承受壓力；經驗照安全帶衰減，不再疊加經驗懲罰。</p>' +
@@ -357,7 +392,7 @@
       segmentState(mapId).score + '，' + currentWorldline(mapId).note + '；王招式' + currentWorldline(mapId).bossMove + '）。災厄/裂隙線越級比光線更危險。</p>' +
       '<p>戰力參考：你目前綜合戰力指數 <b>' + power.playerPower.toFixed(2) + '</b>（攻擊 ' + power.attack.toFixed(1) +
       '／防禦 ' + power.defence.toFixed(1) + '／血盾池 ' + power.pool + '，與遇強則強同一合成指標）；' +
-      '下一圖建議戰力約 <b>' + power.low.toFixed(2) + '～' + power.high.toFixed(2) + '</b>（估算：依怪物等級帶基準成長，乘難度與密度因子，非精確門檻）。</p>' +
+      '下一層建議戰力約 <b>' + power.low.toFixed(2) + '</b>（估算：依怪物等級基準成長，乘難度與密度因子，非精確門檻）。</p>' +
       '<p>相對評級：<b class="' + ratingClass + '">' + power.rating + '</b>（約建議下限的 ' + Math.round(power.ratio * 100) + '%）。' + power.advice + '</p>' + warning +
       '<p class="muted">不硬擋越級挑戰：同意後同圖同難度不再重複提示，換更高難度會再提示。</p></div>',
       '<button id="overLevelEnter" type="button" class="primary modalBigBtn">越級進入</button>' +
@@ -379,9 +414,9 @@
   }
   function showNextMapUnopened(finishedMap, difficultyId, densityId) {
     const next = mapData(finishedMap + 1);
-    showModal('<h2>下一張地圖未開放</h2><p>你已通過地圖' + String(finishedMap).padStart(2, '0') + '「' + mapData(finishedMap).name + '」。</p>' +
-      '<div class="overLevelBox"><p>下一張地圖' + String(next.id).padStart(2, '0') + '「' + next.name + '」建議等級 Lv' + next.minLevel + '～' + next.maxLevel +
-      '，但原型尚未開放（鎖定預覽），目前不可進入，也不會用越級提示繞過。</p>' +
+    showModal('<h2>下一層未開放</h2><p>你已通過' + stageLabel(finishedMap) + '「' + mapData(finishedMap).name + '」。</p>' +
+      '<div class="overLevelBox"><p>下一層' + stageLabel(next.id) + '「' + next.name + '」' + dropInfoText(next.id, difficultyId) +
+      '，但場景美術與怪物尚未完成（鎖定預覽），目前不可進入，也不會用越級提示繞過。</p>' +
       '<p class="muted">可重刷本圖練功，或回村莊換難度與密度。</p></div>',
       '<button id="unopenedAgain" type="button" class="primary modalBigBtn">留在本圖練功</button>' +
       '<button id="unopenedVillage" type="button" class="modalBigBtn">回村莊</button>');
@@ -396,17 +431,16 @@
   }
   function unlockProgressText() {
     const cleared = (S.clearedMaps || []).slice().sort((a, b) => a - b);
-    return '地圖進度：已解鎖至地圖' + String(clamp(S.unlockedMap || 1, 1, D.openMapMax)).padStart(2, '0') + '（原型開放01-08，09-20鎖定預覽）' +
-      (cleared.length ? '｜已通關 ' + cleared.map((f) => '地圖' + String(f).padStart(2, '0')).join('、') : '｜尚未通關') +
-      (S.hardUnlocked ? '｜困難已解鎖' : '｜打贏04圖區域王解鎖困難') +
-      (S.nightmareUnlocked ? '｜惡夢已解鎖（血x2.5 傷x1.9 全抗-30%）' : '｜打贏08圖區域王墮落主教馬拉基解鎖惡夢');
+    return '進度：已解鎖至' + stageLabel(clamp(S.unlockedMap || 1, 1, D.openStageMax)) + '（目前可玩第1-2區共8層，第9-100層鎖定預覽）' +
+      (cleared.length ? '｜已通關 ' + cleared.map((f) => stageLabel(f)).join('、') : '｜尚未通關') +
+      (S.hardUnlocked ? '｜困難已解鎖' : '｜打贏第1區IV區域王解鎖困難') +
+      (S.nightmareUnlocked ? '｜惡夢已解鎖（血x2.5 傷x1.9 全抗-30%）' : '｜打贏第2區IV區域王墮落主教馬拉基解鎖惡夢');
   }
   let mapAdaptation = null; // 本輪遇強則強/遇弱則弱倍率（進圖時依玩家戰力計算）
   let actionSeq = 0; // 玩家動作編號：同一招的連鎖/分裂/持續傷害對同一隻怪只算一下
   let mapHitStats = {}; // 本輪各角色預期下數 vs 實際下數（結算顯示）
   const TARGET_HITS = { front: 4, ranged: 4, mage: 3, elite: 10, boss: 25 }; // 預期下數地板目標（基準，實際依樓層表）
-  // 地圖01-04整體難度：曲線平滑，一圖新手打得贏但會掉血，二三圖吃力需換裝，
-  // 四圖區域王承接舊第五層守關王壓力（預期56下、半血狂暴召喚），15-20級黃/綠裝才順。
+  // 現有8層整體難度：沿用已實測壓力表；怪物等級改為每層固定1-8級，正式平衡仍待Zhang真機驗證。
   // hits=預期下數、pressure=單擊淨傷佔血盾池比例、lifestealFactor=屬性侵蝕吸血倍率、mageBuff=法師增益、aura=精英光環。
   // 困難倍率（血x1.6/傷x1.4/全抗-15%/精英詞綴1-2條）疊在此表與預期下數錨定之上。
   const MAP_BALANCE = {
@@ -443,7 +477,7 @@
          mageBuff: { cd: 1.8, shield: 90, cap: 240, duration: 5.5, melee: 1.52, ranged: 1.47 },
          aura: { damage: 1.42, slow: 0.64 } }
   };
-  function mapBalance() { return MAP_BALANCE[clamp(currentMap || 1, 1, D.openMapMax)]; }
+  function mapBalance() { return MAP_BALANCE[clamp(currentMap || 1, 1, D.openStageMax)]; }
   const ROLE_NAMES = { front: '前排', ranged: '遠程', mage: '怪物法師', elite: '精英', boss: '小王' };
   let keys = {}, joy = { x: 0, y: 0, active: false };
   let last = performance.now(), toastTimer = 0;
@@ -468,7 +502,8 @@
       if (!it) return;
       if (part.id === 'shield' && stance === 'greatsword') return;
       const tier = tierOf[it.rarity] || 0;
-      const scale = 0.7 + clamp(it.rollPct || 0, 0, 100) / 100 * 0.6; // Roll越高底材越好
+      const baseTierScale = 1 + (clamp(it.baseTier || 1, 1, 5) - 1) * 0.30; // T階每階基礎值約+30%
+      const scale = (0.7 + clamp(it.rollPct || 0, 0, 100) / 100 * 0.6) * baseTierScale; // Roll越高底材越好
       if (part.id === 'weapon') {
         if (itemKind(it) === 'greatsword') {
           b.attack += (3 + tier * 1.8) * scale; b.crit += (0.01 + tier * 0.004) * scale;
@@ -497,16 +532,17 @@
         b.crit += (0.004 + tier * 0.0025) * scale; b.mp += (1.5 + tier * 1.5) * scale; b.mfPanel += (0.4 + tier * 0.6) * scale;
       }
       (it.affixes || []).forEach((a) => {
-        if (a.name === '力量') b.str += a.value;
-        else if (a.name === '體質') b.vit += a.value;
-        else if (a.name === '暴擊') b.crit += a.value / 100;
-        else if (a.name === '吸血') b.lifesteal += a.value / 100;
-        else if (a.name === '掉寶') b.mfPanel += a.value;
-        else if (a.name === '攻速') b.attackSpeed += a.value / 100;
-        else if (a.name === '護盾') b.shield += a.value;
-        else if (a.name === '火抗') b.resistances.fire += a.value;
-        else if (a.name === '冰抗') b.resistances.ice += a.value;
-        else if (a.name === '毒抗') b.resistances.poison += a.value;
+        const v = a.value * baseTierScale;
+        if (a.name === '力量') b.str += v;
+        else if (a.name === '體質') b.vit += v;
+        else if (a.name === '暴擊') b.crit += v / 100;
+        else if (a.name === '吸血') b.lifesteal += v / 100;
+        else if (a.name === '掉寶') b.mfPanel += v;
+        else if (a.name === '攻速') b.attackSpeed += v / 100;
+        else if (a.name === '護盾') b.shield += v;
+        else if (a.name === '火抗') b.resistances.fire += v;
+        else if (a.name === '冰抗') b.resistances.ice += v;
+        else if (a.name === '毒抗') b.resistances.poison += v;
       });
       if (it.rarity !== 'white' && it.setName) b.setCounts[it.setName] = (b.setCounts[it.setName] || 0) + 1;
     });
@@ -656,6 +692,7 @@
     return S.weapon === 'greatsword' ? '#ffd36e' : '#d9e6ff';
   }
   function save(show) {
+    syncProgressionAliases();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (show) toast('已存檔到本機瀏覽器'); }
     catch (e) { toast('存檔失敗：瀏覽器不允許 localStorage'); }
   }
@@ -1279,8 +1316,8 @@
     $('mfGem').checked = S.mfGem;
     $('lootInfo').textContent = '不自動分解，全部進背包自行判斷；勾選只控制光柱顯示。面板MF ' + Math.round(d.mfPanel) +
       '（魅力＋打寶石+10），實際掉寶倍率 ' + d.mf.toFixed(2) + 'x（1+0.7ln遞減，面板100約1.49x）；密度加成進同一總池，只加數量與黃以下升階，綠紫橘閘門不突破。' +
-      '地圖定底材T階、難度定顏色上限：普通最高史詩（王紫約5%、精英約1%，橘0%），困難橘極低（王約1.5%、精英約0.3%），惡夢紫常見（王約20%、精英約15%）橘王約3%精英約0.8%，金融合不直接掉。綠套只精英/王。' + unlockProgressText() + '。屬性材料：' + [...new Map(D.maps.slice(0, D.openMapMax).map((f) => [f.element, f])).values()].map((f) => f.material + ' ' + ((S.elementMaterials || {})[f.element] || 0)).join('、') + '。套裝全色白除外：' +
-      allSetProgressText() + '。綠套碎片 ' + (S.setFragments || 0) + '/' + D.setFragmentCost + '。世界線：01-04段' + currentWorldline(1).name + '（腐敗' + segmentState(1).score + '）、05-08段' + currentWorldline(5).name + '（腐敗' + segmentState(5).score + '），材料：' + worldlineMaterialsText() + '（鐵匠兌換/洗煉）。紫/橘自動拾取，其餘走近拾取。';
+      '章節定底材T階、難度混入下一階並定顏色上限：普通純本章T階、最高紫（王約5%、精英約1%，橘0%）；困難混30%下一階、橘極低；惡夢混50%下一階、紫常見；金融合不直接掉。綠套只精英/王。' + unlockProgressText() + '。屬性材料：' + [...new Map(D.stages.slice(0, D.openStageMax).map((f) => [f.element, f])).values()].map((f) => f.material + ' ' + ((S.elementMaterials || {})[f.element] || 0)).join('、') + '。套裝全色白除外：' +
+      allSetProgressText() + '。綠套碎片 ' + (S.setFragments || 0) + '/' + D.setFragmentCost + '。世界線：第1區' + currentWorldline(1).name + '（腐敗' + segmentState(1).score + '）、第2區' + currentWorldline(5).name + '（腐敗' + segmentState(5).score + '），材料：' + worldlineMaterialsText() + '（鐵匠兌換/洗煉）。紫/橘自動拾取，其餘走近拾取。';
     $('lootList').innerHTML = S.loot.map((it, idx) =>
       '<li>' + itemLineHtml(it) + '<span class="compareText">' + itemCompareText(it, d) + '</span>' +
       '<span class="lootActions"><button type="button" class="equipBtn" data-equip="' + idx + '">穿戴（' + it.equipPartLabel + '）</button>' +
@@ -1363,7 +1400,8 @@
       const selected = d.id === selDiff;
       return '<button type="button" class="diff ' + (unlocked ? '' : 'locked') + (selected ? ' selectedCard' : '') + '" data-diff="' + d.id + '">' +
         '<b>' + d.name + (selected ? ' ●' : unlocked ? '' : ' 🔒') + '</b><small>血x' + d.hpMult + ' 傷x' + d.dmgMult +
-        '<br>全抗' + Math.round(d.resistPenalty * 100) + '% 精英詞綴' + d.eliteAffixes[0] + '-' + d.eliteAffixes[1] + '條<br>' + d.note + '</small></button>';
+        '<br>全抗' + Math.round(d.resistPenalty * 100) + '% 精英詞綴' + d.eliteAffixes[0] + '-' + d.eliteAffixes[1] + '條' +
+        '<br>下一T階混入 ' + Math.round(d.nextTierMix * 100) + '%｜最高可掉 ' + d.maxColorName + '<br>' + d.note + '</small></button>';
     }).join('');
     const densityCards = D.densities.map((d) => {
       const selected = d.id === selDensity;
@@ -1371,33 +1409,40 @@
       return '<button type="button" class="diff ' + (selected ? 'selectedCard' : '') + '" data-density="' + d.id + '">' +
         '<b>' + d.name + (selected ? ' ●' : '') + '</b><small>' + d.note + '<br>邊際遞減後經驗約+' + eff + '%，掉寶進總池</small></button>';
     }).join('');
-    const mapCards = D.maps.map((f) => {
-      const open = f.id <= D.openMapMax;
+    const stageCard = (f) => {
+      const open = f.id <= D.openStageMax;
       const unlocked = open && mapUnlocked(f.id);
       const cleared = (S.clearedMaps || []).includes(f.id);
       const hardCleared = (S.hardClearedMaps || []).includes(f.id);
       const nightmareCleared = (S.nightmareClearedMaps || []).includes(f.id);
-      const label = String(f.id).padStart(2, '0');
-      const status = !open ? '未開放（鎖定預覽）' : unlocked ? (cleared ? '已通關，可重刷' + (hardCleared ? '｜困難已通關' : '') + (nightmareCleared ? '｜惡夢已通關' : '') : '可挑戰' + (S.level < f.minLevel ? '（等級未到，進圖跳越級提示）' : '')) : '通關地圖' + String(f.id - 1).padStart(2, '0') + '解鎖';
+      const status = !open ? '鎖定預覽（美術未完成）' : unlocked ? (cleared ? '已通關，可重刷' + (hardCleared ? '｜困難已通關' : '') + (nightmareCleared ? '｜惡夢已通關' : '') : '可挑戰' + (S.level < f.monsterLevel ? '（等級未到，進圖跳越級提示）' : '')) : '通關' + stageLabel(f.id - 1) + '解鎖';
       return '<button type="button" class="diff floorCard ' + (unlocked ? '' : 'locked') + '" data-map="' + f.id + '"' +
-        (f.elementColor ? ' style="border-color:' + f.elementColor + '"' : '') + '>' +
-        '<b>地圖' + label + (cleared ? ' ✓' : unlocked ? '' : ' 🔒') + '</b><small>' + f.name + '<br>怪物 Lv' + f.minLevel + '～' + f.maxLevel + '｜T' + f.tier + '底材' +
+        ' style="border-color:' + f.elementColor + '">' +
+        '<b>' + stageLabel(f.id) + (cleared ? ' ✓' : unlocked ? '' : ' 🔒') + '</b><small>' + f.name +
+        '<br>' + dropInfoText(f.id, selDiff) +
         (f.bossName ? '<br>' + f.bossName : '') +
-        (open ? '<br><span style="color:' + f.elementColor + '">' + f.elementName + '屬性怪</span>・掉' + f.material : '') +
-        '<br>' + status + (f.note ? '<br>' + f.note : '') + '</small></button>';
+        '<br><span style="color:' + f.elementColor + '">' + f.elementName + '屬性怪</span>・掉' + f.material +
+        '<br>' + status + '<br>' + f.note + '</small></button>';
+    };
+    const mapCards = D.chapters.map((chapter) => {
+      const regions = D.regions.filter((r) => r.chapterId === chapter.id);
+      return '<section class="chapterBlock"><h4>' + chapter.name + '｜怪物 Lv' + chapter.levelRange[0] + '-' + chapter.levelRange[1] + '｜T' + chapter.tier + '底材</h4>' +
+        regions.map((region) => '<h5>第' + region.id + '區・' + region.name + '｜怪物 Lv' + region.levelRange[0] + '-' + region.levelRange[1] +
+          (region.open ? '｜目前可玩' : '｜鎖定預覽') + '</h5><div class="diffGrid mapGrid">' +
+          D.stages.filter((f) => f.regionId === region.id).map(stageCard).join('') + '</div>').join('') + '</section>';
     }).join('');
-    showModal('<h2>傳送商人・地圖矩陣（混合模式）</h2>' +
-      '<p>20張核心地圖每5級一張（1-100級），原型開放地圖01-08，09-20鎖定預覽。通關04後05可直接挑戰，等級未到跳越級提示、同意就進。先選難度與密度，再點地圖進圖。越級提示：等級未到建議下限會先告知怪物強度與戰力參考（目前戰力指數／下一圖建議區間／足夠・吃力・危險評級），同意才進；同圖同難度確認過不再跳。</p>' +
-      '<p>' + unlockProgressText() + '</p><p>等級懲罰：等級低於地圖下限超過1級起，每級造成傷害-4%（上限-85%）、承受傷害+5%（上限+150%）。</p>' + worldlineBarHtml(1) + worldlineBarHtml(5) +
+    showModal('<h2>傳送商人・25區×4層</h2>' +
+      '<p>正式版基礎：25區×每區4層＝100層，第1區怪物1-4級至第25區97-100級，每層全部同等級怪。每5區一章，章節決定T1-T5底材。目前可玩第1-2區共8層（沿用現有場景），第9-100層為鎖定預覽，美術未完成。先選難度與密度，再點層數進圖；等級未到跳越級提示，同意就進。</p>' +
+      '<p>' + unlockProgressText() + '</p><p>等級懲罰：等級低於怪物等級超過1級起，每級造成傷害-4%（上限-85%）、承受傷害+5%（上限+150%）。</p>' + worldlineBarHtml(1) + worldlineBarHtml(5) +
       '<h3>難度（風險層）</h3><div class="diffGrid">' + diffCards + '</div>' +
       '<h3>密度</h3><div class="diffGrid">' + densityCards + '</div>' +
-      '<h3>選擇地圖</h3><div class="diffGrid mapGrid">' + mapCards + '</div>' +
-      '<p class="muted">地圖決定底材T階、難度決定顏色上限：普通最高史詩紫、傳奇0%；困難橘極低；惡夢血x2.5傷x1.9全抗-30%精英2詞綴，紫常見、橘高於困難低於地獄。密度加成進邊際遞減池不破閘門，無離線掛機。怪物法師躲後排放群體增益，先切後排。</p>',
+      '<h3>選擇區域與層數</h3>' + mapCards +
+      '<p class="muted">章節決定底材T階；難度混入下一階（困難30%、惡夢50%、地獄70%、混亂90%）並決定顏色上限：普通最高紫、橘0%；困難以上才掉橘；金靠融合不直接掉。密度加成進邊際遞減池不破閘門，無離線掛機。怪物法師躲後排放群體增益，先切後排。</p>',
       '<button id="closeModal" type="button" class="modalBigBtn">回村莊</button>');
     document.querySelectorAll('[data-diff]').forEach((btn) => btn.addEventListener('click', () => {
       const d = difficultyData(btn.dataset.diff);
-      if (d.id === 'hard' && !S.hardUnlocked) { toast('困難尚未解鎖：先打贏04圖區域王處刑者戈爾'); return; }
-      if (d.id === 'nightmare' && !S.nightmareUnlocked) { toast('惡夢尚未解鎖：先打贏08圖區域王墮落主教馬拉基'); return; }
+      if (d.id === 'hard' && !S.hardUnlocked) { toast('困難尚未解鎖：先打贏第1區IV區域王處刑者戈爾'); return; }
+      if (d.id === 'nightmare' && !S.nightmareUnlocked) { toast('惡夢尚未解鎖：先打贏第2區IV區域王墮落主教馬拉基'); return; }
       if (!difficultyUnlocked(d.id)) { toast(d.name + '原型未開放：' + d.note); return; }
       S.selectedDifficulty = d.id; save(false); showTeleport();
     }));
@@ -1406,8 +1451,8 @@
     }));
     document.querySelectorAll('[data-map]').forEach((btn) => btn.addEventListener('click', () => {
       const mapId = Number(btn.dataset.map);
-      if (mapId > D.openMapMax) { toast('地圖' + String(mapId).padStart(2, '0') + '未開放（鎖定預覽），不可進入'); return; }
-      if (!mapUnlocked(mapId)) { toast('地圖' + String(mapId).padStart(2, '0') + '尚未解鎖：先通關地圖' + String(mapId - 1).padStart(2, '0')); return; }
+      if (mapId > D.openStageMax) { toast(stageLabel(mapId) + '未開放（鎖定預覽），不可進入'); return; }
+      if (!mapUnlocked(mapId)) { toast(stageLabel(mapId) + '尚未解鎖：先通關' + stageLabel(mapId - 1)); return; }
       requestEnterMap(mapId, S.selectedDifficulty, S.selectedDensity, 'teleport');
     }));
     $('closeModal').addEventListener('click', hideModal);
@@ -1418,11 +1463,11 @@
       const ab = applyWorldlineShift('abandon', currentMap, currentDifficulty, currentDensity);
       log('放棄本輪：世界線腐敗 ' + ab.from + '→' + ab.to + '（' + ab.lineAfter.name + '）');
     }
-    currentMap = clamp(mapId || currentMap || 1, 1, D.openMapMax);
+    currentMap = clamp(mapId || currentMap || 1, 1, D.openStageMax);
     currentDifficulty = resolveDifficulty(difficultyId);
     currentDensity = densityData(densityId || S.selectedDensity).id;
     S.selectedDifficulty = currentDifficulty; S.selectedDensity = currentDensity;
-    if (!mapUnlocked(currentMap)) { toast('地圖' + String(currentMap).padStart(2, '0') + '尚未解鎖'); showTeleport(); return; }
+    if (!mapUnlocked(currentMap)) { toast(stageLabel(currentMap) + '尚未解鎖'); showTeleport(); return; }
     inMap = true; wave = 0; mapLoot = []; mapKills = 0; mapHitStats = {}; mapElementMaterials = 0; mapWorldlineMaterials = 0; lastWorldlineShift = null;
     mapAdaptation = computeAdaptation();
     monsters = []; projectiles = []; drops = []; effects = [];
@@ -1430,11 +1475,11 @@
     const d = derived(); player.hp = Math.max(player.hp, d.maxHp * 0.85); player.mp = d.maxMp; player.shield = d.maxShield;
     spawnWave(); refreshUI(); save(false);
     const f = mapData(); const diff = difficultyData(); const dens = densityData();
-    log('傳送進' + diff.name + '地圖' + String(f.id).padStart(2, '0') + ' ' + f.name + '・' + dens.name + '（怪物 Lv' + f.minLevel + '～' + f.maxLevel + '，T' + f.tier + '底材，' + f.elementName + '屬性，' +
+    log('傳送進' + diff.name + stageLabel(f.id) + ' ' + f.name + '・' + dens.name + '（' + dropInfoText(f.id, currentDifficulty) + '，' + f.elementName + '屬性，' +
       currentWorldline().name + '腐敗' + segmentState().score + '，' + elementMemoryText() + '）' +
       '｜難度血x' + diff.hpMult + ' 傷x' + diff.dmgMult + ' 全抗' + Math.round(diff.resistPenalty * 100) + '% 精英詞綴' + diff.eliteAffixes[0] + '-' + diff.eliteAffixes[1] + '條' +
       '｜適應倍率 血x' + mapAdaptation.hp.toFixed(2) + ' 攻x' + mapAdaptation.atk.toFixed(2) + ' 防x' + mapAdaptation.def.toFixed(2) +
-      '｜預期下數（含難度血倍率）前排約' + (targetHitsFor('front', f.maxLevel - 3) * diff.hpMult).toFixed(1) + '下 精英約' + (targetHitsFor('elite', f.maxLevel - 1) * diff.hpMult).toFixed(1) + '下 ' + (f.bossName || '小王') + '約' + (targetHitsFor('boss', f.maxLevel) * diff.hpMult).toFixed(1) + '下');
+      '｜預期下數（含難度血倍率）前排約' + (targetHitsFor('front', f.monsterLevel) * diff.hpMult).toFixed(1) + '下 精英約' + (targetHitsFor('elite', f.monsterLevel) * diff.hpMult).toFixed(1) + '下 ' + (f.bossName || '小王') + '約' + (targetHitsFor('boss', f.monsterLevel) * diff.hpMult).toFixed(1) + '下');
   }
   function totalWaves() { return 3; }
   function spawnWave() {
@@ -1467,16 +1512,12 @@
     const ad = mapAdaptation || computeAdaptation(); const rl = resistLabel(); const f = mapData();
     const diff = difficultyData(); const dens = densityData();
     const lp = levelPenalty();
-    objective('地圖' + String(f.id).padStart(2, '0') + ' ' + f.name + '・' + diff.name + '・' + dens.name + ' 第' + wave + '/' + totalWaves() + '波｜' + wl.name + ' 腐敗' + segmentState().score + '｜Lv' + f.minLevel + '~' + f.maxLevel + (lp.active ? '｜等級懲罰 輸出-' + lp.outPct + '% 承傷+' + lp.inPct + '%' : '') + (rl ? '｜怪已' + rl : '') + '｜先殺法師');
+    objective(stageLabel(f.id) + ' ' + f.name + '・' + diff.name + '・' + dens.name + ' 第' + wave + '/' + totalWaves() + '波｜' + wl.name + ' 腐敗' + segmentState().score + '｜' + dropInfoText(f.id, currentDifficulty) + (lp.active ? '｜等級懲罰 輸出-' + lp.outPct + '% 承傷+' + lp.inPct + '%' : '') + (rl ? '｜怪已' + rl : '') + '｜先殺法師');
     toast(wave === totalWaves() && f.bossName ? f.bossName + '與群落出現' : '第 ' + wave + ' 波群落出現');
   }
   function monsterLevelFor(role) {
-    // 地圖等級帶：01圖1-5、02圖6-10、03圖11-15、04圖16-20（區域王Lv20）。
-    const f = mapData();
-    if (role === 'boss') return f.maxLevel;
-    if (role === 'elite') return f.maxLevel - 1;
-    if (role === 'mage') return Math.min(f.maxLevel - 2, f.minLevel + wave);
-    return Math.min(f.maxLevel - 2, f.minLevel + wave - 1);
+    // 25區×4層：每一層全部同等級怪，精英與王同級但血量、詞綴與招式更強。
+    return mapData().monsterLevel;
   }
   function spawnMonster(role, i) {
     const f = mapData();
@@ -1484,7 +1525,7 @@
     const xpUnit = 20 + level * 2; // 經驗隨怪物等級走；階級倍率小怪1x、精英3x、首領8x
     const scale = 1 + (level - 1) * 0.16;
     const atkScale = 1 + (level - 1) * 0.12;
-    // 每圖主題族群（05-08新段）：名稱與組成主題不同，不四圖共用同一族群。
+    // 現有場景主題族群（第2區I-IV）：名稱與組成主題不同。
     const themeNames = {
       5: { front: '腐化樹精', ranged: '荊棘弓手', mage: '霧語祭司', elite: '荊棘守衛精英', boss: '小王・荊棘母樹' },
       6: { front: '巢穴蛛群', ranged: '毒液噴吐者', mage: '織網者', elite: '女王禁衛精英', boss: '小王・育母蜘蛛' },
@@ -1544,7 +1585,7 @@
     if (affixNames.includes('高防')) base.def *= 1 + 0.3 * adaptScale;
     if (affixNames.includes(D.adaptWeakType)) { base.speed *= 0.65; base.atk *= 0.85; }
     if (wl.id === 'ruins' && role === 'front') { base.name = '遺物守衛'; base.def *= 1.25; }
-    if (currentMap === 7 && role === 'elite') { base.def *= 1.15; base.hp *= 1.12; } // 07圖精英自帶基礎光環（光環減速另計）
+    if (currentMap === 7 && role === 'elite') { base.def *= 1.15; base.hp *= 1.12; } // 第2區III精英自帶基礎光環（光環減速另計）
     if (wl.id === 'chaosline' && Math.random() < 0.3) base.name = '變異' + base.name;
     const back = role === 'mage' || role === 'ranged';
     const ad = mapAdaptation || computeAdaptation();
@@ -1738,6 +1779,7 @@
       orange: '核心傳奇特效・套裝共鳴',
       gold: '神話祝福（融合）・套裝共鳴'
     }[rarity.id];
+    const dropTier = inMap ? rollDropTier() : 1;
     const item = {
       rarity: rarity.id, rarityName: rarity.name, color: rarity.color,
       setName: rarity.id === 'white' ? undefined : setNameOf(rarity.id),
@@ -1748,9 +1790,9 @@
       name: rarity.id === 'white' ? baseName : setNameOf(rarity.id) + '・' + baseName,
       affixes, rollPct,
       affix: special + (source ? '・' + source : ''),
-      materialValue: rarity.id === 'white' ? 2 + Math.floor(rollPct / 34) : undefined,
-      baseTier: inMap ? mapData().tier : 1, // 地圖決定底材T階，低圖高難度不掉高T
-      value: rarity.value
+      materialValue: rarity.id === 'white' ? (2 + Math.floor(rollPct / 34)) * dropTier : undefined,
+      baseTier: dropTier, // 章節定T階，難度依30/50/70/90%混入下一階
+      value: Math.round(rarity.value * (1 + (dropTier - 1) * 0.30))
     };
     return normalizeItem(item); // 戒指耳環進背包為左右任一，穿戴時自動選邊
   }
@@ -1776,12 +1818,25 @@
     }
   }
   function rollRarity(m, capYellow) {
-    // 七色順序：白、綠、藍、黃、紫、橘、金。地圖定底材T階、難度定顏色上限：
-    // 普通最高史詩紫（王約5%、精英約1%）、橘0%；困難橘極低（王約1.5%、精英約0.3%）、紫提高；金永不直接掉。
-    // 打寶總池（面板MF+密度）只升階黃以下，綠紫橘權重不加成，閘門不突破。
+    // 七色順序：白、綠、藍、黃、紫、橘、金。章節定底材T階、難度混下一階並定顏色上限：
+    // 普通最高紫、橘0%；困難以上才掉橘；金永不直接掉。MF只升階黃以下，不突破閘門。
     const hard = currentDifficulty === 'hard';
     const nightmare = currentDifficulty === 'nightmare';
-    const table = nightmare ? {
+    const hell = currentDifficulty === 'hell';
+    const chaos = currentDifficulty === 'chaos';
+    const table = chaos ? {
+      front:  [34, 0, 28, 35, 2.8, 0.2, 0],
+      ranged: [34, 0, 28, 35, 2.8, 0.2, 0],
+      mage:   [24, 0, 28, 40, 7.5, 0.5, 0],
+      elite:  [5, 4, 18, 48, 22, 3, 0],
+      boss:   [0, 8, 8, 46, 30, 8, 0]
+    } : hell ? {
+      front:  [40, 0, 29, 29, 1.8, 0.2, 0],
+      ranged: [40, 0, 29, 29, 1.8, 0.2, 0],
+      mage:   [28, 0, 30, 37, 4.7, 0.3, 0],
+      elite:  [8, 3.5, 21, 47.5, 18, 2, 0],
+      boss:   [0, 8, 11, 51, 25, 5, 0]
+    } : nightmare ? {
       front:  [46, 0, 29, 24.5, 0.5, 0, 0],
       ranged: [46, 0, 29, 24.5, 0.5, 0, 0],
       mage:   [32, 0, 32, 33, 3, 0, 0],
@@ -1806,6 +1861,8 @@
     weights[2] *= Math.sqrt(mf);   // 藍小幅升階
     weights[3] *= mf;              // 黃升階上限到此為止
     if (capYellow) { weights[1] = 0; weights[4] = 0; weights[5] = 0; weights[6] = 0; }
+    if (currentDifficulty === 'normal') weights[5] = 0; // 普通橘0%硬閘門
+    weights[6] = 0; // 金永遠不直接掉，只能融合
     const total = weights.reduce((x, y) => x + y, 0); let roll = Math.random() * total;
     for (let i = 0; i < weights.length; i++) { roll -= weights[i]; if (roll <= 0) return D.rarities[i]; }
     return D.rarities[0];
@@ -2050,14 +2107,15 @@
         if (!S.nightmareClearedMaps.includes(finishedMap)) S.nightmareClearedMaps.push(finishedMap);
       }
       const msgs = [];
-      if (finishedMap < D.openMapMax) {
-        const before = S.unlockedMap || 1;
-        S.unlockedMap = clamp(Math.max(before, finishedMap + 1), 1, D.openMapMax);
-        msgs.push(S.unlockedMap > before
-          ? '已解鎖地圖' + String(S.unlockedMap).padStart(2, '0') + '「' + mapData(S.unlockedMap).name + '」，可直接前往挑戰（等級未到跳越級提示）。'
-          : '地圖' + String(finishedMap + 1).padStart(2, '0') + '已解鎖，可前往挑戰或重刷本圖。');
+      if (finishedMap < D.openStageMax) {
+        const before = S.unlockedStage || S.unlockedMap || 1;
+        S.unlockedStage = clamp(Math.max(before, finishedMap + 1), 1, D.openStageMax);
+        S.unlockedMap = S.unlockedStage;
+        msgs.push(S.unlockedStage > before
+          ? '已解鎖' + stageLabel(S.unlockedStage) + '「' + mapData(S.unlockedStage).name + '」，可直接前往挑戰（等級未到跳越級提示）。'
+          : stageLabel(finishedMap + 1) + '已解鎖，可前往挑戰或重刷本層。');
       } else {
-        msgs.push('地圖09-20原型未開放，可重刷本圖或換難度拚掉落。');
+        msgs.push('第9-100層目前鎖定預覽（美術未完成），可重刷本層或換難度拚掉落。');
       }
       if (finishedMap === 4 && !S.hardUnlocked) {
         S.hardUnlocked = true;
@@ -2067,7 +2125,7 @@
         S.nightmareUnlocked = true;
         msgs.push('區域王墮落主教馬拉基擊敗，惡夢風險層已解鎖（血x2.5 傷x1.9 全抗-30% 精英詞綴2條，紫常見、橘高於困難低於地獄）。');
       }
-      if (finishedMap === 7) msgs.push('35級副職業門檻提示：原型尚未實作副職業，不假裝開放。');
+      if (S.level >= 35) msgs.push('35級副職業門檻已達：原型尚未實作副職業，不假裝開放。');
       unlockMsg = msgs.join('');
     } else { S.deaths++; unlockMsg = '未通關，不解鎖下一圖；已解鎖地圖保留。'; }
     // 世界線推移與段落元素記憶（每場結算一次）
@@ -2078,7 +2136,7 @@
       segMem[el] = clamp((segMem[el] || 0) + (usedEls.includes(el) ? 0.02 : -0.015), 0, 0.35);
     });
     const wlLine = currentWorldline(finishedMap);
-    const wlHtml = '<h3>世界線演化（地圖' + String(Math.floor((finishedMap - 1) / 4) * 4 + 1).padStart(2, '0') + '-' + String(Math.ceil(finishedMap / 4) * 4).padStart(2, '0') + '段）</h3><p>本場推移：腐敗分數 ' + wlShift.from + '→' + wlShift.to +
+    const wlHtml = '<h3>世界線演化（第' + f.regionId + '區「' + f.regionName + '」）</h3><p>本場推移：腐敗分數 ' + wlShift.from + '→' + wlShift.to +
       '（' + (wlShift.effective > 0 ? '+' : '') + wlShift.effective + '，raw ' + wlShift.raw + 'x慣性' + wlShift.factor + '）；' +
       wlShift.lineBefore.name + (wlShift.lineAfter.id !== wlShift.lineBefore.id ? ' → <b style="color:' + wlLine.color + '">' + wlLine.name + '</b>' : '（維持）') +
       '。本輪' + wlLine.materialName + ' +' + mapWorldlineMaterials + '（累計 ' + ((S.worldlineMaterials || {})[wlLine.material] || 0) + '，鐵匠兌換/洗煉可用）。' +
@@ -2110,16 +2168,16 @@
     const lootHtml = mapLoot.length
       ? mapLoot.map((it) => '<div>' + itemLineHtml(it) + '</div>').join('')
       : '<div class="muted">本輪沒有裝備掉落。</div>';
-    const nextMapBtn = cleared && finishedMap < D.maps.length
+    const nextMapBtn = cleared && finishedMap < D.stages.length
       ? '<button id="reportNext" type="button" class="modalBigBtn">' +
-        (finishedMap < D.openMapMax ? '前往地圖' + String(finishedMap + 1).padStart(2, '0') : '查看地圖' + String(finishedMap + 1).padStart(2, '0') + '（未開放）') + '</button>' : '';
-    showModal('<h2>戰鬥結算報告・' + diff.name + '地圖' + String(finishedMap).padStart(2, '0') + '・' + dens.name + '</h2><p>' + f.name + '（' + f.elementName + '屬性，怪物 Lv' + f.minLevel + '～' + f.maxLevel + '，T' + f.tier + '底材；難度血x' + diff.hpMult + ' 傷x' + diff.dmgMult + ' 全抗' + Math.round(diff.resistPenalty * 100) + '%）' +
+        (finishedMap < D.openStageMax ? '前往' + stageLabel(finishedMap + 1) : '查看' + stageLabel(finishedMap + 1) + '（未開放）') + '</button>' : '';
+    showModal('<h2>戰鬥結算報告・' + diff.name + stageLabel(finishedMap) + '・' + dens.name + '</h2><p>' + f.name + '（' + f.elementName + '屬性，' + dropInfoText(finishedMap, currentDifficulty) + '；難度血x' + diff.hpMult + ' 傷x' + diff.dmgMult + ' 全抗' + Math.round(diff.resistPenalty * 100) + '%）' +
       (cleared ? '通關成功。' : '你倒下了，回村休整。掉落保留，不扣經驗（原型規則）。') + unlockMsg + '</p>' +
       '<p>' + unlockProgressText() + '</p><p>' + levelPenaltyText(finishedMap) + '（本場全程生效；經驗照安全帶衰減，無額外經驗懲罰）</p>' +
       '<p>擊殺 ' + mapKills + '｜怪物法師擊殺累計 ' + S.mageKills + '｜裂地斬熟練 ' + S.skillCasts + ' 次｜金幣 ' + S.coins + '｜鍛造材料 ' + S.materials +
       '｜本輪' + f.material + ' +' + mapElementMaterials + '（累計 ' + ((S.elementMaterials || {})[f.element] || 0) + '）</p>' +
       '<h3>本輪戰利品（全部進背包，未自動分解）</h3><p>' + allSetProgressText() + '<br>' + setProgressText() + '</p><div class="reportLoot">' + lootHtml + '</div>' + hitHtml + wlHtml + '<p>' + evo + '</p>',
-      '<button id="reportVillage" type="button" class="primary modalBigBtn">回村莊</button><button id="reportAgain" type="button" class="modalBigBtn">再刷地圖0' + finishedMap + '</button>' + nextMapBtn);
+      '<button id="reportVillage" type="button" class="primary modalBigBtn">回村莊</button><button id="reportAgain" type="button" class="modalBigBtn">再刷' + stageLabel(finishedMap) + '</button>' + nextMapBtn);
     monsters = []; projectiles = []; drops = []; player.elementT = {};
     resetPlayer(true); objective('村莊：傳送選圖｜鐵匠處理白胚子｜寶石面板換1帶4');
     if ($('wlPurify')) {
@@ -2137,7 +2195,7 @@
     $('reportVillage').addEventListener('click', hideModal);
     $('reportAgain').addEventListener('click', () => { hideModal(); startMap(finishedMap, currentDifficulty, currentDensity); });
     if ($('reportNext')) $('reportNext').addEventListener('click', () => {
-      if (finishedMap >= D.openMapMax) showNextMapUnopened(finishedMap, currentDifficulty, currentDensity);
+      if (finishedMap >= D.openStageMax) showNextMapUnopened(finishedMap, currentDifficulty, currentDensity);
       else requestEnterMap(finishedMap + 1, currentDifficulty, currentDensity, 'settlement', finishedMap);
     });
     save(false); refreshUI();
@@ -2283,7 +2341,7 @@
   }
   function seeded(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function drawThemedBackground(mapId) {
-    // 05-08每圖一張主題程序場景（不四圖共用同一張地牢圖），世界座標繪製、鏡頭跟隨。
+    // 第2區I-IV每層一張主題程序場景，世界座標繪製、鏡頭跟隨。
     const themes = {
       5: { sky: ['#101a14', '#1c2b1e', '#0a120c'], ground: '#22301f', accent: '#62e66f' },
       6: { sky: ['#14101c', '#241a30', '#0c0912'], ground: '#2a2133', accent: '#c792ff' },
@@ -2977,7 +3035,7 @@
   $('resetBtn').addEventListener('click', () => {
     if (!confirm('確定刪除本機測試存檔並重新創角？')) return;
     localStorage.removeItem(SAVE_KEY); S = defaultState(); monsters = []; drops = []; inMap = false; auto = false;
-    buildSupportUI(); buildLootFilterUI(); refreshUI(); objective('先創角，再找傳送商人選地圖01-08、難度與密度。'); showCreate();
+    buildSupportUI(); buildLootFilterUI(); refreshUI(); objective('先創角，再找傳送商人選第1-2區共8層、難度與密度；第9-100層鎖定預覽。'); showCreate();
   });
   $('buyPotionBtn').addEventListener('click', () => {
     if (S.coins < 40) { toast('金幣不足，需要 40'); return; }
@@ -3002,6 +3060,6 @@
   buildSupportUI(); buildLootFilterUI(); resetPlayer(true); refreshUI();
   if (S.created) objective('村莊：傳送選圖｜鐵匠分解/打造/洗煉');
   else showCreate();
-  log('原型載入：單人騎士、地圖矩陣01-08、困難/惡夢風險層、初/中/高密度、群落五角色、1帶4。' + unlockProgressText());
+  log('正式版基礎載入：單人騎士、25區×4層資料（目前可玩第1-2區8層）、困難/惡夢風險層、初/中/高密度、群落五角色、1帶4。' + unlockProgressText());
   requestAnimationFrame(loop);
 })();

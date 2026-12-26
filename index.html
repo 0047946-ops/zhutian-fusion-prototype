@@ -8,13 +8,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0d12">
 <link rel="manifest" href="manifest.json">
-<title>融合版單人騎士測試原型</title>
+<title>融合版單人騎士・正式版基礎測試</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
   <header id="hud">
-    <div class="brand"><strong>融合版</strong><span>單人騎士測試雛形</span></div>
+    <div class="brand"><strong>融合版</strong><span>單人騎士・正式版基礎測試</span></div>
     <div class="bars">
       <div class="bar hp"><i id="hpFill"></i><b id="hpText">HP</b></div>
       <div class="bar mp"><i id="mpFill"></i><b id="mpText">MP</b></div>
@@ -29,7 +29,7 @@
   <main id="layout">
     <section id="stageWrap">
       <canvas id="game" width="960" height="540" aria-label="橫版戰鬥畫面"></canvas>
-      <div id="objective">先創角，再找傳送商人選地圖01-08、難度、密度與世界線。通關04後05可進，等級未到跳越級提示。</div>
+      <div id="objective">先創角，再找傳送商人選第1-2區共8層、難度、密度與世界線。第9-100層鎖定預覽，等級未到跳越級提示。</div>
       <canvas id="minimap" width="150" height="104" aria-label="小地圖"></canvas>
       <div id="eliteBar" class="hidden"><div id="eliteName">精英</div><div class="eliteTrack"><i id="eliteFill"></i><b id="elitePct"></b></div></div>
       <div id="toast" aria-live="polite"></div>
@@ -119,7 +119,7 @@
         <h2>戰利品／背包（點穿戴換裝）</h2>
         <p class="muted">光柱顯示勾選（七色，只控制光柱、不分解）：</p>
         <div id="lootFilterColors" class="filterColors"></div>
-        <p class="muted">不自動分解，全部拾取進背包，玩家自行判斷。地圖矩陣01-08開放、09-20鎖定預覽；地圖定底材T階（05-08為T2）、難度定顏色上限：普通最高史詩（王紫約5%、橘0%），困難（打贏04圖區域王解鎖）橘極低，惡夢（打贏08圖區域王解鎖，血x2.5傷x1.9全抗-30%）紫常見、橘高於困難低於地獄；金神話靠融合，不直接掉。各圖掉火／冰／毒／雷／暗屬性材料。35級副職業門檻原型未實作。白胚子是鐵匠材料，藍綠滿Roll也是極品。負詞綴是取捨：紅字標示、面板實際扣除，最多1條且幅度小，白胚子不帶。</p>
+        <p class="muted">不自動分解，全部拾取進背包，玩家自行判斷。25區×4層＝100層，目前可玩第1-2區共8層，第9-100層鎖定預覽；每5區一章決定T1-T5底材，難度混入下一階（困難30%、惡夢50%、地獄70%、混亂90%）並決定顏色上限：普通最高紫（王約5%、橘0%），困難以上才掉橘；金神話靠融合，不直接掉。各區掉對應屬性材料。35級副職業門檻尚未實作。白胚子是鐵匠材料，藍綠滿Roll也是極品。負詞綴是取捨：紅字標示、面板實際扣除，最多1條且幅度小，白胚子不帶。</p>
         <label class="check"><input id="mfGem" type="checkbox"> 鑲打寶石（面板掉寶 +10，邊際遞減，佔洞概念）</label>
         <div id="lootInfo" class="muted"></div>
         <ul id="lootList"></ul>
@@ -131,7 +131,7 @@
         <button id="blacksmithBtn" type="button">找鐵匠（分解白胚子／打造／洗煉）</button>
         <button id="saveBtn" type="button">手動存檔</button>
         <button id="resetBtn" type="button" class="danger">刪除存檔重創</button>
-        <p class="muted">測試雛形：無離線掛機、無組隊、無四職業完整版；只驗證群落戰術、1帶4與掉落。</p>
+        <p class="muted">正式版基礎測試：目前可玩第1-2區共8層；無離線掛機、無組隊、無四職業完整版，不假裝100層美術完成。</p>
       </section>
       <section class="card"><h2>戰鬥紀錄</h2><div id="log"></div></section>
     </aside>
