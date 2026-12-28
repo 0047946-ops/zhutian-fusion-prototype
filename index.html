@@ -327,8 +327,8 @@
   <!-- Top-Right Minimap -->
   <div class="tr-hud">
     <div class="minimap-card">
-      <div class="minimap-title"><span id="uiMapTitle">命令要塞</span><button type="button" id="btnEye" title="組隊房間" style="background:none;border:none;color:#9ce3ff;font-size:15px;cursor:pointer">👁</button><span class="diff-badge" id="uiDiffTitle">普通</span></div>
-      <canvas id="minimapCanvas" width="132" height="84"></canvas>
+      <div class="minimap-title"><span id="uiMapTitle">命令要塞</span><button type="button" id="btnEye" title="組隊房間" style="background:none;border:none;color:#9ce3ff;font-size:15px;cursor:pointer">👁</button><button type="button" id="btnMiniZoom" title="小地圖放大/縮小" style="background:none;border:none;color:#ffe394;font-size:13px;cursor:pointer">🔍</button><span class="diff-badge" id="uiDiffTitle">普通</span></div>
+      <canvas id="minimapCanvas" width="132" height="84" title="點擊縮放小地圖" style="cursor:pointer"></canvas>
     </div>
   </div>
 
@@ -758,7 +758,7 @@
   let vw = 900, vh = 600, scale = 1, ox = 0, oy = 0, gTime = 0, lastT = 0, shake = 0, spawnT = 1.8, zoomPunch = 0, ghostCd = 0;
   const lightCanvas = document.createElement('canvas'); lightCanvas.width = 480; lightCanvas.height = 300;
   const lCtx = lightCanvas.getContext('2d');
-  const BIOME_DARK = { village:'rgba(22,16,12,0.34)', graveyard:'rgba(10,18,16,0.56)', crypt:'rgba(8,7,15,0.52)', swamp:'rgba(8,20,11,0.58)', lava:'rgba(28,9,5,0.50)', frost:'rgba(10,20,32,0.48)', abyss:'rgba(16,6,26,0.55)' };
+  const BIOME_DARK = { village:'rgba(24,32,20,0.05)', graveyard:'rgba(10,18,16,0.56)', crypt:'rgba(8,7,15,0.52)', swamp:'rgba(8,20,11,0.58)', lava:'rgba(28,9,5,0.50)', frost:'rgba(10,20,32,0.48)', abyss:'rgba(16,6,26,0.55)' };
   const BIOME_RAY = { village:'rgba(255,205,130,0.08)', graveyard:'rgba(145,210,185,0.07)', crypt:'rgba(155,170,255,0.07)', swamp:'rgba(110,230,125,0.07)', lava:'rgba(255,120,55,0.085)', frost:'rgba(160,225,255,0.09)', abyss:'rgba(195,110,255,0.085)' };
   const BIOME_MOTE = { village:'#ffb36b', graveyard:'#b9d4c9', crypt:'#9aa6c9', swamp:'#7de38b', lava:'#ff7a3b', frost:'#a8e2ff', abyss:'#c785ff' };
   const mistBanks = Array.from({length:7},(_,i)=>({x:i*420,y:180+(i%3)*260,r:220+(i%2)*90,ph:i*1.1}));
@@ -1029,6 +1029,89 @@
     updateHud();
   }
 
+  // AnimA 命令要塞村莊：草地＋石板廣場/路徑＋帳篷柵欄＋傳送石柱＋NPC攤位分散
+  let miniZoom=1, miniBig=false;
+  const villageDecor=(()=>{let seed=1234567;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+    const patches=[],tufts=[],trees=[];
+    for(let i=0;i<130;i++)patches.push({x:rnd()*ARENA_W,y:rnd()*ARENA_H,r:40+rnd()*130,d:rnd()});
+    for(let i=0;i<260;i++)tufts.push({x:rnd()*ARENA_W,y:rnd()*ARENA_H,h:8+rnd()*10});
+    [[240,300],[420,1240],[2320,320],[2260,1180],[760,240],[1820,1260],[300,760],[2280,760]].forEach(([x,y])=>trees.push({x,y,r:52+rnd()*26}));
+    return {patches,tufts,trees};})();
+  function drawVillage(){
+    const g=ctx.createLinearGradient(0,0,0,ARENA_H);g.addColorStop(0,'#7fa35e');g.addColorStop(0.55,'#6d9150');g.addColorStop(1,'#5c7f45');
+    ctx.fillStyle=g;ctx.fillRect(0,0,ARENA_W,ARENA_H);
+    villageDecor.patches.forEach(p=>{ctx.fillStyle=p.d>0.5?'rgba(130,165,92,0.4)':'rgba(58,86,44,0.42)';ctx.beginPath();ctx.ellipse(p.x,p.y,p.r,p.r*0.55,0,0,Math.PI*2);ctx.fill();});
+    // 石板路：傳送石柱通往各NPC
+    const wp=TOWN_NPCS.find(n=>n.id==='wp');
+    ctx.lineCap='round';
+    TOWN_NPCS.forEach(n=>{if(n.id==='wp')return;ctx.strokeStyle='#a08d6b';ctx.lineWidth=40;ctx.beginPath();ctx.moveTo(wp.x,wp.y+30);ctx.quadraticCurveTo((wp.x+n.x)/2,(wp.y+n.y)/2+40,n.x,n.y+26);ctx.stroke();
+      ctx.strokeStyle='rgba(90,80,64,0.8)';ctx.lineWidth=3;ctx.setLineDash([26,20]);ctx.beginPath();ctx.moveTo(wp.x,wp.y+30);ctx.quadraticCurveTo((wp.x+n.x)/2,(wp.y+n.y)/2+40,n.x,n.y+26);ctx.stroke();ctx.setLineDash([]);});
+    // 中央石板廣場
+    ctx.save();ctx.beginPath();ctx.ellipse(wp.x,wp.y+34,270,155,0,0,Math.PI*2);ctx.clip();
+    ctx.fillStyle='#a5947c';ctx.fillRect(wp.x-280,wp.y-130,560,330);
+    ctx.strokeStyle='rgba(52,46,38,0.65)';ctx.lineWidth=3;
+    for(let x=wp.x-340;x<wp.x+340;x+=68){ctx.beginPath();ctx.moveTo(x,wp.y-160);ctx.lineTo(x-30,wp.y+230);ctx.stroke();}
+    for(let y=wp.y-150;y<wp.y+230;y+=46){ctx.beginPath();ctx.moveTo(wp.x-340,y);ctx.lineTo(wp.x+340,y);ctx.stroke();}
+    ctx.restore();ctx.strokeStyle='#5d5344';ctx.lineWidth=6;ctx.beginPath();ctx.ellipse(wp.x,wp.y+34,270,155,0,0,Math.PI*2);ctx.stroke();
+    // 草叢
+    ctx.strokeStyle='rgba(120,165,84,0.75)';ctx.lineWidth=2.4;
+    villageDecor.tufts.forEach(t=>{ctx.beginPath();ctx.moveTo(t.x,t.y);ctx.lineTo(t.x-4,t.y-t.h);ctx.moveTo(t.x+4,t.y);ctx.lineTo(t.x+7,t.y-t.h*0.8);ctx.stroke();});
+    // 樹木
+    villageDecor.trees.forEach(t=>{ctx.fillStyle='rgba(0,0,0,0.3)';ctx.beginPath();ctx.ellipse(t.x,t.y+8,t.r*0.8,t.r*0.3,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#4a3520';ctx.fillRect(t.x-7,t.y-46,14,52);
+      [[0,-86,1],[-30,-62,0.72],[30,-62,0.72]].forEach(([dx,dy,k])=>{ctx.fillStyle='#2c5228';ctx.beginPath();ctx.arc(t.x+dx,t.y+dy,t.r*k,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='rgba(96,150,70,0.55)';ctx.beginPath();ctx.arc(t.x+dx-t.r*0.25,t.y+dy-t.r*0.25,t.r*k*0.55,0,Math.PI*2);ctx.fill();});});
+    // 帳篷
+    [[700,640,'#8a6b46'],[1900,560,'#7d5a4a'],[980,1240,'#6d7a52']].forEach(([x,y,c])=>{
+      ctx.fillStyle='rgba(0,0,0,0.3)';ctx.beginPath();ctx.ellipse(x,y+16,86,24,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x-82,y+14);ctx.lineTo(x,y-104);ctx.lineTo(x+82,y+14);ctx.closePath();ctx.fill();
+      ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.moveTo(x,y-104);ctx.lineTo(x+82,y+14);ctx.lineTo(x,y+14);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#2c2016';ctx.beginPath();ctx.moveTo(x-22,y+14);ctx.lineTo(x,y-52);ctx.lineTo(x+22,y+14);ctx.closePath();ctx.fill();});
+    // 木柵欄（村莊邊界）
+    ctx.strokeStyle='#5d4630';ctx.lineWidth=7;
+    [[150,190,2410,190],[150,1250,2410,1250]].forEach(([x1,y1,x2,y2])=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+      ctx.fillStyle='#6d5439';for(let x=x1;x<=x2;x+=86)ctx.fillRect(x-6,y1-30,12,58);});
+    // 營火
+    const fx=wp.x-240,fy=wp.y+190,fl=1+Math.sin(gTime*11)*0.14;
+    ctx.fillStyle='rgba(255,150,60,0.2)';ctx.beginPath();ctx.arc(fx,fy,86*fl,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#4a3520';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(fx-30,fy+12);ctx.lineTo(fx+30,fy-4);ctx.moveTo(fx+30,fy+12);ctx.lineTo(fx-30,fy-4);ctx.stroke();
+    ctx.fillStyle='#ff8a3c';ctx.beginPath();ctx.moveTo(fx-17,fy+8);ctx.quadraticCurveTo(fx,fy-58*fl,fx+17,fy+8);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ffd042';ctx.beginPath();ctx.moveTo(fx-8,fy+6);ctx.quadraticCurveTo(fx,fy-34*fl,fx+8,fy+6);ctx.closePath();ctx.fill();
+    // NPC 攤位（分散各處，走近互動）
+    const awn={shop:'#7a4a8a',gamble:'#a03a3a',black:'#333340',cube:'#3a6a9a',stash:'#8a6b35',smith:'#9a5a30',arms:'#4a6a4a',tower:'#5a5a72'};
+    TOWN_NPCS.forEach(n=>{ if(n.id==='wp')return;
+      ctx.fillStyle='rgba(0,0,0,0.32)';ctx.beginPath();ctx.ellipse(n.x,n.y+30,76,20,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#5d4630';ctx.fillRect(n.x-62,n.y-6,124,38); // 櫃台
+      ctx.fillStyle='#7a5c3c';ctx.fillRect(n.x-62,n.y-6,124,10);
+      ctx.fillStyle='#4a3520';ctx.fillRect(n.x-66,n.y-78,9,76);ctx.fillRect(n.x+57,n.y-78,9,76);
+      for(let i=0;i<6;i++){ctx.fillStyle=i%2?awn[n.id]||'#7a5a3a':'#d8cbb2';ctx.beginPath();
+        ctx.moveTo(n.x-74+i*25,n.y-64);ctx.lineTo(n.x-62+i*25,n.y-92);ctx.lineTo(n.x-37+i*25,n.y-92);ctx.lineTo(n.x-49+i*25,n.y-64);ctx.closePath();ctx.fill();}
+      if(n.id==='tower'){ctx.fillStyle='#5c5c6e';ctx.fillRect(n.x+34,n.y-150,44,150);ctx.fillStyle='#3f3f52';ctx.beginPath();ctx.moveTo(n.x+28,n.y-150);ctx.lineTo(n.x+56,n.y-196);ctx.lineTo(n.x+84,n.y-150);ctx.closePath();ctx.fill();
+        ctx.fillStyle='#ffd042';ctx.fillRect(n.x+49,n.y-128,13,18);}
+      if(n.id==='smith'){ctx.fillStyle='rgba(255,130,50,0.5)';ctx.beginPath();ctx.arc(n.x+48,n.y-16,26,0,Math.PI*2);ctx.fill();}
+      ctx.font='30px sans-serif';ctx.textAlign='center';ctx.fillText(n.ico,n.x,n.y-18);
+      ctx.font='800 14px "Noto Sans TC",sans-serif';ctx.strokeStyle='rgba(20,26,16,0.9)';ctx.lineWidth=4;
+      ctx.strokeText(n.label,n.x,n.y-104);ctx.fillStyle='#fff3cf';ctx.fillText(n.label,n.x,n.y-104);
+    });
+    // 傳送石柱
+    ctx.fillStyle='rgba(0,0,0,0.35)';ctx.beginPath();ctx.ellipse(wp.x,wp.y+44,118,34,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(110,200,255,0.75)';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(wp.x,wp.y+40,104,30,0,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='rgba(110,200,255,0.4)';ctx.beginPath();ctx.ellipse(wp.x,wp.y+40,76+Math.sin(gTime*2.4)*6,22,0,0,Math.PI*2);ctx.stroke();
+    [-58,42].forEach(dx=>{ctx.fillStyle='#7c766b';ctx.fillRect(wp.x+dx,wp.y-118,20,158);
+      ctx.fillStyle='#948c7e';ctx.fillRect(wp.x+dx,wp.y-118,7,158);
+      ctx.strokeStyle='rgba(60,54,46,0.8)';ctx.lineWidth=2;for(let y=wp.y-92;y<wp.y+30;y+=30){ctx.beginPath();ctx.moveTo(wp.x+dx,y);ctx.lineTo(wp.x+dx+20,y);ctx.stroke();}});
+    ctx.fillStyle='#6e675c';ctx.fillRect(wp.x-72,wp.y-140,148,26);
+    const bobY=Math.sin(gTime*2)*7;
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    const cg=ctx.createRadialGradient(wp.x,wp.y-64+bobY,4,wp.x,wp.y-64+bobY,74);
+    cg.addColorStop(0,'rgba(140,220,255,0.75)');cg.addColorStop(1,'rgba(80,160,255,0)');ctx.fillStyle=cg;
+    ctx.beginPath();ctx.arc(wp.x,wp.y-64+bobY,74,0,Math.PI*2);ctx.fill();ctx.restore();
+    ctx.fillStyle='#8fd8ff';ctx.beginPath();ctx.moveTo(wp.x,wp.y-106+bobY);ctx.lineTo(wp.x+21,wp.y-64+bobY);ctx.lineTo(wp.x,wp.y-24+bobY);ctx.lineTo(wp.x-21,wp.y-64+bobY);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#e6f7ff';ctx.beginPath();ctx.moveTo(wp.x,wp.y-106+bobY);ctx.lineTo(wp.x+9,wp.y-64+bobY);ctx.lineTo(wp.x,wp.y-24+bobY);ctx.closePath();ctx.fill();
+    ctx.font='800 15px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.strokeStyle='rgba(16,30,44,0.92)';ctx.lineWidth=4;
+    ctx.strokeText('傳送石柱',wp.x,wp.y-156);ctx.fillStyle='#bfe9ff';ctx.fillText('傳送石柱',wp.x,wp.y-156);
+  }
+
   function render() {
     ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, vw, vh);
     scale = (vw < 700 ? 0.85 : Math.max(0.95, vw/1280)) * (1 + zoomPunch);
@@ -1038,22 +1121,12 @@
 
     ctx.save(); ctx.translate(ox+sx, oy+sy); ctx.scale(scale, scale);
     const m = getMap(profile.map), bg = sprites[m.bg] || sprites.bg;
-    if (bg && bg.complete) {
+    if (m.isSafe) drawVillage();
+    else if (bg && bg.complete) {
       for (let ty=0;ty<2;ty++) for (let tx=0;tx<2;tx++) {
         ctx.save(); ctx.translate(tx*TILE_W+(tx===1?TILE_W:0), ty*TILE_H+(ty===1?TILE_H:0));
         ctx.scale(tx===1?-1:1, ty===1?-1:1); ctx.drawImage(bg, 0, 0, TILE_W, TILE_H); ctx.restore();
       }
-    }
-    // AnimA Town dynamic torchlight glow & NPCs
-    if (m.isSafe) {
-      TOWN_NPCS.forEach(n => {
-        const g = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.id==='wp'?140:105);
-        g.addColorStop(0, n.id==='wp'?'rgba(80,190,255,0.42)':'rgba(255,175,80,0.28)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(n.x, n.y, n.id==='wp'?140:105, 0, Math.PI*2); ctx.fill();
-        ctx.font = '32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(n.ico, n.x, n.y);
-        ctx.font = '800 13px "Inter","Noto Sans TC",sans-serif'; ctx.strokeStyle='#000'; ctx.lineWidth=4;
-        ctx.strokeText(n.label, n.x, n.y-36); ctx.fillStyle=n.id==='wp'?'#9ce3ff':'#ffe394'; ctx.fillText(n.label, n.x, n.y-36);
-      });
     }
     fps.forEach(f => { ctx.fillStyle = `rgba(0,0,0,${(f.life/f.max)*0.45})`; ctx.beginPath(); ctx.ellipse(f.x, f.y, 9, 4, 0, 0, Math.PI*2); ctx.fill(); });
 
@@ -1185,19 +1258,34 @@
     // Vignette + low HP pulse
     const vig=ctx.createRadialGradient(vw*0.5,vh*0.48,Math.min(vw,vh)*0.32,vw*0.5,vh*0.5,Math.max(vw,vh)*0.72);
     vig.addColorStop(0,'rgba(0,0,0,0)');const hpRatio=player.hp/Math.max(1,getStats().maxHp);const lowPulse=hpRatio<0.3?(0.28+0.16*Math.sin(gTime*7)):0;
-    vig.addColorStop(1,lowPulse>0?`rgba(140,12,18,${0.46+lowPulse})`:'rgba(5,4,9,0.54)');ctx.fillStyle=vig;ctx.fillRect(0,0,vw,vh);
+    vig.addColorStop(1,lowPulse>0?`rgba(140,12,18,${0.46+lowPulse})`:(m.isSafe?'rgba(20,30,16,0.20)':'rgba(5,4,9,0.54)'));ctx.fillStyle=vig;ctx.fillRect(0,0,vw,vh);
     ctx.save();ctx.translate(ox+sx,oy+sy);ctx.scale(scale,scale);
     texts.forEach(t => { ctx.save(); ctx.globalAlpha=t.life/t.max; ctx.font=`900 ${t.sz}px sans-serif`; ctx.textAlign='center'; ctx.strokeStyle='#000'; ctx.lineWidth=3.5; ctx.strokeText(t.txt,t.x,t.y); ctx.fillStyle=t.col; ctx.fillText(t.txt,t.x,t.y); ctx.restore(); });
     ctx.restore();
 
-    // Top-right Live Minimap
-    mCtx.fillStyle = '#0d0b10'; mCtx.fillRect(0, 0, 132, 84);
-    mCtx.strokeStyle = '#3c3227'; mCtx.strokeRect(1, 1, 130, 82);
-    const sxm = 132/ARENA_W, sym = 84/ARENA_H;
-    if (m.isSafe) TOWN_NPCS.forEach(n => { mCtx.fillStyle = n.id==='wp'?'#5caeff':'#ffd042'; mCtx.beginPath(); mCtx.arc(n.x*sxm, n.y*sym, 3, 0, Math.PI*2); mCtx.fill(); });
-    enemies.forEach(e => { mCtx.fillStyle = e.col; mCtx.beginPath(); mCtx.arc(e.x*sxm, e.y*sym, e.rank==='minion'?1.8:3, 0, Math.PI*2); mCtx.fill(); });
-    loots.forEach(l => { if (l.item) { mCtx.fillStyle = getRar(l.item.rarity).color; mCtx.fillRect(l.x*sxm-1.5, l.y*sym-1.5, 3, 3); } });
-    mCtx.fillStyle = '#ffffff'; mCtx.beginPath(); mCtx.arc(player.x*sxm, player.y*sym, 3.2, 0, Math.PI*2); mCtx.fill();
+    // Top-right Live Minimap（點擊縮放 x1/x1.8/x2.8，🔍 放大視窗，NPC 圖示+名稱）
+    const mw=mCanvas.width, mh=mCanvas.height;
+    mCtx.fillStyle = m.isSafe?'#2e4a28':'#0d0b10'; mCtx.fillRect(0, 0, mw, mh);
+    const viewW=ARENA_W/miniZoom, viewH=ARENA_H/miniZoom;
+    const vx=Math.max(0,Math.min(ARENA_W-viewW,player.x-viewW/2)), vy=Math.max(0,Math.min(ARENA_H-viewH,player.y-viewH/2));
+    const sxm=mw/viewW, sym=mh/viewH, mx=x=>(x-vx)*sxm, my=y=>(y-vy)*sym;
+    if(m.isSafe){ const wp=TOWN_NPCS.find(n=>n.id==='wp');
+      mCtx.strokeStyle='rgba(190,170,135,0.55)';mCtx.lineWidth=Math.max(2,10*sxm);
+      TOWN_NPCS.forEach(n=>{if(n.id!=='wp'){mCtx.beginPath();mCtx.moveTo(mx(wp.x),my(wp.y));mCtx.lineTo(mx(n.x),my(n.y));mCtx.stroke();}});
+      mCtx.fillStyle='rgba(150,138,116,0.8)';mCtx.beginPath();mCtx.ellipse(mx(wp.x),my(wp.y),270*sxm,155*sym,0,0,Math.PI*2);mCtx.fill(); }
+    if (m.isSafe) TOWN_NPCS.forEach(n => { const px=mx(n.x),py=my(n.y); if(px<-14||px>mw+14||py<-14||py>mh+14)return;
+      mCtx.fillStyle=n.id==='wp'?'#5caeff':'#ffd042';mCtx.beginPath();mCtx.arc(px,py,miniBig?5:3.4,0,Math.PI*2);mCtx.fill();
+      mCtx.strokeStyle='#20180c';mCtx.lineWidth=1;mCtx.stroke();
+      if(miniBig||miniZoom>1){ mCtx.font=`${miniBig?13:10}px sans-serif`;mCtx.textAlign='center';mCtx.fillText(n.ico,px,py-6);
+        mCtx.font=`800 ${miniBig?10:8}px "Noto Sans TC",sans-serif`;mCtx.strokeStyle='rgba(10,14,8,0.9)';mCtx.lineWidth=2.5;
+        const lx=Math.max(20,Math.min(mw-20,px));mCtx.strokeText(n.label,lx,py+(miniBig?15:11));mCtx.fillStyle='#fff3cf';mCtx.fillText(n.label,lx,py+(miniBig?15:11)); } });
+    enemies.forEach(e => { mCtx.fillStyle = e.col; mCtx.beginPath(); mCtx.arc(mx(e.x), my(e.y), (e.rank==='minion'?1.8:3)*(miniBig?1.5:1), 0, Math.PI*2); mCtx.fill(); });
+    loots.forEach(l => { if (l.item) { mCtx.fillStyle = getRar(l.item.rarity).color; mCtx.fillRect(mx(l.x)-1.5, my(l.y)-1.5, 3, 3); } });
+    mCtx.fillStyle='#ffffff';mCtx.beginPath();mCtx.arc(mx(player.x),my(player.y),miniBig?5:3.4,0,Math.PI*2);mCtx.fill();
+    mCtx.strokeStyle='#5caeff';mCtx.lineWidth=1.6;mCtx.beginPath();mCtx.arc(mx(player.x),my(player.y),miniBig?8:5.4,0,Math.PI*2);mCtx.stroke();
+    mCtx.strokeStyle='#3c3227';mCtx.strokeRect(1,1,mw-2,mh-2);
+    mCtx.font='800 8px sans-serif';mCtx.textAlign='left';mCtx.fillStyle='rgba(255,227,148,0.9)';
+    mCtx.fillText('x'+miniZoom+' 點圖縮放',4,mh-4);
   }
 
   function updateHud() {
@@ -1527,6 +1615,12 @@
   document.getElementById('btnHome').onclick=()=>{profile.inTower=false;enterMap('citadel');state='playing';toast('🏠 回到命令要塞');};
   const party=()=>{const code=Math.random().toString(36).slice(2,8).toUpperCase(); const join=prompt(`👁 組隊房間（4人連結碼）\\n你的房間碼：${code}\\n全隊確認等級/戰力/越級風險後出發（原型單人，房間碼先行）\\n輸入朋友房間碼加入，或取消只建房：`); toast(join?`已輸入房間碼 ${join.toUpperCase()}（連線後端待接）`:`房間已建：${code}`,'#9ce3ff');};
   document.getElementById('btnParty').onclick=party; document.getElementById('btnEye').onclick=party;
+  mCanvas.onclick=()=>{ miniZoom = miniZoom===1?1.8 : miniZoom===1.8?2.8 : 1; toast('小地圖縮放 x'+miniZoom); };
+  mCanvas.onwheel=e=>{ e.preventDefault(); miniZoom=Math.max(1,Math.min(3.2,Math.round((miniZoom+(e.deltaY<0?0.4:-0.4))*10)/10)); };
+  document.getElementById('btnMiniZoom').onclick=()=>{ miniBig=!miniBig;
+    mCanvas.width=miniBig?264:132; mCanvas.height=miniBig?168:84;
+    mCanvas.style.width=miniBig?'264px':'132px'; mCanvas.style.height=miniBig?'168px':'84px';
+    toast(miniBig?'小地圖放大（NPC名稱顯示）':'小地圖縮小'); };
   document.getElementById('btnFull').onclick=async()=>{try{await document.documentElement.requestFullscreen(); if(screen.orientation?.lock)await screen.orientation.lock('landscape');}catch(e){toast('全螢幕需瀏覽器允許','#ff8787');}};
 
   window.onload = () => { resize(); if (!loadSlot(0)) newHero('暮色行者','knight','2h'); enterMap('citadel'); requestAnimationFrame(loop);
