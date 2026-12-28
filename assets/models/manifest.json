@@ -1,0 +1,140 @@
+{
+  "baseUrl": "",
+  "comment": "knight_1h 為 Mixamo Paladin 劍盾 GLB（base64 文字版，因 GitHub snapshot 只收 UTF-8；loader 自動解碼）。其餘插槽 url 留空走程式化骨架，補模型時填路徑即可。敵人已補 death 動畫對應。",
+  "heroes": {
+    "knight_2h": {
+      "url": "",
+      "targetHeight": 2.65,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "death": "Death"
+      }
+    },
+    "knight_1h": {
+      "url": "heroes/knight_1h.glb.b64",
+      "targetHeight": 2.6,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "death": "Death"
+      }
+    },
+    "archer": {
+      "url": "",
+      "targetHeight": 2.5,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Shoot",
+        "death": "Death"
+      }
+    },
+    "mage": {
+      "url": "",
+      "targetHeight": 2.55,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Cast",
+        "death": "Death"
+      }
+    },
+    "priest": {
+      "url": "",
+      "targetHeight": 2.55,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Cast",
+        "death": "Death"
+      }
+    }
+  },
+  "enemies": {
+    "minion": {
+      "url": "",
+      "targetHeight": 2.35,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "death": "Death"
+      }
+    },
+    "brute": {
+      "url": "",
+      "targetHeight": 3.15,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "death": "Death"
+      }
+    },
+    "mage": {
+      "url": "",
+      "targetHeight": 2.75,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Cast",
+        "death": "Death"
+      }
+    },
+    "elite": {
+      "url": "",
+      "targetHeight": 3.45,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "death": "Death"
+      }
+    },
+    "miniBoss": {
+      "url": "",
+      "targetHeight": 3.85,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "death": "Death"
+      }
+    },
+    "zoneBoss": {
+      "url": "",
+      "targetHeight": 4.45,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "death": "Death"
+      }
+    },
+    "majorBoss": {
+      "url": "",
+      "targetHeight": 5.05,
+      "rotationY": 0,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "death": "Death"
+      }
+    }
+  }
+}

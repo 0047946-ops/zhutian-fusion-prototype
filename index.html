@@ -1,160 +1,1592 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0b0d12">
-<link rel="manifest" href="manifest.json">
-<title>融合版單人騎士・正式版基礎測試</title>
-<link rel="stylesheet" href="css/style.css">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
+<title>暮淵 3D（Dusk Abyss — 真 3D 完整版 ARPG）</title>
+<script src="./vendor/three.min.js"></script>
+<script src="./vendor/GLTFLoader.js"></script>
+<script src="./vendor/SkeletonUtils.js"></script>
+<style>
+  :root {
+    --gold: #f0c969;
+    --gold-dim: #9e7e38;
+    --panel: rgba(12, 10, 16, 0.86);
+    --line: rgba(240, 201, 105, 0.34);
+    --dim: #a89f8d;
+    --good: #58e37c;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #07060a; color: #f3ead3;
+    font-family: "Inter", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+  }
+  .hidden { display: none !important; }
+  #gameWrap { position: fixed; inset: 0; }
+  canvas#gl { display: block; width: 100%; height: 100%; }
+  #overlay { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+
+  .dmg-pop {
+    position: absolute; font-weight: 900; pointer-events: none;
+    text-shadow: 0 2px 6px #000, 0 0 10px rgba(0,0,0,0.9);
+    transform: translate(-50%, -50%); white-space: nowrap;
+  }
+  .hp-tag {
+    position: absolute; transform: translate(-50%, -100%);
+    width: 68px; pointer-events: none; text-align: center;
+  }
+  .hp-tag .nm { font-size: 9.5px; font-weight: 800; text-shadow: 0 1px 4px #000; margin-bottom: 1px; white-space: nowrap; }
+  .hp-tag .bar { height: 5px; background: rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.25); border-radius: 3px; overflow: hidden; }
+  .hp-tag .fill { height: 100%; }
+
+  /* HUD */
+  .top-hud {
+    position: fixed; top: 8px; left: 8px; right: 8px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    pointer-events: none; z-index: 12;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 6px 9px; backdrop-filter: blur(6px); pointer-events: auto;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+  }
+  .hero-box { min-width: 196px; max-width: 248px; }
+  .hero-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 3px; gap: 6px; }
+  .lv-badge { background: linear-gradient(135deg,#8f6b24,#f0c969); color:#1a1306; font-weight:900; padding:1px 6px; border-radius:99px; font-size:10px; }
+  .meter { position: relative; height: 11px; background: rgba(0,0,0,0.78); border: 1px solid rgba(255,255,255,0.16); border-radius: 5px; overflow: hidden; margin-bottom: 3px; }
+  .meter .fill { height: 100%; transition: width 0.08s linear; }
+  .meter .sh { position: absolute; top: 0; left: 0; height: 100%; background: rgba(78,197,255,0.45); border-right: 2px solid #9be4ff; }
+  .meter span { position: absolute; inset: 0; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:800; text-shadow:0 1px 2px #000; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  .chip { font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,0.5); border: 1px solid rgba(240,201,105,0.22); color: #f0c969; }
+
+  .right-hud { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: none; }
+  .mini-wrap { display: flex; align-items: flex-start; gap: 6px; pointer-events: auto; }
+  #minimap { border-radius: 7px; border: 1px solid var(--line); background: #0d0b10; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  .hud-btn {
+    background: rgba(24,20,32,0.88); color: #f0e4c6; border: 1px solid rgba(240,201,105,0.34);
+    border-radius: 7px; padding: 4px 8px; font-size: 10.5px; font-weight: 800; cursor: pointer;
+    transition: all 0.12s;
+  }
+  .hud-btn:hover { border-color: var(--gold); background: rgba(58,44,24,0.94); }
+  .hud-btn.gold { background: linear-gradient(135deg,#87621d,#c89835); color:#fff9e6; border-color:#ffe394; }
+
+  #bossBar {
+    position: fixed; top: 88px; left: 50%; transform: translateX(-50%);
+    width: min(350px, 74vw); z-index: 10; pointer-events: none;
+    background: rgba(18, 9, 14, 0.88); border: 1px solid rgba(255,100,90,0.7);
+    border-radius: 9px; padding: 5px 10px;
+  }
+  #bossBar .bt { display:flex; justify-content:space-between; font-size:11px; font-weight:800; color:#ff9e8e; margin-bottom:2px; }
+  #bossBar .bb { height: 7px; background: #1c0b0e; border-radius: 4px; overflow: hidden; }
+  #bossBar .bf { height: 100%; background: linear-gradient(90deg,#9b1c1c,#ff5e57,#ffd166); }
+
+  #interactPill {
+    position: fixed; bottom: 130px; left: 50%; transform: translateX(-50%);
+    background: rgba(16,13,22,0.92); border: 1.5px solid var(--gold); color: #ffe59e;
+    padding: 7px 14px; border-radius: 99px; font-size: 12px; font-weight: 800;
+    cursor: pointer; z-index: 14; box-shadow: 0 6px 20px rgba(0,0,0,0.65);
+  }
+
+  /* Bottom Controls */
+  .bottom-hud {
+    position: fixed; left: 10px; right: 10px; bottom: 10px;
+    display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: 12;
+  }
+  #joyZone {
+    width: 108px; height: 108px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(240,201,105,0.12), rgba(10,8,14,0.45));
+    border: 1.5px solid rgba(240,201,105,0.34); position: relative; pointer-events: auto; touch-action: none;
+  }
+  #joyKnob {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffe6a1, #9e7429);
+    border: 1px solid rgba(255,255,255,0.45); position: absolute; left: 33px; top: 33px; pointer-events: none;
+  }
+  .skill-pad { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; }
+  .act-row { display: flex; gap: 7px; align-items: flex-end; }
+  .sk-btn {
+    position: relative; width: 50px; height: 50px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, #2d2536, #110d17);
+    border: 2px solid var(--gold-dim); color: #f7e6ba; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 17px; box-shadow: 0 6px 16px rgba(0,0,0,0.65);
+  }
+  .sk-btn:active { transform: scale(0.92); }
+  .sk-btn.main { width: 66px; height: 66px; font-size: 22px; border-color: var(--gold); background: radial-gradient(circle at 35% 30%, #4d3a1a, #1a120a); }
+  .sk-btn .lbl { font-size: 8.5px; font-weight: 800; color: #e8d29d; }
+  .sk-btn .cd { position: absolute; inset: 0; border-radius: 50%; background: rgba(0,0,0,0.72); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; color:#ffd970; }
+  .pot-row { display: flex; gap: 5px; }
+
+  #hint {
+    position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%);
+    font-size: 9.5px; color: rgba(243,234,211,0.55); pointer-events: none; text-shadow: 0 1px 3px #000; white-space: nowrap; z-index: 6;
+  }
+  #toastWrap { position: fixed; top: 132px; left: 50%; transform: translateX(-50%); display:flex; flex-direction:column; gap:4px; align-items:center; pointer-events:none; z-index: 40; }
+  .toast { background: rgba(14,11,18,0.92); border: 1px solid rgba(240,201,105,0.5); padding: 5px 12px; border-radius: 99px; font-size: 11.5px; font-weight: 800; box-shadow: 0 4px 16px rgba(0,0,0,0.6); }
+
+  /* Modals */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(5,4,8,0.78); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; z-index: 30; padding: 10px;
+  }
+  .modal {
+    width: min(860px, 96vw); max-height: 90vh; overflow-y: auto;
+    background: linear-gradient(180deg, #16121c, #0d0a11);
+    border: 1.5px solid var(--gold); border-radius: 14px; padding: 14px 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.88);
+  }
+  .modal.sm { width: min(460px, 94vw); }
+  .m-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(240,201,105,0.22); padding-bottom: 8px; margin-bottom: 10px; }
+  .m-head h2 { margin: 0; font-size: 16px; color: var(--gold); letter-spacing: 1px; }
+  .close-btn { background: #261d2e; color: #f0e4c6; border: 1px solid rgba(240,201,105,0.3); border-radius: 7px; padding: 4px 10px; font-weight: 800; cursor: pointer; }
+
+  /* Title Screen */
+  .title-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin: 10px 0; }
+  .cls-card {
+    background: rgba(25,20,32,0.85); border: 1.5px solid rgba(240,201,105,0.25);
+    border-radius: 9px; padding: 8px; cursor: pointer; text-align: center; font-size: 12px;
+  }
+  .cls-card.sel { border-color: var(--gold); background: rgba(74,56,28,0.8); }
+  .save-slot {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: rgba(24,20,30,0.85); border: 1px solid rgba(240,201,105,0.26);
+    border-radius: 9px; padding: 8px 10px; margin-bottom: 7px; font-size: 11.5px;
+  }
+  .input-dark {
+    width: 100%; background: #0c0910; border: 1px solid rgba(240,201,105,0.35);
+    color: #fff3cf; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 8px;
+  }
+  .cta {
+    width: 100%; padding: 10px; border: none; border-radius: 9px; cursor: pointer;
+    background: linear-gradient(135deg, #c2912e, #f2d176); color: #1a1204;
+    font-size: 14px; font-weight: 900; letter-spacing: 1px;
+  }
+
+  /* Tri-Panel RPG UI */
+  .tri { display: grid; grid-template-columns: 1.05fr 1fr 1.1fr; gap: 10px; }
+  .panel { background: rgba(18,14,24,0.82); border: 1px solid rgba(240,201,105,0.2); border-radius: 10px; padding: 9px; }
+  .panel h3 { margin: 0 0 7px; font-size: 12px; color: var(--gold); }
+  .tab-bar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .tab-btn { background: #1e1826; color: #cfc3a8; border: 1px solid rgba(240,201,105,0.24); border-radius: 6px; padding: 4px 7px; font-size: 10.5px; cursor: pointer; font-weight: 700; }
+  .tab-btn.on { background: #70531e; color: #fff7dc; border-color: var(--gold); }
+  .eq-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+  .bag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .slot-box {
+    position: relative; background: #0e0b12; border: 1.5px solid #3f3528; border-radius: 7px;
+    min-height: 48px; padding: 3px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 8.5px; text-align: center; cursor: pointer;
+  }
+  .slot-box.sel { box-shadow: 0 0 0 2px var(--gold); }
+  .slot-tier { position: absolute; top: 1px; right: 3px; font-size: 7.5px; font-weight: 900; color: #ffe394; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 10.5px; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .cmp-box { margin-top: 8px; background: rgba(10,8,14,0.92); border: 1px solid rgba(240,201,105,0.3); border-radius: 8px; padding: 7px; font-size: 10.5px; }
+  .item-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px; border: 1px solid rgba(255,255,255,0.08); border-radius: 7px; margin-bottom: 5px; font-size: 10.5px; }
+
+  /* PoE Gems & Talents */
+  .poe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .gem-card { display: flex; justify-content: space-between; align-items: center; background: #120e18; border: 1px solid rgba(240,201,105,0.22); border-radius: 8px; padding: 7px 9px; margin-bottom: 6px; font-size: 11px; }
+  #talentSvg { width: 100%; height: 220px; background: radial-gradient(circle, #1d1628, #0b0810); border-radius: 9px; border: 1px solid rgba(240,201,105,0.25); }
+
+  /* World Map */
+  .map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 8px; }
+  .map-card { background: #15111d; border: 1px solid rgba(240,201,105,0.28); border-radius: 9px; padding: 9px; cursor: pointer; }
+  .map-card:hover { border-color: var(--gold); }
+  .map-card.cur { border-color: #58e37c; background: rgba(24,48,34,0.55); }
+
+  @media (max-width: 760px) {
+    .tri, .poe-grid { grid-template-columns: 1fr; }
+    #hint { display: none; }
+    #minimap { width: 92px; height: 60px; }
+  }
+</style>
 </head>
 <body>
-<div id="app">
-  <header id="hud">
-    <div class="brand"><strong>融合版</strong><span>單人騎士・正式版基礎測試</span></div>
-    <div class="bars">
-      <div class="bar hp"><i id="hpFill"></i><b id="hpText">HP</b></div>
-      <div class="bar mp"><i id="mpFill"></i><b id="mpText">MP</b></div>
-      <div class="bar shield"><i id="shieldFill"></i><b id="shieldText">盾</b></div>
-      <div class="bar xp"><i id="xpFill"></i><b id="xpText">EXP</b></div>
+<div id="gameWrap"><canvas id="gl"></canvas></div>
+<div id="overlay"></div>
+
+<!-- Top HUD -->
+<div class="top-hud hidden" id="hudTop">
+  <div class="card hero-box">
+    <div class="hero-row">
+      <strong id="uiName" style="color:var(--gold)">暮色行者</strong>
+      <span class="lv-badge">Lv.<span id="uiLv">1</span></span>
     </div>
-    <div id="hudInfo">未創角</div>
-    <button id="fullscreenBtn" type="button">⛶ 全螢幕</button>
-    <button id="panelToggle" type="button" aria-expanded="false">寶石面板</button>
-  </header>
+    <div class="meter"><div class="fill" id="hpFill" style="background:linear-gradient(90deg,#9c1c1c,#e84a4a);width:100%"></div><div class="sh" id="shFill" style="width:0%"></div><span id="hpTxt">240 / 240</span></div>
+    <div class="meter"><div class="fill" id="mpFill" style="background:linear-gradient(90deg,#1d4e9e,#4795ff);width:100%"></div><span id="mpTxt">120 / 120</span></div>
+    <div class="chips">
+      <span class="chip" id="uiGold">💰 600</span>
+      <span class="chip" id="uiSoul">💎 4</span>
+      <span class="chip" id="uiElastic">彈性 1.00x</span>
+    </div>
+  </div>
 
-  <main id="layout">
-    <section id="stageWrap">
-      <canvas id="game" width="960" height="540" aria-label="橫版戰鬥畫面"></canvas>
-      <div id="objective">先創角，再找傳送商人選第1-2區共8層、難度、密度與世界線。第9-100層鎖定預覽，等級未到跳越級提示。</div>
-      <canvas id="minimap" width="150" height="104" aria-label="小地圖"></canvas>
-      <div id="eliteBar" class="hidden"><div id="eliteName">精英</div><div class="eliteTrack"><i id="eliteFill"></i><b id="elitePct"></b></div></div>
-      <div id="toast" aria-live="polite"></div>
-      <div class="orb hpOrb" aria-label="生命圓球"><i id="hpOrbFill"></i><b id="hpOrbText">HP</b></div>
-      <div class="orb mpOrb" aria-label="魔力圓球"><i id="mpOrbFill"></i><b id="mpOrbText">MP</b></div>
-
-      <div id="controls">
-        <div id="joystick" aria-label="虛擬搖桿"><div id="stick"></div></div>
-        <div class="controlBtns">
-          <button id="weaponBtn" type="button">切換雙手巨劍</button>
-          <button id="autoBtn" type="button">自動戰鬥：關</button>
-          <button id="potionBtn" type="button">喝紅水</button>
-          <button id="skillBtn" class="big" type="button">裂地斬</button>
-          <button id="attackBtn" class="big attack" type="button">攻擊</button>
-        </div>
+  <div class="right-hud">
+    <div class="mini-wrap">
+      <div style="text-align:right;font-size:10px;text-shadow:0 1px 3px #000;">
+        <div id="uiMapTitle" style="color:var(--gold);font-weight:900;">命令要塞</div>
+        <div id="uiDiffTitle" style="color:#d6cbb2;">普通難度</div>
       </div>
-    </section>
+      <canvas id="minimap" width="120" height="76"></canvas>
+    </div>
+    <div class="btn-row">
+      <button class="hud-btn hidden" id="btnStance">⚔️ 大劍</button>
+      <button class="hud-btn" id="btnInv">🎒 裝備/NPC</button>
+      <button class="hud-btn" id="btnPoe">💎 寶石/天賦</button>
+      <button class="hud-btn gold" id="btnMap">🌀 傳送/難度</button>
+      <button class="hud-btn" id="btnSave">💾 存檔</button>
+      <button class="hud-btn" id="btnMute">🔊</button>
+    </div>
+  </div>
+</div>
 
-    <aside id="sidePanel" class="collapsed" aria-hidden="true">
-      <div class="panelHead"><strong>寶石／裝備面板</strong><button id="panelClose" type="button" aria-label="關閉面板">✕ 關閉</button></div>
-      <section class="card">
-        <h2>技能寶石 1 帶 4</h2>
-        <div class="activeGem"><span>主動</span><strong>裂地斬</strong><small id="skillMeta">熟練 0 次</small></div>
-        <div id="supportSlots"></div>
-        <div id="estimateBox" class="estimateBox"></div>
-        <button id="applyLinkBtn" type="button" class="primary">套用連結</button>
-        <p id="buildSummary" class="muted"></p>
-        <p class="muted">換輔助即時改變效果、劍氣與武器顏色。屬性輔助佔格，就是取捨。</p>
-      </section>
+<div id="bossBar" class="hidden">
+  <div class="bt"><span id="bossName">區王</span><span id="bossPct">100%</span></div>
+  <div class="bb"><div class="bf" id="bossFill" style="width:100%"></div></div>
+</div>
 
-      <section class="card">
-        <h2>天賦星圖（雛形）</h2>
-        <svg id="talentMap" viewBox="0 0 280 150" role="img" aria-label="天賦星圖雛形">
-          <g stroke="#6b5a35" stroke-width="1.5">
-            <line x1="140" y1="75" x2="70" y2="35"/><line x1="140" y1="75" x2="210" y2="35"/>
-            <line x1="140" y1="75" x2="60" y2="110"/><line x1="140" y1="75" x2="220" y2="110"/>
-            <line x1="70" y1="35" x2="35" y2="75"/><line x1="210" y1="35" x2="245" y2="75"/>
-            <line x1="60" y1="110" x2="140" y2="132"/><line x1="220" y1="110" x2="140" y2="132"/>
-          </g>
-          <g font-size="10" fill="#d8c99e" text-anchor="middle">
-            <circle cx="140" cy="75" r="13" fill="#6d4c12" stroke="#f4c95d" stroke-width="2"/><text x="140" y="79" fill="#ffe2a0">騎士</text>
-            <circle cx="70" cy="35" r="9" fill="#241d14" stroke="#d9b45b"/><text x="70" y="22">力量</text>
-            <circle cx="210" cy="35" r="9" fill="#241d14" stroke="#d9b45b"/><text x="210" y="22">暴擊</text>
-            <circle cx="60" cy="110" r="9" fill="#241d14" stroke="#d9b45b"/><text x="60" y="132">體質</text>
-            <circle cx="220" cy="110" r="9" fill="#241d14" stroke="#d9b45b"/><text x="220" y="132">吸血</text>
-            <circle cx="35" cy="75" r="7" fill="#17130d" stroke="#6b5a35"/><text x="35" y="62">盾</text>
-            <circle cx="245" cy="75" r="7" fill="#17130d" stroke="#6b5a35"/><text x="245" y="62">連鎖</text>
-            <circle cx="140" cy="132" r="8" fill="#17130d" stroke="#6b5a35"/><text x="140" y="148">演化</text>
-          </g>
-        </svg>
-        <p class="muted">正式版天賦點由精英與升級取得；原型先顯示星圖組織，節點尚未開放點選。</p>
-      </section>
+<button id="interactPill" class="hidden"></button>
 
-      <section class="card">
-        <h2>騎士與成長</h2>
-        <div id="statGrid"></div>
-        <div id="freePoints"></div>
-        <div id="behaviorBox" class="muted"></div>
-      </section>
+<!-- Bottom Controls -->
+<div class="bottom-hud hidden" id="hudBot">
+  <div id="joyZone"><div id="joyKnob"></div></div>
+  <div class="skill-pad">
+    <div class="pot-row">
+      <button class="hud-btn" id="rotL">↺ 轉</button>
+      <button class="hud-btn" id="rotR">轉 ↻</button>
+      <button class="hud-btn" id="btnHpPot">🧪紅 <span id="hpPotCnt">5</span></button>
+      <button class="hud-btn" id="btnMpPot">💧藍 <span id="mpPotCnt">5</span></button>
+    </div>
+    <div class="act-row">
+      <button class="sk-btn" id="btnDash">💨<span class="lbl">衝刺</span><div class="cd hidden" id="cdDash"></div></button>
+      <button class="sk-btn" id="btnShield">🛡️<span class="lbl">護盾</span><div class="cd hidden" id="cdSh"></div></button>
+      <button class="sk-btn" id="btnUlt">🌀<span class="lbl" id="ultLbl">旋風</span><div class="cd hidden" id="cdUlt"></div></button>
+      <button class="sk-btn main" id="btnAtk">⚡<span class="lbl" id="atkLbl">斬擊</span><div class="cd hidden" id="cdAtk"></div></button>
+    </div>
+  </div>
+</div>
 
-      <section class="card">
-        <h2>藥水系統偵測</h2>
-        <label>紅水自動門檻 <output id="hpPotionOut">50%</output>
-          <input id="hpPotionRange" type="range" min="10" max="90" step="5" value="50">
-        </label>
-        <label>藍水自動門檻 <output id="mpPotionOut">30%</output>
-          <input id="mpPotionRange" type="range" min="10" max="90" step="5" value="30">
-        </label>
-        <div id="potionInfo" class="muted"></div>
-        <button id="buyPotionBtn" type="button">村莊補藥水（各 20 金幣）</button>
-      </section>
+<div id="hint">WASD 移動・空白/點擊 攻擊・Shift 衝刺・R 護盾・F 大招・Q/E 360°旋轉3D鏡頭・I 裝備・T 天賦・M 傳送</div>
+<div id="toastWrap"></div>
 
-      <section class="card">
-        <h2>已穿戴裝備</h2>
-        <div class="oneClickModes" role="group" aria-label="一鍵換裝模式">
-          <button type="button" data-one-click-mode="power" aria-pressed="true">最高戰力</button>
-          <button type="button" data-one-click-mode="set" aria-pressed="false">同套裝優先</button>
+<!-- Title Modal -->
+<div class="modal-bg" id="titleModal">
+  <div class="modal sm">
+    <div style="text-align:center;margin-bottom:10px;">
+      <h1 style="margin:0;color:var(--gold);letter-spacing:2px;font-size:24px;">暮淵 3D</h1>
+      <div style="font-size:11px;color:#cfc3a8;">Three.js 真 3D 暗黑奇幻 ARPG × AnimA／流亡黯道系統</div>
+    </div>
+    <div class="tab-bar" style="justify-content:center;">
+      <button class="tab-btn on" id="tabNew">進入遊戲（選擇人物）</button>
+      <button class="tab-btn" id="tabLoad">選擇進度（3 組存檔）</button>
+    </div>
+    <div id="paneNew">
+      <input class="input-dark" id="charNameInp" value="暮色行者" maxlength="10" placeholder="角色名稱" />
+      <div class="title-grid" id="classGrid">
+        <div class="cls-card" data-c="knight" data-s="2h">⚔️ <strong>騎士・大劍</strong><div style="font-size:9.5px;color:var(--dim)">藍電橫劈 / 旋風斬</div></div>
+        <div class="cls-card sel" data-c="knight" data-s="1h">🛡️ <strong>騎士・劍盾</strong><div style="font-size:9.5px;color:var(--dim)">金光盾斬 / 高防減傷</div></div>
+        <div class="cls-card" data-c="archer" data-s="2h">🏹 <strong>弓手</strong><div style="font-size:9.5px;color:var(--dim)">穿透翠箭 / 萬箭齊發</div></div>
+        <div class="cls-card" data-c="mage" data-s="2h">🔮 <strong>法師</strong><div style="font-size:9.5px;color:var(--dim)">紫電連鎖 / 雷暴新星</div></div>
+        <div class="cls-card" data-c="priest" data-s="2h" style="grid-column:span 2">✝️ <strong>祭司</strong><div style="font-size:9.5px;color:var(--dim)">聖光柱＋回血 / 神聖制裁</div></div>
+      </div>
+      <button class="cta" id="startNewBtn">開始冒險（Lv.1 命令要塞）</button>
+    </div>
+    <div id="paneLoad" class="hidden"></div>
+  </div>
+</div>
+
+<!-- Tri-Panel Inventory & NPC Modal -->
+<div class="modal-bg hidden" id="invModal">
+  <div class="modal">
+    <div class="m-head">
+      <h2>🎒 裝備・背包・主城 NPC 服務</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="invGoldTxt" style="font-size:11px;color:var(--gold);font-weight:800;"></span>
+        <button class="close-btn" data-close="invModal">關閉</button>
+      </div>
+    </div>
+    <div class="tri">
+      <div class="panel">
+        <div class="tab-bar" id="npcTabs">
+          <button class="tab-btn on" data-nt="shop">🧙交易</button>
+          <button class="tab-btn" data-nt="gamble">🎲賭注</button>
+          <button class="tab-btn" data-nt="cube">🔷合成</button>
+          <button class="tab-btn" data-nt="stash">📦倉庫</button>
+          <button class="tab-btn" data-nt="smith">🔨鐵匠</button>
         </div>
-        <button id="oneClickEquipBtn" type="button" class="primary">一鍵換裝（最高戰力）</button>
-        <div id="oneClickResult" class="muted">先偵測背包＋已穿戴最高階級：有黃裝就以黃階為基準逐部位換全黃，缺部位才用次階補，低階藍套不能壓高階黃裝；同階同套裝優先，再比 Roll、負詞綴與綜合戰力。預設最高戰力，同套裝另加權。</div>
-        <div id="equippedList"></div>
-        <div id="panelSummary" class="panelSummary"></div>
-        <p class="muted">十二部位：頭盔／胸甲／主手武器／盾牌／手套／腰帶／鞋子／項鍊／左戒指／右戒指／左耳環／右耳環。單手劍＋盾牌是坦克姿態（格擋／護盾／防禦），雙手巨劍是輸出姿態（攻擊／暴擊，穿上盾牌自動回背包）；戒指耳環穿戴自動放空邊、兩邊滿比較換較弱邊。穿戴後面板即時更新、戰鬥實際吃詞綴；同套裝穿 3／6／9／12 件觸發共鳴。</p>
-      </section>
-
-      <section class="card">
-        <h2>戰利品／背包（點穿戴換裝）</h2>
-        <p class="muted">光柱顯示勾選（七色，只控制光柱、不分解）：</p>
-        <div id="lootFilterColors" class="filterColors"></div>
-        <p class="muted">不自動分解，全部拾取進背包，玩家自行判斷。25區×4層＝100層，目前可玩第1-2區共8層，第9-100層鎖定預覽；每5區一章決定T1-T5底材，難度混入下一階（困難30%、惡夢50%、地獄70%、混亂90%）並決定顏色上限：普通最高紫（王約5%、橘0%），困難以上才掉橘；金神話靠融合，不直接掉。各區掉對應屬性材料。35級副職業門檻尚未實作。白胚子是鐵匠材料，藍綠滿Roll也是極品。負詞綴是取捨：紅字標示、面板實際扣除，最多1條且幅度小，白胚子不帶。</p>
-        <label class="check"><input id="mfGem" type="checkbox"> 鑲打寶石（面板掉寶 +10，邊際遞減，佔洞概念）</label>
-        <div id="lootInfo" class="muted"></div>
-        <ul id="lootList"></ul>
-      </section>
-
-      <section class="card">
-        <h2>村莊</h2>
-        <button id="teleportBtn" type="button" class="primary">找傳送商人</button>
-        <button id="blacksmithBtn" type="button">找鐵匠（分解白胚子／打造／洗煉）</button>
-        <button id="saveBtn" type="button">手動存檔</button>
-        <button id="resetBtn" type="button" class="danger">刪除存檔重創</button>
-        <p class="muted">正式版基礎測試：目前可玩第1-2區共8層；無離線掛機、無組隊、無四職業完整版，不假裝100層美術完成。</p>
-      </section>
-      <section class="card"><h2>戰鬥紀錄</h2><div id="log"></div></section>
-    </aside>
-  </main>
-</div>
-<div id="gemPicker" class="gemPicker hidden" role="dialog" aria-modal="true" aria-label="選擇輔助寶石">
-  <div class="gemPickerCard">
-    <div class="gemPickerHead"><strong id="gemPickerTitle">選擇輔助寶石</strong><button id="gemPickerClose" type="button">關閉</button></div>
-    <div id="gemPickerGrid" class="gemPickerGrid"></div>
-    <p class="muted">點圓形寶石即鑲入槽位；同一顆輔助不可重複。屬性輔助佔格，就是取捨。</p>
+        <div id="npcBody"></div>
+      </div>
+      <div class="panel">
+        <h3 style="display:flex;justify-content:space-between;"><span>已穿戴裝備</span><span id="uiPowerTxt">戰力 0</span></h3>
+        <div class="eq-grid" id="equipGrid"></div>
+        <div id="statsGrid"></div>
+      </div>
+      <div class="panel">
+        <h3>背包（<span id="bagCnt">0</span> / 20）</h3>
+        <div class="bag-grid" id="bagGrid"></div>
+        <div class="cmp-box" id="cmpBox">點選背包物品以查看綠↑／紅↓屬性比較。</div>
+      </div>
+    </div>
   </div>
 </div>
 
-<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
-  <div class="modalCard">
-    <button id="modalClose" type="button" class="modalClose hidden" aria-label="關閉">✕</button>
-    <div id="modalContent"></div>
-    <div id="modalFooter" class="modalFooter hidden"></div>
+<!-- PoE Gems & Talents Modal -->
+<div class="modal-bg hidden" id="poeModal">
+  <div class="modal">
+    <div class="m-head">
+      <h2>💎 輔助寶石連結・天賦星圖</h2>
+      <button class="close-btn" data-close="poeModal">關閉</button>
+    </div>
+    <div class="poe-grid">
+      <div class="panel">
+        <h3>主技能輔助寶石連結（魔力倍率：<span id="manaMultTxt">1.00x</span>）</h3>
+        <div id="gemList"></div>
+      </div>
+      <div class="panel">
+        <h3 style="display:flex;justify-content:space-between;"><span>天賦星圖</span><span>可用天賦點：<b id="talentPtsTxt">0</b></span></h3>
+        <svg id="talentSvg" viewBox="0 0 360 210"></svg>
+        <div id="talentTip" style="font-size:10.5px;color:#cfc3a8;margin-top:5px;">點選已連線的星圖節點消耗天賦點。</div>
+      </div>
+    </div>
   </div>
 </div>
 
-<script src="js/data.js"></script>
-<script src="js/assets.js"></script>
-<script src="js/game.js"></script>
+<!-- World Map / 5 Difficulties / Trial Rift Modal -->
+<div class="modal-bg hidden" id="mapModal">
+  <div class="modal">
+    <div class="m-head">
+      <h2>🌀 世界傳送陣・五難度・試煉裂隙</h2>
+      <button class="close-btn" data-close="mapModal">關閉</button>
+    </div>
+    <div style="font-size:11px;color:var(--gold);font-weight:800;margin-bottom:4px;">選擇難度（影響掉寶階級與彈性縮放基準）</div>
+    <div class="tab-bar" id="diffBar"></div>
+    <div style="font-size:11px;color:var(--gold);font-weight:800;margin:8px 0 4px;">試煉裂隙（必掉高階稀有裝備）</div>
+    <div class="tab-bar" id="riftBar"></div>
+    <div style="font-size:11px;color:var(--gold);font-weight:800;margin:8px 0 4px;">3D 地圖傳送（Lv.1–100 獨立生態與怪物）</div>
+    <div class="map-grid" id="mapGrid"></div>
+  </div>
+</div>
+
+<!-- Dead Modal -->
+<div class="modal-bg hidden" id="deadModal">
+  <div class="modal sm" style="text-align:center;">
+    <h2 style="color:#ff6b6b;margin-top:0;">☠️ 你已陣亡</h2>
+    <p style="font-size:12px;color:#cfc3a8;">你的靈魂將於命令要塞復活，保留所有裝備與存檔。</p>
+    <button class="cta" id="reviveBtn">返回命令要塞復活</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  if (!window.THREE) {
+    document.body.innerHTML = '<div style="display:flex;flex-direction:column;gap:12px;height:100vh;align-items:center;justify-content:center;background:#0a080e;color:#f3ead3;font-family:sans-serif;text-align:center;padding:24px;"><h2 style="color:#ff8a80;margin:0;">無法載入 3D 引擎（CDN 連線失敗或瀏覽器未啟用 WebGL）</h2><p style="font-size:13px;color:#b8ae99;max-width:420px;margin:0;">請確認網路連線後重新整理；正式部署至 GitHub Pages / Cloudflare 時，建議將 three.min.js、GLTFLoader.js、SkeletonUtils.js 下載至 client/public/vendor/ 本機託管以避免 CDN 黑屏。</p><button onclick="location.reload()" style="padding:9px 18px;border:none;border-radius:8px;background:#f0c969;color:#1a1204;font-weight:800;cursor:pointer;">重新載入</button></div>';
+    return;
+  }
+
+  // ---- Core Data ----
+  const SAVE_PREFIX = 'dusk_abyss_3d_slot_';
+  const DIFFS = [
+    { id:'normal',    name:'普通', hpM:1.00, dmgM:1.00, xpM:1.00, mf:0,   tRange:[1,2], recPow:110 },
+    { id:'hard',      name:'困難', hpM:1.55, dmgM:1.38, xpM:1.50, mf:35,  tRange:[2,3], recPow:260 },
+    { id:'nightmare', name:'惡夢', hpM:2.30, dmgM:1.85, xpM:2.25, mf:80,  tRange:[3,4], recPow:620 },
+    { id:'hell',      name:'地獄', hpM:3.40, dmgM:2.45, xpM:3.30, mf:140, tRange:[4,5], recPow:1450 },
+    { id:'chaos',     name:'混亂', hpM:5.00, dmgM:3.25, xpM:4.80, mf:220, tRange:[5,6], recPow:3200 }
+  ];
+  const RARITIES = [
+    { id:'white',  name:'白', label:'普通', color:'#dce0e6', hex:0xdce0e6, mult:1.00, w:38,   sell:40 },
+    { id:'green',  name:'綠', label:'精良', color:'#58e37c', hex:0x58e37c, mult:1.18, w:26,   sell:75 },
+    { id:'blue',   name:'藍', label:'魔法', color:'#5caeff', hex:0x5caeff, mult:1.38, w:17.5, sell:130 },
+    { id:'yellow', name:'黃', label:'稀有', color:'#ffe25c', hex:0xffe25c, mult:1.65, w:10,   sell:220 },
+    { id:'purple', name:'紫', label:'史詩', color:'#c97aff', hex:0xc97aff, mult:2.00, w:5.2,  sell:380 },
+    { id:'gold',   name:'金', label:'傳說', color:'#ffd042', hex:0xffd042, mult:2.45, w:2.5,  sell:680 },
+    { id:'orange', name:'橘', label:'神話', color:'#ff7a29', hex:0xff7a29, mult:3.05, w:0.8,  sell:1200 }
+  ];
+  const TIERS = [
+    { t:1, name:'T1 粗鍛', mult:0.55 }, { t:2, name:'T2 精鐵', mult:1.00 },
+    { t:3, name:'T3 秘銀', mult:1.75 }, { t:4, name:'T4 龍紋', mult:2.90 },
+    { t:5, name:'T5 星隕', mult:4.60 }, { t:6, name:'T6 虛空', mult:7.20 }
+  ];
+  const SLOTS = {
+    weapon: { name:'武器', ico:'⚔️' }, helm: { name:'頭盔', ico:'🪖' }, armor: { name:'護甲', ico:'🛡️' },
+    gloves: { name:'護手', ico:'🧤' }, boots: { name:'戰靴', ico:'👢' }, ring: { name:'戒指', ico:'💍' }
+  };
+  const CLASSES = {
+    knight: { name:'騎士', ico:'⚔️', pIco:'⚡', pLbl:'連鎖電', uIco:'🌀', uLbl:'旋風斬', armor:0x4b5563, cape:0x7f1d1d, accent:0x5caeff },
+    archer: { name:'弓手', ico:'🏹', pIco:'🏹', pLbl:'穿透箭', uIco:'🎯', uLbl:'萬箭發', armor:0x264e36, cape:0x1e3a29, accent:0x58e37c },
+    mage:   { name:'法師', ico:'🔮', pIco:'🔮', pLbl:'奧術電', uIco:'🌩️', uLbl:'雷暴星', armor:0x3b2259, cape:0x281340, accent:0xc97aff },
+    priest: { name:'祭司', ico:'✨', pIco:'✨', pLbl:'聖光柱', uIco:'✝️', uLbl:'神制裁', armor:0xd6caa8, cape:0x7c6835, accent:0xffe25c }
+  };
+  const MAPS = [
+    { id:'citadel',   name:'命令要塞', isSafe:true,  lv:[0,0],   desc:'安全主城・6大NPC與傳送陣', fog:0x110e16, sky:0x0c0a12, floor:0x3a322a, torch:0xff9c42, moon:0xb5c6ff },
+    { id:'graveyard', name:'荒廢墓園', isSafe:false, lv:[1,15],  desc:'Lv.1–15', fog:0x0e1412, sky:0x09100f, floor:0x28302b, torch:0x7de3b5, moon:0x9fc4bd,
+      m:{ minion:'腐爛屍犬', brute:'盜墓狂徒', mage:'骨語祭司', mageBuff:'狂暴號令', elite:'噬魂墳衛', mini:'守墓劊子手・卡隆', zone:'墓園領主・莫爾', major:'亡骸大公・拉修' } },
+    { id:'crypt',     name:'幽暗墓穴', isSafe:false, lv:[15,35], desc:'Lv.15–35', fog:0x0b0912, sky:0x08070d, floor:0x24212a, torch:0xff8f3b, moon:0x9eb4ff,
+      m:{ minion:'枯骨劍士', brute:'骸骨衛兵', mage:'亡靈咒師', mageBuff:'骨盾祝福', elite:'噬血骨魔', mini:'墓穴刑官・貝恩', zone:'腐蝕祭司・戈爾', major:'骸骨大主教・瑪爾' } },
+    { id:'swamp',     name:'腐朽沼澤', isSafe:false, lv:[35,55], desc:'Lv.35–55', fog:0x0b160d, sky:0x071209, floor:0x213022, torch:0x72eb6e, moon:0x94c99a,
+      m:{ minion:'毒囊跳蟲', brute:'腐木樹精', mage:'瘴氣巫醫', mageBuff:'毒霧癒合', elite:'劇毒蛤獸', mini:'枯根行者・塔爾', zone:'沼澤主宰・維斯', major:'腐化古樹・伊格' } },
+    { id:'lava',      name:'熔岩地脈', isSafe:false, lv:[55,75], desc:'Lv.55–75', fog:0x1b0b07, sky:0x140705, floor:0x36201a, torch:0xff5d26, moon:0xffa06b,
+      m:{ minion:'熔核小魔', brute:'黑曜石巨人', mage:'熾焰術士', mageBuff:'烈焰狂熱', elite:'炎燼處刑者', mini:'熔岩鐵匠・赫格', zone:'炎魔領主・凱恩', major:'滅世火山・巴洛格' } },
+    { id:'frost',     name:'霜蝕聖殿', isSafe:false, lv:[75,90], desc:'Lv.75–90', fog:0x0c1622, sky:0x08101a, floor:0x2e3b4a, torch:0x66ccff, moon:0xd8f0ff,
+      m:{ minion:'冰霜狂徒', brute:'凜冬騎士', mage:'霜語冰法', mageBuff:'極寒壁壘', elite:'永凍巨像', mini:'冰冠審判官・艾倫', zone:'永冬大祭司・賽拉', major:'冰霜古龍・瓦薩' } },
+    { id:'abyss',     name:'虛空深淵', isSafe:false, lv:[90,100],desc:'Lv.90–100', fog:0x13081c, sky:0x0b0512, floor:0x261833, torch:0xc966ff, moon:0xd9a8ff,
+      m:{ minion:'裂隙潛行者', brute:'虛空吞噬者', mage:'星界薩滿', mageBuff:'虛空恩賜', elite:'深淵看守者', mini:'裂隙領航者・諾克斯', zone:'虛空主宰・阿薩托斯', major:'終焉魔皇・奧米加' } }
+  ];
+  const GEM_DEFS = [
+    { id:'chain', name:'連鎖輔助', color:'#ff6b6b', desc:'彈射次數 +', mult:1.25 },
+    { id:'leech', name:'吸血輔助', color:'#e64980', desc:'生命吸取 +', mult:1.20 },
+    { id:'crit',  name:'暴擊輔助', color:'#51cf66', desc:'暴擊機率 +', mult:1.15 },
+    { id:'split', name:'分裂輔助', color:'#4dabf7', desc:'額外投射物 +', mult:1.30 }
+  ];
+  const TALENT_NODES = [
+    { id:'core', x:180, y:105, name:'原初核心', desc:'傷害 +12%', col:'#ffd43b', req:[] },
+    { id:'l1',   x:95,  y:65,  name:'雷霆刃',   desc:'傷害 +18%', col:'#ff8787', req:['core'] },
+    { id:'l2',   x:45,  y:120, name:'處決之眼', desc:'暴傷 +35%', col:'#ffa94d', req:['l1'] },
+    { id:'r1',   x:265, y:65,  name:'不屈體魄', desc:'生命 +420', col:'#69db7c', req:['core'] },
+    { id:'r2',   x:315, y:120, name:'聖盾共鳴', desc:'護盾 +320', col:'#74c0fc', req:['r1'] },
+    { id:'t1',   x:180, y:35,  name:'多重星火', desc:'分裂 +1',   col:'#da77f2', req:['l1','r1'] },
+    { id:'b1',   x:180, y:175, name:'狂戰嗜血', desc:'吸血 +4%',  col:'#ff6b6b', req:['core'] }
+  ];
+  const TOWN_NPCS = [
+    { id:'shop',   x:9.5,  z:-5.0, ico:'🧙', label:'交易', tab:'shop',   col:0xffd042 },
+    { id:'gamble', x:-9.5, z:-5.0, ico:'🎲', label:'賭注', tab:'gamble', col:0xc97aff },
+    { id:'cube',   x:8.5,  z:6.0,  ico:'🔷', label:'合成', tab:'cube',   col:0x5caeff },
+    { id:'stash',  x:-8.5, z:6.0,  ico:'📦', label:'倉庫', tab:'stash',  col:0xffae42 },
+    { id:'smith',  x:0,    z:-9.5, ico:'🔨', label:'鐵匠', tab:'smith',  col:0xff6b2c },
+    { id:'wp',     x:0,    z:-0.5, ico:'🌀', label:'傳送陣', tab:'wp',   col:0x4ec5ff }
+  ];
+  const RANK_CFG = {
+    minion:   { label:'小怪', hp:1.0,  dmg:1.0,  xp:1.0,  sc:0.94, col:'#d8d8d8', hex:0xd8d8d8, body:0x4a4652 },
+    brute:    { label:'大怪', hp:2.2,  dmg:1.35, xp:2.0,  sc:1.25, col:'#ffaa5c', hex:0xffaa5c, body:0x3f362c },
+    mage:     { label:'增益法師', hp:1.4, dmg:1.1, xp:2.0, sc:1.08, col:'#c97aff', hex:0xc97aff, body:0x3c2159 },
+    elite:    { label:'精英王', hp:4.2, dmg:1.6, xp:4.5, sc:1.38, col:'#ffe25c', hex:0xffe25c, body:0x4f3f1e },
+    miniBoss: { label:'小王', hp:8.0,  dmg:1.9,  xp:8.0,  sc:1.54, col:'#ff8844', hex:0xff8844, body:0x4a241b },
+    zoneBoss: { label:'區王', hp:15.0, dmg:2.3,  xp:15.0, sc:1.78, col:'#ff4d4d', hex:0xff4d4d, body:0x3d171c },
+    majorBoss:{ label:'大王', hp:24.0, dmg:2.7,  xp:26.0, sc:2.02, col:'#ff2ec4', hex:0xff2ec4, body:0x2e1238 }
+  };
+  const RIFTS = [
+    { tier:1, name:'青銅裂隙', map:'crypt', col:'#d29b6e', desc:'必掉綠/藍+' },
+    { tier:2, name:'白銀裂隙', map:'swamp', col:'#d9e2ec', desc:'必掉黃+' },
+    { tier:3, name:'黃金裂隙', map:'lava',  col:'#ffd042', desc:'必掉紫+' },
+    { tier:4, name:'鉑金裂隙', map:'abyss', col:'#a5d8ff', desc:'必掉金/橘+' }
+  ];
+
+  // ---- Audio ----
+  const Snd = {
+    ctx: null, muted: false,
+    init() { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(()=>{}); },
+    tone(f1, f2, dur, type='triangle', vol=0.07) {
+      if (this.muted || !this.ctx) return;
+      try {
+        const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur);
+      } catch {}
+    },
+    slash() { this.tone(320, 85, 0.14, 'sawtooth', 0.06); },
+    hit() { this.tone(180, 65, 0.09, 'square', 0.05); },
+    buff() { this.tone(520, 880, 0.2, 'sine', 0.06); },
+    loot() { this.tone(660, 1180, 0.16, 'triangle', 0.06); },
+    shield() { this.tone(300, 640, 0.2, 'sine', 0.07); }
+  };
+
+  // ---- Profile / Save / Item / Stats ----
+  let nextId = 1, slotIdx = 0, npcTab = 'shop', selectedBagIdx = -1, state = 'menu';
+  let pendingClass = 'knight', pendingStance = '1h', activeRiftTier = 0, lastElastic = 1.0;
+
+  let profile = {
+    name:'暮色行者', classId:'knight', stance:'1h', level:1, xp:0, xpNext:100,
+    diff:'normal', map:'citadel', gold:600, souls:4, shards:6, talentPts:1,
+    equipped:{}, bag:[], stash:[],
+    gems:{ chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
+    talents:['core']
+  };
+
+  const getDiff = id => DIFFS.find(d => d.id === id) || DIFFS[0];
+  const getMap = id => MAPS.find(m => m.id === id) || MAPS[0];
+  const getRar = id => RARITIES.find(r => r.id === id) || RARITIES[0];
+
+  function rollRarity(mfPct = 0, minIdx = 0) {
+    const weights = RARITIES.map((r, i) => i < minIdx ? 0 : (i >= 3 ? r.w * (1 + mfPct / 100) : r.w));
+    const sum = weights.reduce((a,b)=>a+b, 0) || 1;
+    let pick = Math.random() * sum;
+    for (let i = 0; i < RARITIES.length; i++) { pick -= weights[i]; if (pick <= 0) return RARITIES[i]; }
+    return RARITIES[minIdx];
+  }
+  function makeItem(slotKey = null, minRarIdx = 0) {
+    const slot = slotKey || Object.keys(SLOTS)[Math.floor(Math.random()*6)];
+    const d = getDiff(profile.diff);
+    const rar = rollRarity(d.mf + activeRiftTier * 40, minRarIdx);
+    const tierNum = Math.max(1, Math.min(6, d.tRange[0] + Math.floor(Math.random()*(d.tRange[1]-d.tRange[0]+1))));
+    const tier = TIERS[tierNum-1];
+    const baseLv = Math.max(1, profile.level);
+    const mult = rar.mult * tier.mult * (1 + baseLv * 0.045);
+    const prefixes = ['暗影','雷霆','骸骨','熾焰','虛空','秘銀','神聖'];
+    const pfx = prefixes[Math.floor(Math.random()*prefixes.length)];
+    const dmg = (slot==='weapon' || slot==='ring' || slot==='gloves') ? Math.round((slot==='weapon'?24:9) * mult) : 0;
+    const hp = (slot==='armor' || slot==='helm' || slot==='boots') ? Math.round((slot==='armor'?110:55) * mult) : 0;
+    const crit = (slot==='ring' || slot==='gloves' || rar.mult>=1.65) ? Math.min(18, Math.round(rar.mult * 2.5)) : 0;
+    return { id: 'it_'+(nextId++), name:`${pfx}${SLOTS[slot].name}`, slot, rarity:rar.id, tier:tierNum, enhance:0, dmg, hp, crit };
+  }
+  function getStats() {
+    let dmg = 34 + (profile.level - 1) * 9, hp = 260 + (profile.level - 1) * 32, crit = 14, leech = 0, split = 0, chain = 2, dmgRed = 0, shield = 120 + (profile.level - 1) * 14;
+    let manaMult = 1.0, critMult = 1.8;
+    Object.values(profile.equipped).forEach(it => {
+      if (!it) return;
+      const em = 1 + (it.enhance || 0) * 0.12;
+      dmg += Math.round((it.dmg || 0) * em); hp += Math.round((it.hp || 0) * em); crit += (it.crit || 0);
+    });
+    if (profile.classId === 'knight' && profile.stance === '1h') { dmgRed += 0.25; shield += 90; }
+    if (profile.classId === 'knight' && profile.stance === '2h') { dmg = Math.round(dmg * 1.18); }
+    Object.entries(profile.gems).forEach(([k, g]) => {
+      if (!g.on) return;
+      const gd = GEM_DEFS.find(x => x.id === k); manaMult *= gd.mult;
+      if (k==='chain') chain += g.lv;
+      if (k==='leech') leech += g.lv * 3;
+      if (k==='crit') crit += g.lv * 6;
+      if (k==='split') split += g.lv;
+    });
+    profile.talents.forEach(tid => {
+      if (tid==='core') dmg = Math.round(dmg * 1.12);
+      if (tid==='l1') dmg = Math.round(dmg * 1.18);
+      if (tid==='l2') critMult += 0.35;
+      if (tid==='r1') hp += 420;
+      if (tid==='r2') shield += 320;
+      if (tid==='t1') split += 1;
+      if (tid==='b1') leech += 4;
+    });
+    const power = Math.round(dmg * 2.2 + hp * 0.25 + crit * 4);
+    return { rawDmg:dmg, maxHp:Math.max(120,hp), maxShield:shield, critPct:Math.min(75,crit), critC:Math.min(0.75,crit/100), critMult, leech, split, chain, dmgRed, manaMult, atkSpd:1.05, spd:7.8, power };
+  }
+  function calcElastic(rank) {
+    const s = getStats(), d = getDiff(profile.diff), cfg = RANK_CFG[rank] || RANK_CFG.minion;
+    const ratio = s.power / Math.max(80, d.recPow);
+    const e = Math.max(0.72, Math.min(1.55, Math.pow(ratio, 0.45)));
+    lastElastic = e;
+    return {
+      hp: Math.round((105 + profile.level * 18) * d.hpM * cfg.hp * e),
+      dmg: Math.round((10 + profile.level * 1.8) * d.dmgM * cfg.dmg * e),
+      xp: Math.round((24 + profile.level * 4) * d.xpM * cfg.xp)
+    };
+  }
+  function saveNow() {
+    try { localStorage.setItem(SAVE_PREFIX + slotIdx, JSON.stringify({ profile, nextId, ts: Date.now() })); } catch {}
+  }
+  function loadSlot(idx) {
+    try {
+      const raw = localStorage.getItem(SAVE_PREFIX + idx);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch { return null; }
+  }
+  function toast(msg, col='#ffe394') {
+    const w = document.getElementById('toastWrap');
+    while (w.children.length >= 2) w.firstChild.remove();
+    const d = document.createElement('div'); d.className = 'toast'; d.style.color = col; d.textContent = msg;
+    w.appendChild(d); setTimeout(() => d.remove(), 2200);
+  }
+
+  // ---- Three.js True 3D Scene ----
+  const canvas = document.getElementById('gl');
+  const overlay = document.getElementById('overlay');
+  const mCtx = document.getElementById('minimap').getContext('2d');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.18;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0c0a12);
+  scene.fog = new THREE.FogExp2(0x110e16, 0.025);
+  const camera = new THREE.PerspectiveCamera(44, 16/9, 0.5, 115);
+
+  const hemi = new THREE.HemisphereLight(0x6373a8, 0x261a14, 0.72);
+  scene.add(hemi);
+  const moon = new THREE.DirectionalLight(0xb5c6ff, 0.95);
+  moon.position.set(14, 26, 12); moon.castShadow = true;
+  moon.shadow.mapSize.set(1024, 1024);
+  const sCam = 24;
+  moon.shadow.camera.left = -sCam; moon.shadow.camera.right = sCam;
+  moon.shadow.camera.top = sCam; moon.shadow.camera.bottom = -sCam;
+  scene.add(moon);
+
+  // Procedural PBR Textures
+  function makeStonePBR() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const b = document.createElement('canvas'); b.width = 512; b.height = 512;
+    const x = c.getContext('2d'), bx = b.getContext('2d');
+    x.fillStyle = '#19171d'; x.fillRect(0,0,512,512);
+    bx.fillStyle = '#141414'; bx.fillRect(0,0,512,512);
+    for (let ry=0; ry<8; ry++) {
+      const off = (ry%2)*32;
+      for (let cx=-1; cx<9; cx++) {
+        const px=cx*64+off, py=ry*64, v=72+Math.floor(Math.random()*38);
+        x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(px+3,py+3,58,58);
+        x.strokeStyle = 'rgba(0,0,0,0.65)'; x.lineWidth = 3; x.strokeRect(px+3,py+3,58,58);
+        bx.fillStyle = `rgb(${155+Math.floor(Math.random()*60)},160,160)`; bx.fillRect(px+5,py+5,54,54);
+        if (Math.random()<0.45) {
+          x.strokeStyle='rgba(0,0,0,0.45)'; x.lineWidth=1.2;
+          x.beginPath(); x.moveTo(px+10+Math.random()*30,py+6); x.lineTo(px+26+(Math.random()-0.5)*16,py+30); x.lineTo(px+14+Math.random()*32,py+56); x.stroke();
+        }
+      }
+    }
+    const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(9,9);
+    const bump = new THREE.CanvasTexture(b); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(9,9);
+    return { map, bump };
+  }
+  function makeArmorTex(hexBase, hexTrim) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d');
+    const col = new THREE.Color(hexBase), tr = new THREE.Color(hexTrim);
+    const gr = x.createLinearGradient(0,0,256,256);
+    gr.addColorStop(0, col.clone().multiplyScalar(1.28).getStyle());
+    gr.addColorStop(0.5, col.getStyle());
+    gr.addColorStop(1, col.clone().multiplyScalar(0.52).getStyle());
+    x.fillStyle = gr; x.fillRect(0,0,256,256);
+    for (let i=0;i<140;i++) {
+      x.strokeStyle = i%3===0?'rgba(255,255,255,0.08)':'rgba(0,0,0,0.12)';
+      const y=Math.random()*256; x.beginPath(); x.moveTo(Math.random()*256,y); x.lineTo(Math.random()*256,y+(Math.random()-0.5)*10); x.stroke();
+    }
+    x.strokeStyle='rgba(0,0,0,0.55)'; x.lineWidth=4; x.strokeRect(8,8,240,240);
+    x.strokeStyle=tr.getStyle(); x.globalAlpha=0.55; x.lineWidth=3; x.strokeRect(18,18,220,220); x.globalAlpha=1;
+    [[24,24],[232,24],[24,232],[232,232]].forEach(([rx,ry])=>{ x.fillStyle='rgba(255,235,190,0.65)'; x.beginPath(); x.arc(rx,ry,4,0,Math.PI*2); x.fill(); });
+    return new THREE.CanvasTexture(c);
+  }
+  function makeFabricTex(hexBase, hexTrim) {
+    const c = document.createElement('canvas'); c.width=256; c.height=256;
+    const x = c.getContext('2d'), col = new THREE.Color(hexBase), tr = new THREE.Color(hexTrim);
+    const gr = x.createLinearGradient(0,0,0,256);
+    gr.addColorStop(0, col.clone().multiplyScalar(1.18).getStyle()); gr.addColorStop(0.75, col.getStyle()); gr.addColorStop(1,'#09070b');
+    x.fillStyle=gr; x.fillRect(0,0,256,256);
+    for(let i=0;i<256;i+=6){ x.fillStyle='rgba(255,255,255,0.03)'; x.fillRect(i,0,2,256); x.fillStyle='rgba(0,0,0,0.08)'; x.fillRect(0,i,256,2); }
+    x.fillStyle=tr.getStyle(); x.globalAlpha=0.6; x.fillRect(0,224,256,8); x.globalAlpha=1;
+    return new THREE.CanvasTexture(c);
+  }
+  function makeBoneTex(hexBase) {
+    const c=document.createElement('canvas'); c.width=128; c.height=128;
+    const x=c.getContext('2d'); x.fillStyle=new THREE.Color(hexBase).getStyle(); x.fillRect(0,0,128,128);
+    for(let i=0;i<36;i++){ x.strokeStyle='rgba(0,0,0,0.28)'; x.lineWidth=1.4; const sx=Math.random()*128,sy=Math.random()*128; x.beginPath(); x.moveTo(sx,sy); x.lineTo(sx+(Math.random()-0.5)*36,sy+(Math.random()-0.5)*36); x.stroke(); }
+    return new THREE.CanvasTexture(c);
+  }
+
+  const ARENA_R = 20;
+  const stonePBR = makeStonePBR();
+  const floorMat = new THREE.MeshStandardMaterial({ map:stonePBR.map, bumpMap:stonePBR.bump, bumpScale:0.14, color:0x3a322a, roughness:0.78, metalness:0.16 });
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_R+3.5, ARENA_R+4, 1.2, 48), floorMat);
+  floor.position.y = -0.6; floor.receiveShadow = true; scene.add(floor);
+  const goldTrim = new THREE.MeshStandardMaterial({ color:0xa98236, roughness:0.35, metalness:0.75 });
+  const pillarMat = new THREE.MeshStandardMaterial({ color:0x2b2732, roughness:0.9, metalness:0.1 });
+
+  const centerRing = new THREE.Mesh(new THREE.RingGeometry(4.5, 4.78, 48), new THREE.MeshBasicMaterial({ color:0x8c6d32, transparent:true, opacity:0.38, side:THREE.DoubleSide }));
+  centerRing.rotation.x = -Math.PI/2; centerRing.position.y = 0.02; scene.add(centerRing);
+  const outerRing = new THREE.Mesh(new THREE.RingGeometry(ARENA_R-0.4, ARENA_R, 64), new THREE.MeshBasicMaterial({ color:0x5e4926, transparent:true, opacity:0.5, side:THREE.DoubleSide }));
+  outerRing.rotation.x = -Math.PI/2; outerRing.position.y = 0.02; scene.add(outerRing);
+
+  const torches = [];
+  for (let i=0;i<8;i++) {
+    const a = (i/8)*Math.PI*2 + 0.2;
+    const p = new THREE.Group();
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.82, 6.2, 8), pillarMat);
+    sh.position.y = 3.1; sh.castShadow = true; sh.receiveShadow = true; p.add(sh);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.45, 1.75), pillarMat);
+    cap.position.y = 6.2; cap.castShadow = true; p.add(cap);
+    p.position.set(Math.cos(a)*(ARENA_R+0.6), 0, Math.sin(a)*(ARENA_R+0.6)); scene.add(p);
+    if (i%2===0) {
+      const bx=Math.cos(a)*(ARENA_R-2.6), bz=Math.sin(a)*(ARENA_R-2.6);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.65,1.8,8), goldTrim);
+      st.position.set(bx,0.9,bz); st.castShadow=true; scene.add(st);
+      const flameMat = new THREE.MeshBasicMaterial({ color:0xff9c42, transparent:true, opacity:0.92 });
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.42,1.15,8), flameMat);
+      flame.position.set(bx,2.28,bz); scene.add(flame);
+      const pl = new THREE.PointLight(0xff9c42, 2.7, 19, 1.6); pl.position.set(bx,3.2,bz); scene.add(pl);
+      torches.push({ light:pl, flame, flameMat, ph:i*1.3 });
+    }
+  }
+
+  // 3D Town NPC Pedestals Group
+  const townGroup = new THREE.Group();
+  scene.add(townGroup);
+  const npcTags = [];
+  TOWN_NPCS.forEach(n => {
+    const ng = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.35, 12), n.id==='wp'?new THREE.MeshBasicMaterial({color:0x4ec5ff,transparent:true,opacity:0.65}):goldTrim);
+    base.position.y = 0.18; ng.add(base);
+    if (n.id==='wp') {
+      const portal = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.12, 10, 32), new THREE.MeshBasicMaterial({ color:0x63d0ff }));
+      portal.position.y = 1.85; ng.add(portal);
+      const core = new THREE.Mesh(new THREE.CircleGeometry(1.3, 24), new THREE.MeshBasicMaterial({ color:0x2b8ae6, transparent:true, opacity:0.42, side:THREE.DoubleSide }));
+      core.position.y = 1.85; ng.add(core);
+      n.portalMesh = portal;
+    } else {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.48, 1.5, 8), new THREE.MeshStandardMaterial({ color:n.col, roughness:0.5, metalness:0.35 }));
+      body.position.y = 1.1; body.castShadow=true; ng.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), new THREE.MeshStandardMaterial({ color:0xf0dcc2, roughness:0.6 }));
+      head.position.y = 2.08; ng.add(head);
+    }
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.45, 24), new THREE.MeshBasicMaterial({ color:n.col, transparent:true, opacity:0.45, side:THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI/2; ring.position.y = 0.05; ng.add(ring);
+    ng.position.set(n.x, 0, n.z); townGroup.add(ng);
+    const tag = document.createElement('div');
+    tag.className = 'hp-tag'; tag.style.width = '78px';
+    tag.innerHTML = `<div class="nm" style="color:${n.id==='wp'?'#8ce0ff':'#ffe394'};font-size:10.5px;">${n.ico} ${n.label}</div>`;
+    overlay.appendChild(tag);
+    npcTags.push({ n, tag });
+  });
+
+  // Sculpted 3D Hero Builder
+  function buildHeroRig(classId, stance) {
+    const cfg = CLASSES[classId] || CLASSES.knight;
+    const isKnight = classId === 'knight';
+    const root = new THREE.Group();
+    const armorTex = makeArmorTex(cfg.armor, cfg.accent);
+    const fabricTex = makeFabricTex(cfg.cape, cfg.accent);
+    const bodyMat = new THREE.MeshStandardMaterial({ map:armorTex, bumpMap:armorTex, bumpScale:0.04, roughness:isKnight?0.32:0.65, metalness:isKnight?0.84:0.22 });
+    const trimMat = new THREE.MeshStandardMaterial({ color:cfg.accent, emissive:cfg.accent, emissiveIntensity:0.55, roughness:0.22, metalness:0.72 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color:0x1b1c22, roughness:0.48, metalness:0.8 });
+    const capeMat = new THREE.MeshStandardMaterial({ map:fabricTex, roughness:0.88, side:THREE.DoubleSide });
+
+    const procGroup = new THREE.Group(); root.add(procGroup);
+    const hips = new THREE.Group(); hips.position.y = 1.02; procGroup.add(hips);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.56,0.38,1.08,8), bodyMat);
+    torso.scale.set(1.06,1,0.72); torso.position.y=0.56; torso.castShadow=true; hips.add(torso);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.44,0.2,8), goldTrim);
+    belt.scale.set(1.08,1,0.76); belt.position.y=0.08; hips.add(belt);
+    const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.18), trimMat);
+    chestCore.position.set(0,0.72,0.40); hips.add(chestCore);
+    [-0.3,0.3].forEach(tx=>{ const tas=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.44,0.48),bodyMat); tas.position.set(tx,-0.14,0.02); tas.rotation.z=tx>0?-0.22:0.22; tas.castShadow=true; hips.add(tas); });
+
+    const capePiv = new THREE.Group(); capePiv.position.set(0,1.04,-0.34); hips.add(capePiv);
+    const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.72,1.48,6,1,false,Math.PI*0.18,Math.PI*0.64), capeMat);
+    cape.rotation.y=Math.PI; cape.scale.set(1.05,1,0.38); cape.position.set(0,-0.72,-0.06); cape.castShadow=true; capePiv.add(cape);
+
+    const headG = new THREE.Group(); headG.position.set(0,1.22,0); hips.add(headG);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.33,12,10), isKnight?bodyMat:capeMat);
+    head.scale.set(0.95,1.08,1.02); head.position.y=0.28; head.castShadow=true; headG.add(head);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.38,0.09,0.12), new THREE.MeshBasicMaterial({color:cfg.accent}));
+    visor.position.set(0,0.30,0.28); headG.add(visor);
+    if (isKnight) {
+      [-0.28,0.28].forEach(sx=>{ const h=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.52,7),trimMat); h.position.set(sx,0.56,0.02); h.rotation.z=sx>0?-0.52:0.52; headG.add(h); });
+    } else if (classId==='mage') {
+      const hat=new THREE.Mesh(new THREE.ConeGeometry(0.46,0.92,8),capeMat); hat.position.set(0,0.72,-0.06); hat.rotation.x=-0.22; headG.add(hat);
+      const brim=new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.62,0.06,12),goldTrim); brim.position.set(0,0.48,0); headG.add(brim);
+    } else if (classId==='archer') {
+      const hood=new THREE.Mesh(new THREE.ConeGeometry(0.4,0.56,7),capeMat); hood.position.set(0,0.52,-0.14); hood.rotation.x=-0.55; headG.add(hood);
+    } else {
+      const crown=new THREE.Mesh(new THREE.TorusGeometry(0.36,0.045,8,28), new THREE.MeshBasicMaterial({color:0xffe25c}));
+      crown.rotation.x=Math.PI/2; crown.position.y=0.64; headG.add(crown);
+    }
+
+    const mkLeg = sx => {
+      const piv=new THREE.Group(); piv.position.set(sx,0,0); hips.add(piv);
+      const th=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.15,0.52,7),darkMetal); th.position.y=-0.24; th.castShadow=true; piv.add(th);
+      const gr=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.17,0.48,7),bodyMat); gr.position.y=-0.70; gr.castShadow=true; piv.add(gr);
+      const bt=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.16,0.46),darkMetal); bt.position.set(0,-0.92,0.1); piv.add(bt);
+      return piv;
+    };
+    const lLegPiv = mkLeg(-0.24), rLegPiv = mkLeg(0.24);
+    const mkArm = sx => {
+      const piv=new THREE.Group(); piv.position.set(sx,0.98,0); hips.add(piv);
+      const pa=new THREE.Mesh(new THREE.SphereGeometry(isKnight?0.34:0.24,10,8,0,Math.PI*2,0,Math.PI*0.65),bodyMat);
+      pa.position.set(sx>0?0.08:-0.08,0.04,0); pa.rotation.z=sx>0?-0.35:0.35; pa.castShadow=true; piv.add(pa);
+      const ar=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.12,0.72,7),bodyMat); ar.position.y=-0.32; ar.castShadow=true; piv.add(ar);
+      return piv;
+    };
+    const lArmPiv = mkArm(-0.62), rArmPiv = mkArm(0.62);
+    const weapPiv = new THREE.Group(); weapPiv.position.set(0,-0.68,0.12); rArmPiv.add(weapPiv);
+
+    if (isKnight && stance==='2h') {
+      const guard=new THREE.Mesh(new THREE.BoxGeometry(0.84,0.14,0.18),goldTrim); guard.position.y=0.06; weapPiv.add(guard);
+      const bMat=new THREE.MeshStandardMaterial({color:0xd9f2ff,emissive:0x3b9eff,emissiveIntensity:0.85,metalness:0.92,roughness:0.12});
+      const blade=new THREE.Mesh(new THREE.BoxGeometry(0.24,2.25,0.07),bMat); blade.position.y=1.24; blade.castShadow=true; weapPiv.add(blade);
+      const tip=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.56,4),bMat); tip.rotation.y=Math.PI/4; tip.position.y=2.62; tip.scale.set(1,1,0.35); weapPiv.add(tip);
+      weapPiv.rotation.x = Math.PI*0.42;
+    } else if (isKnight && stance==='1h') {
+      const guard=new THREE.Mesh(new THREE.BoxGeometry(0.54,0.12,0.14),goldTrim); weapPiv.add(guard);
+      const bMat=new THREE.MeshStandardMaterial({color:0xfff3c4,emissive:0xd9a82e,emissiveIntensity:0.65,metalness:0.92,roughness:0.16});
+      const blade=new THREE.Mesh(new THREE.BoxGeometry(0.16,1.52,0.06),bMat); blade.position.y=0.82; blade.castShadow=true; weapPiv.add(blade);
+      weapPiv.rotation.x = Math.PI*0.42;
+      const shG=new THREE.Group(); shG.position.set(-0.24,-0.34,0.28); lArmPiv.add(shG);
+      const shB=new THREE.Mesh(new THREE.CylinderGeometry(0.54,0.34,1.08,6),bodyMat); shB.scale.set(1,1,0.24); shB.castShadow=true; shG.add(shB);
+      const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.18),trimMat); gem.position.z=0.18; shG.add(gem);
+    } else if (classId==='archer') {
+      const bow=new THREE.Mesh(new THREE.TorusGeometry(0.82,0.065,8,24,Math.PI),goldTrim);
+      bow.position.set(0,-0.32,0.34); bow.rotation.z=-Math.PI/2; bow.rotation.y=Math.PI/2; lArmPiv.add(bow);
+      const str=new THREE.Mesh(new THREE.BoxGeometry(0.025,1.62,0.025),new THREE.MeshBasicMaterial({color:0x8dffb0}));
+      str.position.set(0,-0.32,0.34); lArmPiv.add(str);
+    } else {
+      const staff=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.075,2.35,8),goldTrim); staff.position.y=0.6; weapPiv.add(staff);
+      const orb=new THREE.Mesh(new THREE.OctahedronGeometry(0.24),new THREE.MeshBasicMaterial({color:cfg.accent})); orb.position.y=1.92; weapPiv.add(orb);
+      const halo=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.035,8,24),trimMat); halo.position.y=1.92; weapPiv.add(halo);
+      weapPiv.rotation.x = Math.PI*0.22;
+    }
+
+    const heroGlow = new THREE.PointLight(cfg.accent, 1.55, 8.5); heroGlow.position.set(0,1.9,0.7); root.add(heroGlow);
+    const shieldSphere = new THREE.Mesh(new THREE.SphereGeometry(1.7,20,14), new THREE.MeshBasicMaterial({color:0x4ec5ff,transparent:true,opacity:0.22,wireframe:true}));
+    shieldSphere.position.y=1.25; shieldSphere.visible=false; root.add(shieldSphere);
+    return { root, procGroup, hips, capePiv, headG, lLegPiv, rLegPiv, lArmPiv, rArmPiv, weapPiv, shieldSphere, glbInst:null, accent: stance==='1h'&&isKnight?0xffe27a:cfg.accent };
+  }
+
+  // ---- External .glb Model Loader (manifest.json + AnimationMixer + SkeletonUtils) ----
+  window.MODEL_SLOTS = window.MODEL_SLOTS || { baseUrl: '', heroes: {}, enemies: {} };
+  const gltfCache = new Map();
+  let manifestReady = false;
+  (async function fetchManifest() {
+    try {
+      const res = await fetch('./assets/models/manifest.json');
+      if (!res.ok) return;
+      const mf = await res.json();
+      if (mf.baseUrl && !window.MODEL_SLOTS.baseUrl) window.MODEL_SLOTS.baseUrl = mf.baseUrl;
+      window.MODEL_SLOTS.heroes = Object.assign({}, mf.heroes || {}, window.MODEL_SLOTS.heroes || {});
+      window.MODEL_SLOTS.enemies = Object.assign({}, mf.enemies || {}, window.MODEL_SLOTS.enemies || {});
+      manifestReady = true;
+      if (typeof rebuildHero === 'function') rebuildHero();
+    } catch {}
+  })();
+
+  function resolveGlbEntry(slotType, slotKey) {
+    const entry = window.MODEL_SLOTS?.[slotType]?.[slotKey];
+    if (!entry) return null;
+    if (typeof entry === 'string') return { url: entry, targetHeight: 2.6, rotationY: 0, animations: { idle:'Idle', walk:'Walk', attack:'Attack', death:'Death' } };
+    return entry.url ? entry : null;
+  }
+
+  function tryAttachGlb(entity, parentGroup, procGroup, slotType, slotKey, fallbackHeight = 2.6) {
+    if (!window.THREE || !THREE.GLTFLoader) return;
+    const cfg = resolveGlbEntry(slotType, slotKey);
+    if (!cfg || !cfg.url) return;
+    const base = (window.MODEL_SLOTS.baseUrl || '').replace(/\/+$/, '');
+    const url = /^https?:\/\//i.test(cfg.url) ? cfg.url : (base ? `${base}/${cfg.url.replace(/^\/+/,'')}` : `./assets/models/${cfg.url.replace(/^\/+/,'')}`);
+    if (!gltfCache.has(url)) {
+      const ld = new THREE.GLTFLoader();
+      if (url.endsWith('.b64')) {
+        // GitHub snapshot push is UTF-8 only: GLB ships as base64 text, decoded to Blob here.
+        gltfCache.set(url, fetch(url).then(r => { if (!r.ok) throw new Error('b64 ' + r.status); return r.text(); }).then(t => {
+          const bin = atob(t.replace(/\s+/g, '')); const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const objUrl = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' }));
+          return new Promise((res, rej) => ld.load(objUrl, res, undefined, rej));
+        }));
+      } else {
+        gltfCache.set(url, new Promise((res, rej) => ld.load(url, res, undefined, rej)));
+      }
+    }
+    gltfCache.get(url).then(gltf => {
+      if (!parentGroup.parent) return; // entity already removed
+      const cloneFn = THREE.SkeletonUtils && THREE.SkeletonUtils.clone ? THREE.SkeletonUtils.clone : (s) => s.clone(true);
+      const model = cloneFn(gltf.scene);
+      model.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true;
+        const mats = Array.isArray(n.material) ? n.material : [n.material];
+        mats.forEach(mt => { if (mt && 'metalness' in mt) { mt.metalness = Math.min(mt.metalness, 0.15); mt.roughness = Math.max(mt.roughness, 0.6); if (mt.map && !mt.emissiveMap) { mt.emissive = new THREE.Color(0xffffff); mt.emissiveMap = mt.map; mt.emissiveIntensity = 1.5; mt.needsUpdate = true; } } });
+      } });
+      const glbLight = new THREE.PointLight(0xffe0b3, 1.1, 9); glbLight.position.set(0, 3.2, 1.2); model.add(glbLight);
+      const targetH = cfg.targetHeight || fallbackHeight;
+      // Mixamo GLB: geometry box is cm-scaled tiny, bone world height is the true height.
+      model.updateMatrixWorld(true);
+      let boneMinY = Infinity, boneMaxY = -Infinity, hipsPos = null;
+      model.traverse(n => { if (n.isBone) { const p = new THREE.Vector3(); n.getWorldPosition(p);
+        boneMinY = Math.min(boneMinY, p.y); boneMaxY = Math.max(boneMaxY, p.y);
+        if (/Hips$/.test(n.name)) hipsPos = p; } });
+      const b = new THREE.Box3().setFromObject(model), sz = new THREE.Vector3();
+      b.getSize(sz);
+      const boneH = boneMaxY - boneMinY;
+      const srcH = boneH > 0.3 ? boneH * 1.12 : sz.y; // bones stop below crown/feet
+      const parentSc = parentGroup.scale && parentGroup.scale.y > 0.001 ? parentGroup.scale.y : 1;
+      const sc = srcH > 0.001 ? (targetH / parentSc) / srcH : 1;
+      model.scale.setScalar(sc);
+      if (boneH > 0.3) {
+        model.position.y -= boneMinY * sc;
+        if (hipsPos) { model.position.x -= hipsPos.x * sc; model.position.z -= hipsPos.z * sc; }
+      } else {
+        const nb = new THREE.Box3().setFromObject(model);
+        model.position.y -= nb.min.y;
+      }
+      if (cfg.rotationY) model.rotation.y = cfg.rotationY;
+
+      let mixer = null;
+      const actions = {};
+      let curClip = '';
+      if (gltf.animations && gltf.animations.length) {
+        mixer = new THREE.AnimationMixer(model);
+        const animMap = cfg.animations || { idle:'Idle', walk:'Walk', attack:'Attack', death:'Death' };
+        Object.entries(animMap).forEach(([k, clipName]) => {
+          const clip = THREE.AnimationClip.findByName(gltf.animations, clipName);
+          if (clip) actions[k] = mixer.clipAction(clip);
+        });
+      }
+      const play = (k, fade = 0.14) => {
+        if (!mixer || !actions[k]) return;
+        if (curClip === k && k !== 'attack') return;
+        const next = actions[k], prev = actions[curClip];
+        if (k === 'attack' || k === 'death') { next.setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = (k === 'death'); }
+        else next.setLoop(THREE.LoopRepeat, Infinity);
+        next.reset().play();
+        if (prev && prev !== next) prev.crossFadeTo(next, fade, false);
+        curClip = k;
+      };
+      if (actions.idle) play('idle', 0);
+
+      // Hide procedural rig & mount GLB cleanly at entity root (y = 0)
+      if (procGroup) procGroup.visible = false;
+      parentGroup.add(model);
+      entity.glbInst = { model, mixer, actions, play };
+    }).catch(() => {});
+  }
+
+  let hero = buildHeroRig('knight','2h'); scene.add(hero.root);
+  function rebuildHero() {
+    scene.remove(hero.root);
+    hero = buildHeroRig(profile.classId, profile.stance);
+    const slotKey = profile.classId === 'knight' ? `knight_${profile.stance}` : profile.classId;
+    tryAttachGlb(hero, hero.root, hero.procGroup, 'heroes', slotKey, 2.6);
+    scene.add(hero.root);
+  }
+
+  // ---- Runtime State ----
+  let camAngle = 0.78, camDist = 18.5, camHeight = 14.5, gTime = 0, shake = 0, hitstop = 0, lastT = 0, spawnT = 2.8;
+  const player = { x:0, z:6, yaw:0, moving:false, walkT:0, hp:260, sh:0, mp:240, maxMp:240, hpPot:5, mpPot:5, atkCd:0, atkT:0, atkMax:0.32, swingDir:1, dashCd:0, dashT:0, dx:0, dz:0, shCd:0, ultCd:0, whirlT:0, whirlTick:0, inv:0 };
+  let enemies = [], projectiles = [], slashArcs = [], beams = [], sparks = [], loots = [], pops = [], rings = [];
+  const keys = {}, joy = { on:false, id:null, dx:0, dy:0 };
+
+  function clearCombatObjs() {
+    enemies.forEach(e=>{ scene.remove(e.g); e.tag.remove(); }); enemies=[];
+    projectiles.forEach(p=>scene.remove(p.m)); projectiles=[];
+    slashArcs.forEach(s=>scene.remove(s.mesh)); slashArcs=[];
+    beams.forEach(b=>scene.remove(b.m)); beams=[];
+    sparks.forEach(p=>scene.remove(p.m)); sparks=[];
+    loots.forEach(l=>scene.remove(l.g)); loots=[];
+    rings.forEach(r=>scene.remove(r.m)); rings=[];
+    pops.forEach(p=>p.el.remove()); pops=[];
+  }
+
+  function applyBiome(m) {
+    scene.background.setHex(m.sky);
+    scene.fog.color.setHex(m.fog);
+    floorMat.color.setHex(m.floor);
+    moon.color.setHex(m.moon);
+    torches.forEach(t=>{ t.light.color.setHex(m.torch); t.flameMat.color.setHex(m.torch); });
+    townGroup.visible = m.isSafe;
+    npcTags.forEach(o=>{ o.tag.style.display = m.isSafe ? 'block' : 'none'; });
+  }
+
+  function spawnEnemy(rank, x, z) {
+    const m = getMap(profile.map); if (m.isSafe) return;
+    const cfg = RANK_CFG[rank] || RANK_CFG.minion;
+    const sc = calcElastic(rank);
+    const nm = rank==='mage' ? m.m.mage : (m.m[rank==='miniBoss'?'mini':rank==='zoneBoss'?'zone':rank==='majorBoss'?'major':rank] || m.m.minion);
+    const g = new THREE.Group();
+    const procGroup = new THREE.Group(); g.add(procGroup);
+    const boneTex = makeBoneTex(cfg.body);
+    const bMat = new THREE.MeshStandardMaterial({ map:boneTex, bumpMap:boneTex, bumpScale:0.05, roughness:0.58, metalness:rank==='zoneBoss'||rank==='majorBoss'?0.65:0.25 });
+    const eMat = new THREE.MeshBasicMaterial({ color:cfg.hex });
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.54,0.36,1.08,7), bMat);
+    torso.scale.set(1.06,1,0.72); torso.position.y=1.46; torso.castShadow=true; procGroup.add(torso);
+    [-0.56,0.56].forEach(sx=>{ const sp=new THREE.Mesh(new THREE.SphereGeometry(cfg.sc>1.5?0.34:0.22,8,6),bMat); sp.position.set(sx,1.92,0); procGroup.add(sp); });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32,10,8), bMat);
+    head.position.y=2.26; head.castShadow=true; procGroup.add(head);
+    [-0.13,0.13].forEach(ex=>{ const eye=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.08,0.08),eMat); eye.position.set(ex,2.28,0.27); procGroup.add(eye); });
+    const lArm=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.85,0.28),bMat); lArm.position.set(-0.62,1.5,0); procGroup.add(lArm);
+    const rArm=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.85,0.28),bMat); rArm.position.set(0.62,1.5,0); procGroup.add(rArm);
+    const lLeg=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.88,0.3),bMat); lLeg.position.set(-0.24,0.44,0); procGroup.add(lLeg);
+    const rLeg=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.88,0.3),bMat); rLeg.position.set(0.24,0.44,0); procGroup.add(rLeg);
+    if (rank==='zoneBoss' || rank==='majorBoss' || rank==='miniBoss') {
+      const core=new THREE.Mesh(new THREE.OctahedronGeometry(0.26),eMat); core.position.set(0,1.56,0.38); procGroup.add(core);
+      const blade=new THREE.Mesh(new THREE.BoxGeometry(0.22,2.4,0.12),eMat); blade.position.set(0,-0.6,0.45); blade.rotation.x=0.8; rArm.add(blade);
+      [-0.3,0.3].forEach(sx=>{ const h=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.65,6),goldTrim); h.position.set(sx,2.68,0); h.rotation.z=sx>0?-0.45:0.45; procGroup.add(h); });
+    } else if (rank==='mage') {
+      const orb=new THREE.Mesh(new THREE.OctahedronGeometry(0.24), new THREE.MeshBasicMaterial({color:0xc97aff})); orb.position.set(0,0.45,0.32); rArm.add(orb);
+    }
+    const aura = new THREE.Mesh(new THREE.RingGeometry(0.85,1.12,24), new THREE.MeshBasicMaterial({color:0xc97aff,side:THREE.DoubleSide,transparent:true,opacity:0.78}));
+    aura.rotation.x=-Math.PI/2; aura.position.y=0.05; aura.visible=false; g.add(aura);
+    g.scale.setScalar(cfg.sc); g.position.set(x,0,z); scene.add(g);
+
+    const tag = document.createElement('div'); tag.className = 'hp-tag';
+    tag.innerHTML = `<div class="nm" style="color:${cfg.col}">${nm}</div><div class="bar"><div class="fill" style="width:100%;background:${cfg.col}"></div></div>`;
+    overlay.appendChild(tag);
+    const enemyObj = { rank, name:nm, buffName:m.m.mageBuff, g, procGroup, bMat, lArm, rArm, lLeg, rLeg, aura, tag, fillEl:tag.querySelector('.fill'), glbInst:null, x, z, sc:cfg.sc, hp:sc.hp, maxHp:sc.hp, dmg:sc.dmg, xp:sc.xp, spd:rank==='brute'?2.3:rank==='mage'?2.5:3.2, kbX:0, kbZ:0, flash:0, atkCd:0.9, buffCd:4.2, buffT:0, ph:Math.random()*6 };
+    enemies.push(enemyObj);
+    tryAttachGlb(enemyObj, g, procGroup, 'enemies', rank, 2.35 * cfg.sc);
+  }
+
+  function enterMap(mapId, riftTier = 0) {
+    profile.map = mapId; activeRiftTier = riftTier;
+    const m = getMap(mapId), s = getStats();
+    clearCombatObjs(); applyBiome(m); rebuildHero();
+    player.x = 0; player.z = m.isSafe ? 6.5 : 8;
+    player.hp = s.maxHp; player.sh = s.maxShield; player.mp = 240; player.hpPot = 5; player.mpPot = 5;
+    if (!m.isSafe) {
+      spawnEnemy('minion', -6, -2); spawnEnemy('minion', 6, -2); spawnEnemy('minion', 0, -5);
+      spawnEnemy('brute', -7, -7); spawnEnemy('mage', 7, -6.5);
+      spawnEnemy('elite', -3, -10); spawnEnemy('miniBoss', 4, -10);
+      spawnEnemy(riftTier >= 3 ? 'majorBoss' : 'zoneBoss', 0, -13);
+      addLoot(0, 2, makeItem(null, riftTier ? Math.min(5, riftTier + 1) : 0));
+    }
+    updateHud(); saveNow();
+    toast(`傳送至：${m.name}${riftTier?`（裂隙 T${riftTier}）`:''}`);
+  }
+
+  // ---- 3D VFX ----
+  function addSlashArc(x,z,yaw,r,col,dir=1) {
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(r*0.62, r, 22, 1, -1.15, 2.3), new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.92,side:THREE.DoubleSide}));
+    mesh.rotation.x=-Math.PI/2; mesh.position.set(x,1.35,z); mesh.rotation.z=-yaw+Math.PI/2; scene.add(mesh);
+    slashArcs.push({ mesh, life:0.24, max:0.24, dir, baseZ:mesh.rotation.z });
+  }
+  function addSparks(x,y,z,col,n=10) {
+    const geo=new THREE.BoxGeometry(0.16,0.16,0.16), mat=new THREE.MeshBasicMaterial({color:col});
+    for(let i=0;i<n;i++){ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); scene.add(m); const a=Math.random()*6.28,sp=3.5+Math.random()*6; sparks.push({m,vx:Math.cos(a)*sp,vy:2.5+Math.random()*5,vz:Math.sin(a)*sp,life:0.35+Math.random()*0.2,max:0.55}); }
+  }
+  function addBeam(x,z,col,r=1.8,dur=0.44) {
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r*0.5,r,14,16,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.7,side:THREE.DoubleSide}));
+    m.position.set(x,7,z); scene.add(m); beams.push({m,life:dur,max:dur});
+  }
+  function addRing(x,z,col,maxR=6.5) {
+    const m=new THREE.Mesh(new THREE.RingGeometry(0.6,1.15,32),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.85,side:THREE.DoubleSide}));
+    m.rotation.x=-Math.PI/2; m.position.set(x,0.14,z); scene.add(m); rings.push({m,maxR,life:0.42,max:0.42});
+  }
+  function addLoot(x,z,item=null,gold=0,soul=0) {
+    const g = new THREE.Group();
+    const colHex = item ? getRar(item.rarity).hex : (gold ? 0xffd042 : 0x74c0fc);
+    if (item) {
+      const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.22,4.8,10,1,true), new THREE.MeshBasicMaterial({color:colHex,transparent:true,opacity:0.56,side:THREE.DoubleSide}));
+      bm.position.y=2.4; g.add(bm);
+    }
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(item?0.28:0.2), new THREE.MeshBasicMaterial({color:colHex}));
+    gem.position.y=0.48; g.add(gem); g.position.set(x,0,z); scene.add(g);
+    loots.push({ g, gem, x, z, item, gold, soul });
+  }
+  function popText(x,y,z,txt,col='#fff',sz=14) {
+    const el=document.createElement('div'); el.className='dmg-pop'; el.textContent=txt; el.style.color=col; el.style.fontSize=sz+'px';
+    overlay.appendChild(el); pops.push({el,x,y,z,vy:2.2,life:0.72,max:0.72});
+  }
+  const projV = new THREE.Vector3();
+  function toScreen(x,y,z) {
+    projV.set(x,y,z).project(camera);
+    return { x:(projV.x*0.5+0.5)*window.innerWidth, y:(-projV.y*0.5+0.5)*window.innerHeight, vis:projV.z<1 };
+  }
+
+  function damageEnemy(e, amt, crit, yaw) {
+    if (!e || e.hp <= 0 || e.dying) return;
+    const red = e.buffT > 0 && (e.buffName.includes('盾') || e.buffName.includes('壁壘') || e.buffName.includes('恩賜')) ? 0.72 : 1;
+    const dmg = Math.max(1, Math.round(amt * red));
+    e.hp -= dmg; e.flash = 0.14;
+    const kp = (e.rank==='zoneBoss'||e.rank==='majorBoss') ? 3.5 : (crit?11:7);
+    e.kbX = Math.sin(yaw)*kp; e.kbZ = Math.cos(yaw)*kp;
+    addSparks(e.x, 1.5*e.sc, e.z, crit?0xffe25c:hero.accent, crit?14:7);
+    popText(e.x, 2.7*e.sc, e.z, crit?`暴 ${dmg}`:`${dmg}`, crit?'#ffe25c':'#fff', crit?18:13);
+    const s = getStats();
+    if (s.leech > 0) player.hp = Math.min(s.maxHp, player.hp + Math.round(dmg * (s.leech/100) * 0.25));
+    if (crit) { hitstop = Math.max(hitstop, 0.028); shake = Math.max(shake, 0.42); }
+    else shake = Math.max(shake, 0.16);
+    if (e.hp <= 0) {
+      profile.xp += e.xp;
+      while (profile.level < 100 && profile.xp >= profile.xpNext) {
+        profile.xp -= profile.xpNext; profile.level++; profile.xpNext = Math.round(100*Math.pow(1.08,Math.min(profile.level,80)));
+        profile.talentPts++; toast(`✦ 升級至 Lv.${profile.level}！天賦點 +1`, '#ffe25c');
+      }
+      addLoot(e.x, e.z, null, Math.round(25*(e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1)), 0);
+      const dc = e.rank==='zoneBoss'||e.rank==='majorBoss'||e.rank==='miniBoss'?1.0:e.rank==='elite'?0.85:0.36;
+      if (Math.random() < dc) {
+        const minR = e.rank==='majorBoss'?5:e.rank==='zoneBoss'?4:e.rank==='miniBoss'?3:e.rank==='elite'?2:0;
+        addLoot(e.x+(Math.random()-0.5)*1.4, e.z+(Math.random()-0.5)*1.4, makeItem(null, Math.min(6, Math.max(minR, activeRiftTier))));
+      }
+      if (Math.random() < (e.rank==='zoneBoss'||e.rank==='majorBoss'?1:0.25)) addLoot(e.x-0.9, e.z, null, 0, e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:1);
+      addSparks(e.x, 1.4, e.z, 0xffae42, 18);
+      if (e.glbInst && e.glbInst.actions && e.glbInst.actions.death) {
+        e.dying = true; e.deathT = 1.15; e.tag.style.display = 'none';
+        e.glbInst.play('death', 0.08);
+      } else {
+        scene.remove(e.g); e.tag.remove();
+        enemies = enemies.filter(x => x !== e);
+      }
+      Snd.hit(); saveNow();
+    }
+  }
+
+  function nearestEnemy(maxD = 15) {
+    let best=null, bd=maxD;
+    for (const e of enemies) { if (e.dying) continue; const d=Math.hypot(e.x-player.x, e.z-player.z); if (d<bd){ bd=d; best=e; } }
+    return best;
+  }
+
+  function doAttack() {
+    if (state !== 'playing' || player.atkCd > 0) return;
+    Snd.init();
+    const s = getStats(), cid = profile.classId;
+    player.atkCd = Math.max(0.18, 0.36 / s.atkSpd);
+    player.atkMax = player.atkCd; player.atkT = player.atkCd; player.swingDir = -player.swingDir;
+    if (hero.glbInst) hero.glbInst.play('attack', 0.08);
+    player.mp = Math.max(0, player.mp - Math.round(6 * s.manaMult));
+    const t = nearestEnemy(15);
+    if (t) player.yaw = Math.atan2(t.x-player.x, t.z-player.z);
+    const crit = Math.random() < s.critC, dmg = Math.round(s.rawDmg * (crit ? s.critMult : 1));
+    if (cid === 'archer') {
+      const n = 1 + s.split;
+      for (let i=0;i<n;i++) {
+        const ya = player.yaw + (i-(n-1)/2)*0.12;
+        const m=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.12,1.15),new THREE.MeshBasicMaterial({color:0x58e37c}));
+        m.position.set(player.x,1.4,player.z); m.rotation.y=ya; scene.add(m);
+        projectiles.push({ m, x:player.x, z:player.z, vx:Math.sin(ya)*24, vz:Math.cos(ya)*24, yaw:ya, dmg, crit, p:3, hit:new Set(), life:0.95 });
+      }
+      Snd.slash();
+    } else if (cid === 'mage') {
+      const n = 1 + Math.min(2, s.split);
+      for (let i=0;i<n;i++) {
+        const ya = player.yaw + (i-(n-1)/2)*0.16;
+        const m=new THREE.Mesh(new THREE.OctahedronGeometry(0.32),new THREE.MeshBasicMaterial({color:0xc97aff}));
+        m.position.set(player.x,1.5,player.z); scene.add(m);
+        projectiles.push({ m, x:player.x, z:player.z, vx:Math.sin(ya)*19, vz:Math.cos(ya)*19, yaw:ya, dmg, crit, p:2+s.chain, hit:new Set(), life:0.95 });
+      }
+      Snd.slash();
+    } else if (cid === 'priest') {
+      const tx = t ? t.x : player.x+Math.sin(player.yaw)*5, tz = t ? t.z : player.z+Math.cos(player.yaw)*5;
+      addBeam(tx, tz, 0xffe25c, 1.9, 0.42);
+      const hl = Math.round(s.maxHp*0.05); player.hp = Math.min(s.maxHp, player.hp+hl);
+      popText(player.x, 2.9, player.z, `+${hl}`, '#ffe25c', 13);
+      enemies.slice().forEach(e=>{ if(Math.hypot(e.x-tx,e.z-tz)<3.2+e.sc*0.5) damageEnemy(e,dmg,crit,player.yaw); });
+      Snd.shield();
+    } else {
+      addSlashArc(player.x, player.z, player.yaw, profile.stance==='1h'?3.4:4.2, hero.accent, player.swingDir);
+      enemies.slice().forEach(e=>{
+        const d=Math.hypot(e.x-player.x, e.z-player.z);
+        if (d < (profile.stance==='1h'?3.8:4.6) + e.sc*0.6) damageEnemy(e, dmg, crit, Math.atan2(e.x-player.x,e.z-player.z));
+      });
+      Snd.slash();
+    }
+  }
+  function doDash() {
+    if (state!=='playing' || player.dashCd>0) return;
+    Snd.init(); player.dashCd=1.5; player.dashT=0.22; player.dx=Math.sin(player.yaw); player.dz=Math.cos(player.yaw);
+    addSparks(player.x,1.0,player.z,hero.accent,10); Snd.slash();
+  }
+  function doShield() {
+    if (state!=='playing' || player.shCd>0) return;
+    Snd.init(); const s=getStats(); player.shCd=5.0; player.sh=s.maxShield;
+    addRing(player.x, player.z, 0x4ec5ff, 4.5); Snd.shield(); toast('🛡️ 護盾展開');
+  }
+  function doUlt() {
+    if (state!=='playing' || player.ultCd>0) return;
+    Snd.init(); const s=getStats(), cid=profile.classId, cost=Math.round(24*s.manaMult);
+    if (player.mp < cost) { toast('法力不足！', '#ff8787'); return; }
+    player.mp -= cost; player.ultCd = 3.2;
+    const dmg = Math.round(s.rawDmg * 1.45);
+    if (cid==='archer') {
+      for(let i=0;i<14+s.split*2;i++){ const ya=(i/(14+s.split*2))*6.28; const m=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.14,1.2),new THREE.MeshBasicMaterial({color:0x5effb8})); m.position.set(player.x,1.4,player.z); m.rotation.y=ya; scene.add(m); projectiles.push({m,x:player.x,z:player.z,vx:Math.sin(ya)*22,vz:Math.cos(ya)*22,yaw:ya,dmg,crit:Math.random()<s.critC,p:3,hit:new Set(),life:0.9}); }
+      toast('🎯 萬箭齊發！', '#58e37c');
+    } else if (cid==='mage') {
+      addRing(player.x,player.z,0xc97aff,9.5);
+      enemies.slice().forEach(e=>{ if(Math.hypot(e.x-player.x,e.z-player.z)<9.5) damageEnemy(e,dmg,Math.random()<s.critC,Math.atan2(e.x-player.x,e.z-player.z)); });
+      toast('🌩️ 雷暴新星！', '#c97aff');
+    } else if (cid==='priest') {
+      player.hp = Math.min(s.maxHp, player.hp+Math.round(s.maxHp*0.28)); player.sh = Math.min(s.maxShield, player.sh+Math.round(s.maxShield*0.4));
+      enemies.slice(0,3).forEach(e=>{ addBeam(e.x,e.z,0xffe25c,2.2,0.5); damageEnemy(e,dmg,true,0); });
+      toast('✝️ 神聖制裁！', '#ffe25c');
+    } else {
+      player.whirlT = 0.9; player.whirlTick = 0; addRing(player.x,player.z,hero.accent,5.2); toast('🌀 旋風斬！', '#5caeff');
+    }
+    Snd.slash(); shake = 0.48;
+  }
+
+  // ---- Main Loop ----
+  function updateHud() {
+    const s=getStats(), m=getMap(profile.map), d=getDiff(profile.diff), cm=CLASSES[profile.classId];
+    document.getElementById('uiName').textContent = `${profile.name} (${cm.name})`;
+    document.getElementById('uiLv').textContent = profile.level;
+    document.getElementById('hpFill').style.width = `${Math.max(0,Math.min(100,player.hp/s.maxHp*100))}%`;
+    document.getElementById('shFill').style.width = `${Math.max(0,Math.min(100,player.sh/s.maxHp*100))}%`;
+    document.getElementById('hpTxt').textContent = `${Math.round(player.hp).toLocaleString()} / ${s.maxHp.toLocaleString()}`;
+    document.getElementById('mpFill').style.width = `${Math.max(0,Math.min(100,player.mp/player.maxMp*100))}%`;
+    document.getElementById('mpTxt').textContent = `${Math.round(player.mp)} / ${player.maxMp}`;
+    document.getElementById('uiGold').textContent = `💰 ${profile.gold.toLocaleString()}`;
+    document.getElementById('uiSoul').textContent = `💎 ${profile.souls}`;
+    document.getElementById('uiElastic').textContent = `彈性 ${lastElastic.toFixed(2)}x`;
+    document.getElementById('uiMapTitle').textContent = m.name;
+    document.getElementById('uiDiffTitle').textContent = `${d.name}難度`;
+    document.getElementById('hpPotCnt').textContent = player.hpPot;
+    document.getElementById('mpPotCnt').textContent = player.mpPot;
+    document.getElementById('atkLbl').textContent = cm.pLbl;
+    document.getElementById('ultLbl').textContent = cm.uLbl;
+    document.getElementById('btnAtk').childNodes[0].textContent = cm.pIco;
+    document.getElementById('btnUlt').childNodes[0].textContent = cm.uIco;
+    const sw = document.getElementById('btnStance');
+    sw.classList.toggle('hidden', profile.classId!=='knight');
+    sw.textContent = profile.stance==='1h' ? '🛡️ 劍盾' : '⚔️ 大劍';
+    const setCd = (id,v)=>{ const el=document.getElementById(id); if(v>0.05){ el.classList.remove('hidden'); el.textContent=v.toFixed(1); } else el.classList.add('hidden'); };
+    setCd('cdAtk',player.atkCd); setCd('cdDash',player.dashCd); setCd('cdSh',player.shCd); setCd('cdUlt',player.ultCd);
+    const boss = enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss');
+    const bb = document.getElementById('bossBar');
+    if (boss) { bb.classList.remove('hidden'); const pct=Math.max(0,Math.round(boss.hp/boss.maxHp*100)); document.getElementById('bossName').textContent=`${RANK_CFG[boss.rank].label}・${boss.name}`; document.getElementById('bossPct').textContent=pct+'%'; document.getElementById('bossFill').style.width=pct+'%'; }
+    else bb.classList.add('hidden');
+  }
+
+  function update(dt) {
+    gTime += dt; shake = Math.max(0, shake - dt*2.2);
+    torches.forEach(t=>{ const f=Math.sin(gTime*11+t.ph)*0.24+Math.cos(gTime*19+t.ph)*0.14; t.light.intensity=2.6+f; t.flame.scale.set(1+f*0.2,1+f*0.32,1+f*0.2); });
+    if (state !== 'playing') {
+      camAngle += dt*0.14; camera.position.set(Math.sin(camAngle)*19, 13.5, Math.cos(camAngle)*19); camera.lookAt(0,1.2,0);
+      renderer.render(scene, camera); return;
+    }
+    if (hitstop > 0) { hitstop = Math.max(0, hitstop - dt); renderer.render(scene, camera); return; }
+
+    const s = getStats(), m = getMap(profile.map);
+    if (keys.KeyQ) camAngle -= dt*1.9;
+    if (keys.KeyE) camAngle += dt*1.9;
+    player.atkCd=Math.max(0,player.atkCd-dt); player.atkT=Math.max(0,player.atkT-dt);
+    player.dashCd=Math.max(0,player.dashCd-dt); player.shCd=Math.max(0,player.shCd-dt);
+    player.ultCd=Math.max(0,player.ultCd-dt); player.inv=Math.max(0,player.inv-dt);
+    player.mp=Math.min(player.maxMp, player.mp+16*dt);
+    if (keys.Space) doAttack();
+
+    let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+(joy.on?joy.dx:0);
+    let iy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+(joy.on?joy.dy:0);
+    const il=Math.hypot(ix,iy); if(il>1){ ix/=il; iy/=il; }
+    const fx=-Math.sin(camAngle), fz=-Math.cos(camAngle), rx=Math.cos(camAngle), rz=-Math.sin(camAngle);
+    const mx=rx*ix-fx*iy, mz=rz*ix-fz*iy;
+    if (player.dashT>0) { player.dashT-=dt; player.x+=player.dx*17*dt; player.z+=player.dz*17*dt; }
+    else if (il>0.08) {
+      player.moving=true; player.walkT+=dt*12; player.x+=mx*s.spd*dt; player.z+=mz*s.spd*dt;
+      let dy=Math.atan2(mx,mz)-player.yaw; while(dy>Math.PI)dy-=6.283; while(dy<-Math.PI)dy+=6.283;
+      player.yaw += dy*Math.min(1,dt*14);
+    } else player.moving=false;
+    const pr=Math.hypot(player.x,player.z); if(pr>ARENA_R-1.2){ player.x*=(ARENA_R-1.2)/pr; player.z*=(ARENA_R-1.2)/pr; }
+
+    // Hero Rig Pose
+    hero.root.position.set(player.x, 0, player.z);
+    hero.shieldSphere.visible = player.sh > 0;
+    if (player.whirlT>0) {
+      player.whirlT-=dt; player.whirlTick+=dt; hero.root.rotation.y += dt*22;
+      if(Math.random()<0.42) addSlashArc(player.x,player.z,hero.root.rotation.y,4.4,hero.accent,1);
+      if(player.whirlTick>=0.18){ player.whirlTick=0; enemies.slice().forEach(e=>{ if(Math.hypot(e.x-player.x,e.z-player.z)<4.8) damageEnemy(e,Math.round(s.rawDmg*0.95),Math.random()<s.critC,Math.atan2(e.x-player.x,e.z-player.z)); }); }
+    } else hero.root.rotation.y = player.yaw;
+    if (hero.glbInst && hero.glbInst.mixer) { hero.glbInst.mixer.update(dt); if (player.atkT <= 0 && player.whirlT <= 0) hero.glbInst.play(player.moving ? 'walk' : 'idle'); }
+    const sw=player.moving?Math.sin(player.walkT):0;
+    hero.hips.position.y = 1.02 + (player.moving?Math.abs(Math.sin(player.walkT))*0.14:Math.sin(gTime*3)*0.04);
+    hero.lLegPiv.rotation.x=sw*0.65; hero.rLegPiv.rotation.x=-sw*0.65;
+    hero.capePiv.rotation.x=player.moving?0.36+Math.abs(sw)*0.24:0.12+Math.sin(gTime*2.4)*0.05;
+    if (player.atkT>0) {
+      const p=1-player.atkT/player.atkMax;
+      if (profile.classId==='knight') {
+        const arc = p<0.25?-0.9*(p/0.25):p<0.6?-0.9+2.4*((p-0.25)/0.35):1.5*(1-(p-0.6)/0.4);
+        hero.rArmPiv.rotation.x=-1.1-arc*0.6; hero.rArmPiv.rotation.z=player.swingDir*arc*0.9; hero.hips.rotation.y=player.swingDir*arc*0.38;
+      } else { hero.rArmPiv.rotation.x=-Math.sin(p*Math.PI)*1.4; hero.lArmPiv.rotation.x=-Math.sin(p*Math.PI)*0.85; hero.hips.rotation.y=0; }
+    } else { hero.rArmPiv.rotation.x=-sw*0.45; hero.rArmPiv.rotation.z=0; hero.lArmPiv.rotation.x=sw*0.45; hero.hips.rotation.y=0; }
+
+    // Safe Town NPCs vs Combat Spawning
+    const ip = document.getElementById('interactPill');
+    if (m.isSafe) {
+      player.hp = Math.min(s.maxHp, player.hp + s.maxHp*0.1*dt);
+      let near = null;
+      TOWN_NPCS.forEach(n=>{
+        if(n.portalMesh) n.portalMesh.rotation.z += dt*1.1;
+        if(Math.hypot(player.x-n.x,player.z-n.z)<2.8) near=n;
+      });
+      npcTags.forEach(o=>{ const sc=toScreen(o.n.x, 2.85, o.n.z); o.tag.style.display=sc.vis?'block':'none'; o.tag.style.left=sc.x+'px'; o.tag.style.top=sc.y+'px'; });
+      if (near) { ip.classList.remove('hidden'); ip.textContent = `${near.ico} ${near.label}（按 F 或點擊）`; ip.dataset.tab = near.tab; }
+      else ip.classList.add('hidden');
+    } else {
+      ip.classList.add('hidden');
+      spawnT -= dt;
+      if (spawnT <= 0 && enemies.length < 10) {
+        spawnT = 3.0; const a=Math.random()*6.28, rr=Math.random();
+        spawnEnemy(rr<0.15?'mage':rr<0.35?'brute':rr<0.45?'elite':'minion', Math.cos(a)*13, Math.sin(a)*13);
+      }
+    }
+
+    // Projectiles
+    for (let i=projectiles.length-1;i>=0;i--) {
+      const b=projectiles[i]; b.life-=dt; b.x+=b.vx*dt; b.z+=b.vz*dt; b.m.position.set(b.x,1.45,b.z);
+      for (const e of enemies.slice()) { if(!b.hit.has(e) && Math.hypot(e.x-b.x,e.z-b.z)<0.95+e.sc*0.55){ b.hit.add(e); b.p--; damageEnemy(e,b.dmg,b.crit,b.yaw); if(b.p<=0){b.life=0;break;} } }
+      if(b.life<=0){ scene.remove(b.m); projectiles.splice(i,1); }
+    }
+    // Enemies
+    for (let ei = enemies.length - 1; ei >= 0; ei--) {
+      const e = enemies[ei];
+      if (e.dying) {
+        e.deathT -= dt;
+        if (e.glbInst && e.glbInst.mixer) e.glbInst.mixer.update(dt);
+        if (e.deathT <= 0) { scene.remove(e.g); e.tag.remove(); enemies.splice(ei, 1); }
+        continue;
+      }
+      e.flash=Math.max(0,e.flash-dt); e.atkCd=Math.max(0,e.atkCd-dt); e.buffT=Math.max(0,e.buffT-dt);
+      e.aura.visible=e.buffT>0; if(e.buffT>0) e.aura.rotation.z+=dt*3;
+      e.bMat.emissive.setHex(e.flash>0?0xffffff:0x000000); e.bMat.emissiveIntensity=e.flash>0?0.9:0;
+      if (e.rank==='mage') {
+        e.buffCd-=dt;
+        if (e.buffCd<=0) {
+          e.buffCd=5.5;
+          enemies.forEach(a=>{ if(Math.hypot(a.x-e.x,a.z-e.z)<9){ a.buffT=4.5; if(e.buffName.includes('癒合')) a.hp=Math.min(a.maxHp,a.hp+Math.round(a.maxHp*0.12)); } });
+          addRing(e.x,e.z,0xc97aff,6.5); popText(e.x,3.1,e.z,`✨ ${e.buffName}`,'#d896ff',12); Snd.buff();
+        }
+      }
+      if (Math.hypot(e.kbX,e.kbZ)>0.2) { e.x+=e.kbX*dt; e.z+=e.kbZ*dt; e.kbX*=Math.pow(0.02,dt); e.kbZ*=Math.pow(0.02,dt); }
+      const dx=player.x-e.x, dz=player.z-e.z, d=Math.hypot(dx,dz)||1; e.g.rotation.y=Math.atan2(dx,dz);
+      if (e.glbInst && e.glbInst.mixer) e.glbInst.mixer.update(dt);
+      const sp=e.spd*(e.buffT>0?1.18:1);
+      if (d>1.55+e.sc*0.45) {
+        e.x+=(dx/d)*sp*dt; e.z+=(dz/d)*sp*dt; e.ph+=dt*8;
+        if (e.glbInst) e.glbInst.play('walk');
+        e.lLeg.rotation.x=Math.sin(e.ph)*0.55; e.rLeg.rotation.x=-Math.sin(e.ph)*0.55;
+        e.lArm.rotation.x=-Math.sin(e.ph)*0.45; e.rArm.rotation.x=Math.sin(e.ph)*0.45;
+      } else if (e.atkCd<=0 && player.inv<=0) {
+        if (e.glbInst) e.glbInst.play('attack', 0.08);
+        e.atkCd=1.2; let inc=Math.round(e.dmg*(e.buffT>0?1.2:1)*(1-s.dmgRed));
+        if(player.sh>0){ const ab=Math.min(player.sh,inc); player.sh-=ab; inc-=ab; }
+        if(inc>0){ player.hp=Math.max(0,player.hp-inc); popText(player.x,2.8,player.z,`-${inc}`,'#ff6b6b',14); if(player.hp<=0){ state='dead'; document.getElementById('deadModal').classList.remove('hidden'); return; } }
+      }
+      const er=Math.hypot(e.x,e.z); if(er>ARENA_R-1.2){ e.x*=(ARENA_R-1.2)/er; e.z*=(ARENA_R-1.2)/er; }
+      e.g.position.set(e.x,0,e.z);
+      const sc=toScreen(e.x, 3.05*e.sc, e.z); e.tag.style.display=sc.vis?'block':'none'; e.tag.style.left=sc.x+'px'; e.tag.style.top=sc.y+'px';
+      e.fillEl.style.width=Math.max(0,(e.hp/e.maxHp)*100)+'%';
+    }
+    // Loots
+    for (let i=loots.length-1;i>=0;i--) {
+      const l=loots[i]; l.gem.rotation.y+=dt*3; l.gem.position.y=0.5+Math.sin(gTime*4+i)*0.14;
+      if (Math.hypot(l.x-player.x,l.z-player.z)<2.3) {
+        if (l.item) { if(profile.bag.length<20){ profile.bag.push(l.item); toast(`獲得 ${getRar(l.item.rarity).name}裝・${l.item.name}`, getRar(l.item.rarity).color); } else { profile.gold+=getRar(l.item.rarity).sell; toast('背包已滿，自動出售換金幣'); } }
+        else if (l.gold) { profile.gold+=l.gold; popText(l.x,1.5,l.z,`+${l.gold}金`,'#ffe066',12); }
+        else if (l.soul) { profile.souls+=l.soul; toast(`+${l.soul} 靈魂石`,'#74c0fc'); }
+        Snd.loot(); scene.remove(l.g); loots.splice(i,1); saveNow();
+      }
+    }
+    // VFX
+    for (let i=slashArcs.length-1;i>=0;i--){ const s=slashArcs[i]; s.life-=dt; const p=1-s.life/s.max; s.mesh.material.opacity=(1-p)*0.9; s.mesh.scale.setScalar(0.85+p*0.35); s.mesh.rotation.z=s.baseZ+s.dir*p*1.1; if(s.life<=0){scene.remove(s.mesh);slashArcs.splice(i,1);} }
+    for (let i=sparks.length-1;i>=0;i--){ const p=sparks[i]; p.life-=dt; p.vy-=14*dt; p.m.position.x+=p.vx*dt; p.m.position.y=Math.max(0.08,p.m.position.y+p.vy*dt); p.m.position.z+=p.vz*dt; p.m.scale.setScalar(Math.max(0.1,p.life/p.max)); if(p.life<=0){scene.remove(p.m);sparks.splice(i,1);} }
+    for (let i=beams.length-1;i>=0;i--){ const b=beams[i]; b.life-=dt; b.m.material.opacity=(b.life/b.max)*0.75; if(b.life<=0){scene.remove(b.m);beams.splice(i,1);} }
+    for (let i=rings.length-1;i>=0;i--){ const r=rings[i]; r.life-=dt; const p=1-r.life/r.max; r.m.scale.setScalar(1+p*r.maxR); r.m.material.opacity=(1-p)*0.85; if(r.life<=0){scene.remove(r.m);rings.splice(i,1);} }
+    for (let i=pops.length-1;i>=0;i--){ const p=pops[i]; p.life-=dt; p.y+=p.vy*dt; const sc=toScreen(p.x,p.y,p.z); p.el.style.left=sc.x+'px'; p.el.style.top=sc.y+'px'; p.el.style.opacity=Math.max(0,p.life/p.max); if(p.life<=0){p.el.remove();pops.splice(i,1);} }
+
+    // Camera Follow
+    const sx=shake>0?(Math.random()-0.5)*shake:0, sz=shake>0?(Math.random()-0.5)*shake:0;
+    camera.position.x += (player.x+Math.sin(camAngle)*camDist+sx - camera.position.x)*Math.min(1,dt*7);
+    camera.position.z += (player.z+Math.cos(camAngle)*camDist+sz - camera.position.z)*Math.min(1,dt*7);
+    camera.position.y = camHeight; camera.lookAt(player.x, 1.35, player.z);
+
+    // Minimap
+    mCtx.fillStyle='#0d0b10'; mCtx.fillRect(0,0,120,76);
+    const xm = x=>60+(x/ARENA_R)*52, zm = z=>38+(z/ARENA_R)*32;
+    mCtx.strokeStyle='#3f3428'; mCtx.beginPath(); mCtx.arc(60,38,34,0,6.28); mCtx.stroke();
+    if (m.isSafe) TOWN_NPCS.forEach(n=>{ mCtx.fillStyle=n.id==='wp'?'#5caeff':'#ffd042'; mCtx.beginPath(); mCtx.arc(xm(n.x),zm(n.z),2.6,0,6.28); mCtx.fill(); });
+    enemies.forEach(e=>{ mCtx.fillStyle=RANK_CFG[e.rank].col; mCtx.beginPath(); mCtx.arc(xm(e.x),zm(e.z),e.rank==='minion'?1.8:2.8,0,6.28); mCtx.fill(); });
+    loots.forEach(l=>{ if(l.item){ mCtx.fillStyle=getRar(l.item.rarity).color; mCtx.fillRect(xm(l.x)-1.5,zm(l.z)-1.5,3,3); } });
+    mCtx.fillStyle='#fff'; mCtx.beginPath(); mCtx.arc(xm(player.x),zm(player.z),3,0,6.28); mCtx.fill();
+
+    updateHud(); renderer.render(scene, camera);
+  }
+
+  // ---- UI Renderers ----
+  function renderSaveSlots() {
+    const p = document.getElementById('paneLoad'); p.innerHTML = '';
+    for (let i=0;i<3;i++) {
+      const sv = loadSlot(i);
+      const d = document.createElement('div'); d.className = 'save-slot';
+      if (sv && sv.profile) {
+        d.innerHTML = `<div><strong>存檔 ${i+1}：${sv.profile.name}</strong><div style="font-size:10px;color:var(--dim)">Lv.${sv.profile.level} ${CLASSES[sv.profile.classId]?.name||'騎士'}・${getMap(sv.profile.map).name}・💰${sv.profile.gold}</div></div><button class="hud-btn gold" data-load="${i}">讀取</button>`;
+      } else {
+        d.innerHTML = `<div><strong>存檔 ${i+1}</strong><div style="font-size:10px;color:var(--dim)">空欄位</div></div><span style="font-size:10px;color:var(--dim)">無資料</span>`;
+      }
+      p.appendChild(d);
+    }
+    p.querySelectorAll('[data-load]').forEach(btn=>btn.addEventListener('click', ()=>{
+      slotIdx = Number(btn.dataset.load); const sv = loadSlot(slotIdx);
+      if (!sv) return;
+      profile = sv.profile; nextId = sv.nextId || 10;
+      startGameUI(); enterMap(profile.map || 'citadel');
+    }));
+  }
+
+  function renderTri() {
+    const s = getStats();
+    document.getElementById('invGoldTxt').textContent = `💰 ${profile.gold.toLocaleString()}｜💎 ${profile.souls}`;
+    document.getElementById('uiPowerTxt').textContent = `戰力 ${s.power.toLocaleString()}`;
+    document.getElementById('bagCnt').textContent = profile.bag.length;
+    const eq = document.getElementById('equipGrid'); eq.innerHTML = '';
+    Object.entries(SLOTS).forEach(([k, meta])=>{
+      const it=profile.equipped[k], rc=it?getRar(it.rarity).color:'#463a2d';
+      const el=document.createElement('div'); el.className='slot-box'; el.style.borderColor=rc;
+      el.innerHTML=`${it?`<span class="slot-tier">T${it.tier}${it.enhance?'+'+it.enhance:''}</span>`:''}<span style="font-size:17px">${meta.ico}</span><span style="color:${it?rc:'var(--dim)'}">${it?it.name:meta.name}</span>`;
+      eq.appendChild(el);
+    });
+    document.getElementById('statsGrid').innerHTML = `
+      <div class="stat-row"><span>攻擊力</span><b>${s.rawDmg}</b></div>
+      <div class="stat-row"><span>最大生命</span><b>${s.maxHp}</b></div>
+      <div class="stat-row"><span>護盾值</span><b>${s.maxShield}</b></div>
+      <div class="stat-row"><span>暴擊率</span><b>${s.critPct}%</b></div>
+      <div class="stat-row"><span>生命吸取</span><b>${s.leech.toFixed(1)}%</b></div>
+      <div class="stat-row"><span>減傷</span><b>${Math.round(s.dmgRed*100)}%</b></div>`;
+    const bg = document.getElementById('bagGrid'); bg.innerHTML = '';
+    for (let i=0;i<20;i++) {
+      const it=profile.bag[i], el=document.createElement('div'); el.className='slot-box'+(i===selectedBagIdx?' sel':'');
+      if (it) { const rc=getRar(it.rarity).color; el.style.borderColor=rc; el.innerHTML=`<span class="slot-tier">T${it.tier}</span><span style="font-size:16px">${SLOTS[it.slot].ico}</span><span style="color:${rc};font-size:8px">${getRar(it.rarity).name}裝</span>`; el.addEventListener('click',()=>{selectedBagIdx=i;renderTri();}); }
+      bg.appendChild(el);
+    }
+    const cmp=document.getElementById('cmpBox'), sel=profile.bag[selectedBagIdx];
+    if (sel) {
+      const cur=profile.equipped[sel.slot], rc=getRar(sel.rarity);
+      const diffHtml = (lbl, nv, ov) => { const d=nv-ov; const cl=d>0?'var(--good)':d<0?'var(--bad)':'var(--dim)'; const ar=d>0?`▲ +${d}`:d<0?`▼ ${d}`:'—'; return `<div class="stat-row"><span>${lbl}</span><span style="color:${cl}">${nv} (${ar})</span></div>`; };
+      cmp.innerHTML = `<div style="color:${rc.color};font-weight:900;margin-bottom:3px;">${rc.label}・${sel.name} (T${sel.tier}${sel.enhance?'+'+sel.enhance:''})</div>
+        ${diffHtml('攻擊力', sel.dmg||0, cur?.dmg||0)}${diffHtml('生命', sel.hp||0, cur?.hp||0)}${diffHtml('暴擊%', sel.crit||0, cur?.crit||0)}
+        <div style="display:flex;gap:5px;margin-top:6px;">
+          <button class="hud-btn gold" id="actEq" style="flex:1">穿戴</button>
+          <button class="hud-btn" id="actSt">存倉</button>
+          <button class="hud-btn" id="actSell">售(${rc.sell})</button>
+        </div>`;
+      document.getElementById('actEq').onclick=()=>{ const prev=profile.equipped[sel.slot]; profile.equipped[sel.slot]=sel; profile.bag.splice(selectedBagIdx,1); if(prev) profile.bag.push(prev); selectedBagIdx=-1; saveNow(); renderTri(); toast('已穿戴裝備'); };
+      document.getElementById('actSt').onclick=()=>{ profile.stash.push(sel); profile.bag.splice(selectedBagIdx,1); selectedBagIdx=-1; saveNow(); renderTri(); toast('已存入倉庫'); };
+      document.getElementById('actSell').onclick=()=>{ profile.gold+=rc.sell; profile.bag.splice(selectedBagIdx,1); selectedBagIdx=-1; saveNow(); renderTri(); toast(`出售 +${rc.sell} 金幣`); };
+    } else cmp.textContent = '點選背包物品以查看綠↑／紅↓屬性比較。';
+
+    const nb = document.getElementById('npcBody');
+    document.querySelectorAll('#npcTabs .tab-btn').forEach(b=>b.classList.toggle('on',b.dataset.nt===npcTab));
+    if (npcTab==='shop') {
+      nb.innerHTML = `<div class="item-row"><span>🧪 紅藥水 (+2)</span><button class="hud-btn gold" id="buyHp">💰 80</button></div>
+        <div class="item-row"><span>💧 藍藥水 (+2)</span><button class="hud-btn gold" id="buyMp">💰 80</button></div>
+        <div class="item-row"><span>🎲 購買隨機裝備</span><button class="hud-btn gold" id="buyEq">💰 200</button></div>`;
+      document.getElementById('buyHp').onclick=()=>{ if(profile.gold>=80){profile.gold-=80;player.hpPot+=2;toast('購買紅藥水+2');renderTri();} };
+      document.getElementById('buyMp').onclick=()=>{ if(profile.gold>=80){profile.gold-=80;player.mpPot+=2;toast('購買藍藥水+2');renderTri();} };
+      document.getElementById('buyEq').onclick=()=>{ if(profile.gold>=200&&profile.bag.length<20){profile.gold-=200;const it=makeItem(null,1);profile.bag.push(it);toast(`獲得 ${it.name}`,getRar(it.rarity).color);renderTri();} };
+    } else if (npcTab==='gamble') {
+      nb.innerHTML = `<p style="font-size:11px;color:var(--dim);margin-top:0;">花費 300 金幣賭一把隨機稀有以上裝備！</p><button class="cta" id="doGamble">🎲 立即賭注（300 金）</button>`;
+      document.getElementById('doGamble').onclick=()=>{ if(profile.gold>=300&&profile.bag.length<20){profile.gold-=300;const it=makeItem(null,Math.random()<0.35?4:2);profile.bag.push(it);toast(`賭出 ${getRar(it.rarity).label}・${it.name}`,getRar(it.rarity).color);renderTri();} else toast('金幣不足或背包已滿','#ff8787'); };
+    } else if (npcTab==='cube') {
+      nb.innerHTML = `<p style="font-size:11px;color:var(--dim);margin-top:0;">消耗 2 顆靈魂石合成一件必掉紫／金以上裝備。</p><button class="cta" id="doCube">🔷 合成裝備（2 靈魂石）</button>`;
+      document.getElementById('doCube').onclick=()=>{ if(profile.souls>=2&&profile.bag.length<20){profile.souls-=2;const it=makeItem(null,Math.random()<0.25?5:4);profile.bag.push(it);toast(`合成 ${getRar(it.rarity).label}・${it.name}`,getRar(it.rarity).color);renderTri();} else toast('靈魂石不足或背包已滿','#ff8787'); };
+    } else if (npcTab==='stash') {
+      nb.innerHTML = profile.stash.length ? profile.stash.map((it,idx)=>`<div class="item-row"><span style="color:${getRar(it.rarity).color}">${it.name} (T${it.tier})</span><button class="hud-btn" data-unst="${idx}">取回</button></div>`).join('') : '<div style="font-size:11px;color:var(--dim)">倉庫目前是空的。</div>';
+      nb.querySelectorAll('[data-unst]').forEach(b=>b.onclick=()=>{ if(profile.bag.length<20){ const idx=Number(b.dataset.unst); profile.bag.push(profile.stash.splice(idx,1)[0]); renderTri(); } });
+    } else {
+      nb.innerHTML = `<p style="font-size:11px;color:var(--dim);margin-top:0;">消耗 180 金幣強化目前穿戴的武器（+12% 屬性）。</p><button class="cta" id="doSmith">🔨 強化武器（180 金）</button>`;
+      document.getElementById('doSmith').onclick=()=>{ const w=profile.equipped.weapon; if(!w){toast('尚未穿戴武器','#ff8787');return;} if(profile.gold>=180){profile.gold-=180;w.enhance=(w.enhance||0)+1;toast(`強化成功：${w.name}+${w.enhance}`,'#ffe25c');saveNow();renderTri();} };
+    }
+  }
+
+  function renderPoe() {
+    const s = getStats();
+    document.getElementById('manaMultTxt').textContent = `${s.manaMult.toFixed(2)}x`;
+    document.getElementById('talentPtsTxt').textContent = profile.talentPts;
+    const gl = document.getElementById('gemList'); gl.innerHTML = '';
+    GEM_DEFS.forEach(g=>{
+      const st = profile.gems[g.id];
+      const d = document.createElement('div'); d.className='gem-card';
+      d.innerHTML = `<div><strong style="color:${g.color}">${g.name} Lv.${st.lv}</strong><div style="font-size:9.5px;color:var(--dim)">${g.desc}${st.lv*(g.id==='crit'?6:g.id==='leech'?3:1)}・魔力 ×${g.mult}</div></div>
+        <div style="display:flex;gap:4px;"><button class="hud-btn ${st.on?'gold':''}" data-tg="${g.id}">${st.on?'已連':'連結'}</button><button class="hud-btn" data-up="${g.id}">升(💎1)</button></div>`;
+      gl.appendChild(d);
+    });
+    gl.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{ profile.gems[b.dataset.tg].on=!profile.gems[b.dataset.tg].on; saveNow(); renderPoe(); });
+    gl.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{ if(profile.souls>=1){profile.souls-=1;profile.gems[b.dataset.up].lv++;saveNow();renderPoe();toast('寶石已升級！');} else toast('靈魂石不足','#ff8787'); });
+
+    const svg = document.getElementById('talentSvg'); svg.innerHTML = '';
+    const ns = 'http://www.w3.org/2000/svg';
+    TALENT_NODES.forEach(nd=>nd.req.forEach(rq=>{
+      const p=TALENT_NODES.find(x=>x.id===rq); if(!p) return;
+      const ln=document.createElementNS(ns,'line'); ln.setAttribute('x1',p.x); ln.setAttribute('y1',p.y); ln.setAttribute('x2',nd.x); ln.setAttribute('y2',nd.y);
+      ln.setAttribute('stroke', profile.talents.includes(nd.id)?'#ffd042':'#463b52'); ln.setAttribute('stroke-width','2.5'); svg.appendChild(ln);
+    }));
+    TALENT_NODES.forEach(nd=>{
+      const on=profile.talents.includes(nd.id);
+      const c=document.createElementNS(ns,'circle'); c.setAttribute('cx',nd.x); c.setAttribute('cy',nd.y); c.setAttribute('r',on?13:10);
+      c.setAttribute('fill',on?nd.col:'#241c2e'); c.setAttribute('stroke',on?'#fff':'#756687'); c.setAttribute('stroke-width','2'); c.style.cursor='pointer';
+      c.onclick=()=>{
+        if(on){document.getElementById('talentTip').textContent=`已點亮：${nd.name}（${nd.desc}）`;return;}
+        const can=nd.req.every(r=>profile.talents.includes(r));
+        if(!can){toast('請先點亮前置節點','#ff8787');return;}
+        if(profile.talentPts<1){toast('可用天賦點不足','#ff8787');return;}
+        profile.talentPts--; profile.talents.push(nd.id); saveNow(); renderPoe(); toast(`✨ 點亮天賦：${nd.name}`,nd.col);
+      };
+      const tx=document.createElementNS(ns,'text'); tx.setAttribute('x',nd.x); tx.setAttribute('y',nd.y+23); tx.setAttribute('text-anchor','middle'); tx.setAttribute('fill','#e8dcb8'); tx.setAttribute('font-size','9.5'); tx.textContent=nd.name;
+      svg.appendChild(c); svg.appendChild(tx);
+    });
+  }
+
+  function renderMapModal() {
+    const db=document.getElementById('diffBar'); db.innerHTML='';
+    DIFFS.forEach(d=>{ const b=document.createElement('button'); b.className='tab-btn'+(profile.diff===d.id?' on':''); b.textContent=`${d.name} (T${d.tRange[0]}-${d.tRange[1]})`; b.onclick=()=>{profile.diff=d.id;saveNow();renderMapModal();toast(`難度：${d.name}`);}; db.appendChild(b); });
+    const rb=document.getElementById('riftBar'); rb.innerHTML='';
+    RIFTS.forEach(r=>{ const b=document.createElement('button'); b.className='tab-btn'; b.style.borderColor=r.col; b.style.color=r.col; b.textContent=`${r.name}（${r.desc}）`; b.onclick=()=>{document.getElementById('mapModal').classList.add('hidden');enterMap(r.map,r.tier);}; rb.appendChild(b); });
+    const mg=document.getElementById('mapGrid'); mg.innerHTML='';
+    MAPS.forEach(m=>{
+      const c=document.createElement('div'); c.className='map-card'+(profile.map===m.id?' cur':'');
+      c.innerHTML=`<strong style="color:var(--gold)">${m.name}</strong><div style="font-size:10px;color:var(--dim);margin-top:2px;">${m.desc}</div>${m.m?`<div style="font-size:9px;color:#cfc3a8;margin-top:4px;">王：${m.m.zone}｜法師：${m.m.mage}</div>`:''}`;
+      c.onclick=()=>{ document.getElementById('mapModal').classList.add('hidden'); enterMap(m.id, 0); };
+      mg.appendChild(c);
+    });
+  }
+
+  function startGameUI() {
+    document.getElementById('titleModal').classList.add('hidden');
+    document.getElementById('hudTop').classList.remove('hidden');
+    document.getElementById('hudBot').classList.remove('hidden');
+    state = 'playing'; Snd.init();
+  }
+
+  function openModal(id) {
+    document.getElementById(id).classList.remove('hidden');
+    if (id==='invModal') renderTri();
+    if (id==='poeModal') renderPoe();
+    if (id==='mapModal') renderMapModal();
+  }
+
+  // ---- Events ----
+  document.getElementById('tabNew').onclick=()=>{ document.getElementById('tabNew').classList.add('on'); document.getElementById('tabLoad').classList.remove('on'); document.getElementById('paneNew').classList.remove('hidden'); document.getElementById('paneLoad').classList.add('hidden'); };
+  document.getElementById('tabLoad').onclick=()=>{ document.getElementById('tabLoad').classList.add('on'); document.getElementById('tabNew').classList.remove('on'); document.getElementById('paneLoad').classList.remove('hidden'); document.getElementById('paneNew').classList.add('hidden'); renderSaveSlots(); };
+  document.querySelectorAll('#classGrid .cls-card').forEach(c=>c.onclick=()=>{ document.querySelectorAll('#classGrid .cls-card').forEach(x=>x.classList.remove('sel')); c.classList.add('sel'); pendingClass=c.dataset.c; pendingStance=c.dataset.s; });
+  document.getElementById('startNewBtn').onclick=()=>{
+    const nm = document.getElementById('charNameInp').value.trim() || '暮色行者';
+    profile = {
+      name:nm, classId:pendingClass, stance:pendingStance, level:1, xp:0, xpNext:100,
+      diff:'normal', map:'citadel', gold:600, souls:4, shards:6, talentPts:1,
+      equipped:{ weapon:makeItem('weapon',1), armor:makeItem('armor',0) }, bag:[makeItem('helm',1), makeItem('ring',2)], stash:[],
+      gems:{ chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
+      talents:['core']
+    };
+    startGameUI(); enterMap('citadel', 0);
+  };
+  document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.close).classList.add('hidden'));
+  document.querySelectorAll('#npcTabs .tab-btn').forEach(b=>b.onclick=()=>{ npcTab=b.dataset.nt; renderTri(); });
+  document.getElementById('btnInv').onclick=()=>openModal('invModal');
+  document.getElementById('btnPoe').onclick=()=>openModal('poeModal');
+  document.getElementById('btnMap').onclick=()=>openModal('mapModal');
+  document.getElementById('btnSave').onclick=()=>{ saveNow(); toast('💾 已儲存進度'); };
+  document.getElementById('btnMute').onclick=e=>{ Snd.muted=!Snd.muted; e.target.textContent=Snd.muted?'🔇':'🔊'; };
+  document.getElementById('btnStance').onclick=()=>{ if(profile.classId==='knight'){ profile.stance=profile.stance==='2h'?'1h':'2h'; rebuildHero(); updateHud(); toast(`切換姿態：${profile.stance==='2h'?'雙手大劍':'單手劍盾'}`); } };
+  document.getElementById('interactPill').onclick=e=>{ const t=e.target.dataset.tab; if(t==='wp') openModal('mapModal'); else { npcTab=t; openModal('invModal'); } };
+  document.getElementById('reviveBtn').onclick=()=>{ document.getElementById('deadModal').classList.add('hidden'); state='playing'; enterMap('citadel',0); };
+  document.getElementById('btnAtk').onclick=doAttack;
+  document.getElementById('btnDash').onclick=doDash;
+  document.getElementById('btnShield').onclick=doShield;
+  document.getElementById('btnUlt').onclick=doUlt;
+  document.getElementById('rotL').onclick=()=>{ camAngle -= 0.55; };
+  document.getElementById('rotR').onclick=()=>{ camAngle += 0.55; };
+  document.getElementById('btnHpPot').onclick=()=>{ if(player.hpPot>0){ player.hpPot--; const s=getStats(); player.hp=Math.min(s.maxHp,player.hp+Math.round(s.maxHp*0.45)); toast('🧪 恢復生命','#58e37c'); } };
+  document.getElementById('btnMpPot').onclick=()=>{ if(player.mpPot>0){ player.mpPot--; player.mp=Math.min(player.maxMp,player.mp+120); toast('💧 恢復法力','#74c0fc'); } };
+  canvas.addEventListener('pointerdown', e=>{ if(state==='playing'&&e.button===0) doAttack(); });
+
+  window.addEventListener('keydown', e=>{
+    keys[e.code]=true;
+    if(state!=='playing') return;
+    if(e.code==='ShiftLeft'||e.code==='ShiftRight') doDash();
+    if(e.code==='KeyR') doShield();
+    if(e.code==='KeyF'){ const ip=document.getElementById('interactPill'); if(!ip.classList.contains('hidden')) ip.click(); else doUlt(); }
+    if(e.code==='KeyI') openModal('invModal');
+    if(e.code==='KeyT') openModal('poeModal');
+    if(e.code==='KeyM') openModal('mapModal');
+  });
+  window.addEventListener('keyup', e=>{ keys[e.code]=false; });
+
+  const jz=document.getElementById('joyZone'), jk=document.getElementById('joyKnob');
+  function setJoy(cx,cy){ const r=jz.getBoundingClientRect(),ox=r.left+r.width/2,oy=r.top+r.height/2; let dx=cx-ox,dy=cy-oy; const maxR=r.width*0.36,d=Math.hypot(dx,dy); if(d>maxR){dx=dx/d*maxR;dy=dy/d*maxR;} joy.dx=dx/maxR; joy.dy=dy/maxR; jk.style.transform=`translate(${dx}px,${dy}px)`; }
+  jz.addEventListener('pointerdown', e=>{ e.stopPropagation(); joy.on=true; joy.id=e.pointerId; setJoy(e.clientX,e.clientY); });
+  window.addEventListener('pointermove', e=>{ if(joy.on&&e.pointerId===joy.id) setJoy(e.clientX,e.clientY); });
+  window.addEventListener('pointerup', e=>{ if(joy.on&&e.pointerId===joy.id){ joy.on=false; joy.dx=joy.dy=0; jk.style.transform=''; } });
+
+  function resize(){ const w=window.innerWidth,h=window.innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+  window.addEventListener('resize', resize);
+  let rafId = null;
+  function loop(t){ const dt=Math.min(0.05,(t-lastT)/1000||0.016); lastT=t; update(dt); rafId=requestAnimationFrame(loop); }
+  window.addEventListener('load', ()=>{ resize(); applyBiome(MAPS[0]); if(rafId) cancelAnimationFrame(rafId); lastT=performance.now(); rafId=requestAnimationFrame(loop); });
+})();
+</script>
 </body>
 </html>
