@@ -166,6 +166,8 @@
   }
 
   /* Toast */
+  #btnMenuToggle { display:none; position:absolute; right:10px; top:118px; z-index:17; width:38px; height:38px; border-radius:50%;
+    background:rgba(16,14,20,0.88); border:1.5px solid var(--border-gold); color:var(--gold-bright); font-size:17px; cursor:pointer; }
   .toast-wrap {
     position: absolute; top: 96px; left: 50%; transform: translateX(-50%);
     z-index: 40; display: flex; flex-direction: column; gap: 5px; pointer-events: none; align-items: center;
@@ -287,6 +289,39 @@
     .sk-btn.sub { width: 42px; height: 42px; font-size: 16px; }
     .sk-btn.pot { width: 38px; height: 38px; font-size: 14px; }
   }
+  /* 手機橫版（寬>860 但高<520）：乾淨介面，選單收起 */
+  @media (max-height: 520px) and (orientation: landscape) {
+    .tl-hud { top:6px; left:6px; max-width:196px; gap:3px; }
+    .vital-frame { padding:4px 6px; gap:6px; border-radius:8px; }
+    .lvl-crest { width:32px; height:32px; border-width:1.5px; }
+    .lvl-crest .lv-num { font-size:12px; } .lvl-crest .lv-lbl { font-size:7px; }
+    .bars-col { min-width:104px; gap:3px; }
+    .bar-track { height:11px; } .bar-txt { font-size:8.5px; }
+    .hud-chips { gap:3px; }
+    .chip { font-size:8.5px; padding:1px 5px; }
+    #uiNameChip, #uiElasticChip, #uiEvoChip { display:none; }
+    .tr-hud { top:6px; right:6px; }
+    .minimap-card { padding:3px; border-radius:8px; }
+    .minimap-title { font-size:8.5px; gap:5px; padding:0 2px 2px; }
+    #minimapCanvas { width:118px; height:75px; }
+    #btnMenuToggle { display:block; top:104px; right:8px; width:34px; height:34px; font-size:15px; }
+    .bc-bar { display:none; bottom:8px; max-width:72vw; flex-wrap:wrap; justify-content:center; }
+    .bc-bar.open { display:flex; }
+    .menu-btn { font-size:10px; padding:5px 7px; }
+    .joy-zone { bottom:14px; left:14px; width:74px; height:74px; }
+    .joy-ring { width:72px; height:72px; } .joy-knob { width:32px; height:32px; }
+    .br-skills { bottom:12px; right:10px; gap:5px; }
+    .sk-btn.main { width:54px; height:54px; font-size:19px; }
+    .sk-btn.sub { width:40px; height:40px; font-size:15px; }
+    .sk-btn.pot { width:34px; height:34px; font-size:13px; }
+    .sk-btn .lbl { font-size:7.5px; }
+    .interact-pill { bottom:78px; font-size:11px; padding:5px 12px; max-width:56vw; overflow:hidden; text-overflow:ellipsis; }
+    .toast-wrap { top:58px; } .toast { font-size:10.5px; padding:4px 9px; }
+    .boss-hud { top:6px; width:min(300px,36vw); padding:3px 8px; }
+    .boss-head { font-size:9.5px; } .boss-bg { height:7px; }
+    .modal-box { padding:10px 12px; max-height:96vh; }
+    .tri-col { min-height:0; }
+  }
 </style>
 </head>
 <body>
@@ -339,7 +374,8 @@
   <div class="joy-zone" id="joyZone"><div class="joy-ring"></div><div class="joy-knob" id="joyKnob"></div></div>
 
   <!-- Bottom-Center Stone Menu -->
-  <div class="bc-bar">
+  <button type="button" id="btnMenuToggle" title="選單">☰</button>
+  <div class="bc-bar" id="bcBar">
     <button type="button" class="menu-btn stance-btn hidden" id="btnSwapStance">⚔️ 雙手劍</button>
     <button type="button" class="menu-btn" id="btnOpenTri">🎒 裝備/商人</button>
     <button type="button" class="menu-btn" id="btnOpenPoE">💎 寶石/天賦</button>
@@ -1064,7 +1100,7 @@
     const npcSprite={shop:['mage','none'],gamble:['archer','hue-rotate(38deg) saturate(1.15)'],black:['mage','brightness(0.62) saturate(0.65)'],cube:['priest','hue-rotate(155deg) saturate(1.1)'],stash:['knight_shield','sepia(0.45) brightness(0.92)'],smith:['hero','sepia(0.35) hue-rotate(-18deg)'],arms:['knight_shield','none'],tower:['priest','hue-rotate(205deg) saturate(1.05)']};
     [...TOWN_NPCS].filter(n=>n.id!=='wp').sort((a,b)=>a.y-b.y).forEach(n=>{
       const bob=Math.sin(gTime*2+n.x*0.01)*2.5;
-      ctx.fillStyle='rgba(0,0,0,0.48)';ctx.beginPath();ctx.ellipse(n.x,n.y+8,42,13,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(0,0,0,0.36)';ctx.beginPath();ctx.ellipse(n.x,n.y+8,29,9,0,0,Math.PI*2);ctx.fill();
       const [key,filter]=npcSprite[n.id]||['mage','none'],sp=sprites[key];
       if(sp&&sp.complete&&sp.naturalWidth){const h=118,w=h*(sp.naturalWidth/sp.naturalHeight);ctx.save();if(filter!=='none')ctx.filter=filter;ctx.drawImage(sp,n.x-w/2,n.y-h+8+bob,w,h);ctx.restore();}
       ctx.font='800 15px "Noto Sans TC",sans-serif';ctx.textAlign='center';
@@ -1121,7 +1157,7 @@
 
   function render() {
     ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, vw, vh);
-    scale = (vw < 700 ? 0.85 : Math.max(0.95, vw/1280)) * (1 + zoomPunch);
+    scale = (vw > vh ? Math.max(0.42, Math.min(1.05, Math.min(vw/1500, vh/780))) : Math.max(0.62, vw/900)) * (1 + zoomPunch);
     ox = Math.max(vw - ARENA_W*scale, Math.min(0, vw*0.5 - player.x*scale));
     oy = Math.max(vh - ARENA_H*scale, Math.min(0, vh*0.52 - player.y*scale));
     const sx = shake>0 ? (Math.random()-0.5)*shake*2 : 0, sy = shake>0 ? (Math.random()-0.5)*shake*2 : 0;
@@ -1170,7 +1206,8 @@
         ctx.font='800 9.5px sans-serif'; ctx.textAlign='center'; ctx.fillStyle=e.col; ctx.fillText(e.name, e.x, e.y-e.sz-3); if(e.adaptLv>0){ ctx.font='800 9px sans-serif'; ctx.fillStyle='#c97aff'; ctx.fillText(`🧬抗${e.adaptEl} Lv.${e.adaptLv}`, e.x, e.y-e.sz-14); }
       } else {
         ctx.save(); ctx.translate(player.x, player.y);
-        if (player.sh>0) { ctx.strokeStyle='rgba(92,195,255,0.5)'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(0,-54,58,0,Math.PI*2); ctx.stroke(); }
+        ctx.fillStyle='rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(0,6,30,9,0,0,Math.PI*2); ctx.fill();
+        if (player.sh>0) { ctx.strokeStyle='rgba(92,195,255,0.65)'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.ellipse(0,6,40,13,0,0,Math.PI*2); ctx.stroke(); }
         if (player.whirlT>0) {
           ctx.save(); ctx.translate(0,-30); ctx.scale(1,0.45);
           ctx.rotate(player.whirlA); ctx.strokeStyle='rgba(92,200,255,0.9)'; ctx.lineWidth=16; ctx.beginPath(); ctx.arc(0,0,120,-1,1); ctx.stroke(); ctx.restore();
@@ -1270,14 +1307,21 @@
 
     // Top-right Live Minimap（點擊縮放 x1/x1.8/x2.8，🔍 放大視窗，NPC 圖示+名稱）
     const mw=mCanvas.width, mh=mCanvas.height;
-    mCtx.fillStyle = m.isSafe?'#24231f':'#0d0b10'; mCtx.fillRect(0, 0, mw, mh);
     const viewW=ARENA_W/miniZoom, viewH=ARENA_H/miniZoom;
     const vx=Math.max(0,Math.min(ARENA_W-viewW,player.x-viewW/2)), vy=Math.max(0,Math.min(ARENA_H-viewH,player.y-viewH/2));
     const sxm=mw/viewW, sym=mh/viewH, mx=x=>(x-vx)*sxm, my=y=>(y-vy)*sym;
-    if(m.isSafe){ const wp=TOWN_NPCS.find(n=>n.id==='wp');
-      mCtx.strokeStyle='rgba(190,170,135,0.55)';mCtx.lineWidth=Math.max(2,10*sxm);
-      TOWN_NPCS.forEach(n=>{if(n.id!=='wp'){mCtx.beginPath();mCtx.moveTo(mx(wp.x),my(wp.y));mCtx.lineTo(mx(n.x),my(n.y));mCtx.stroke();}});
-      mCtx.fillStyle='rgba(92,116,140,0.55)';mCtx.beginPath();mCtx.ellipse(mx(wp.x),my(wp.y),270*sxm,155*sym,0,0,Math.PI*2);mCtx.fill(); }
+    // 真地圖：場景背景縮圖（依縮放裁切），不是星狀點線
+    const mbg = m.isSafe ? sprites.bg_village : (sprites[m.bg] || sprites.bg);
+    if (mbg && mbg.complete && mbg.naturalWidth) {
+      mCtx.save(); mCtx.filter='brightness(1.35) saturate(1.1)';
+      mCtx.drawImage(mbg, vx/ARENA_W*mbg.naturalWidth, vy/ARENA_H*mbg.naturalHeight,
+        viewW/ARENA_W*mbg.naturalWidth, viewH/ARENA_H*mbg.naturalHeight, 0, 0, mw, mh);
+      mCtx.restore();
+      mCtx.fillStyle='rgba(8,10,14,0.14)'; mCtx.fillRect(0,0,mw,mh);
+    } else { mCtx.fillStyle='#141a16'; mCtx.fillRect(0,0,mw,mh); }
+    // 目前鏡頭可視範圍框
+    mCtx.strokeStyle='rgba(255,227,148,0.5)'; mCtx.lineWidth=1;
+    mCtx.strokeRect(mx(player.x-vw/scale/2), my(player.y-vh/scale/2), (vw/scale)*sxm, (vh/scale)*sym);
     if (m.isSafe) TOWN_NPCS.forEach(n => { const px=mx(n.x),py=my(n.y); if(px<-14||px>mw+14||py<-14||py>mh+14)return;
       mCtx.fillStyle=n.id==='wp'?'#5caeff':'#ffd042';mCtx.beginPath();mCtx.arc(px,py,miniBig?5:3.4,0,Math.PI*2);mCtx.fill();
       mCtx.strokeStyle='#20180c';mCtx.lineWidth=1;mCtx.stroke();
@@ -1650,12 +1694,15 @@
     ctx.restore(); };
   document.getElementById('btnHome').onclick=()=>{profile.inTower=false;enterMap('citadel');state='playing';toast('🏠 回到命令要塞');};
   const party=()=>{const code=Math.random().toString(36).slice(2,8).toUpperCase(); const join=prompt(`👁 組隊房間（4人連結碼）\\n你的房間碼：${code}\\n全隊確認等級/戰力/越級風險後出發（原型單人，房間碼先行）\\n輸入朋友房間碼加入，或取消只建房：`); toast(join?`已輸入房間碼 ${join.toUpperCase()}（連線後端待接）`:`房間已建：${code}`,'#9ce3ff');};
+  document.getElementById('btnMenuToggle').onclick=()=>document.getElementById('bcBar').classList.toggle('open');
+  document.getElementById('bcBar').addEventListener('click',e=>{if(e.target.closest('.menu-btn'))document.getElementById('bcBar').classList.remove('open');});
   document.getElementById('btnParty').onclick=party; document.getElementById('btnEye').onclick=party;
   mCanvas.onclick=()=>{ miniZoom = miniZoom===1?1.8 : miniZoom===1.8?2.8 : 1; toast('小地圖縮放 x'+miniZoom); };
   mCanvas.onwheel=e=>{ e.preventDefault(); miniZoom=Math.max(1,Math.min(3.2,Math.round((miniZoom+(e.deltaY<0?0.4:-0.4))*10)/10)); };
   document.getElementById('btnMiniZoom').onclick=()=>{ miniBig=!miniBig;
-    mCanvas.width=miniBig?264:132; mCanvas.height=miniBig?168:84;
-    mCanvas.style.width=miniBig?'264px':'132px'; mCanvas.style.height=miniBig?'168px':'84px';
+    const bw=Math.min(264,Math.round(vw*0.44));
+    mCanvas.width=miniBig?bw*2:132; mCanvas.height=miniBig?Math.round(bw*0.636)*2:84;
+    mCanvas.style.width=miniBig?bw+'px':''; mCanvas.style.height=miniBig?Math.round(bw*0.636)+'px':'';
     toast(miniBig?'小地圖放大（NPC名稱顯示）':'小地圖縮小'); };
   document.getElementById('btnFull').onclick=async()=>{try{await document.documentElement.requestFullscreen(); if(screen.orientation?.lock)await screen.orientation.lock('landscape');}catch(e){toast('全螢幕需瀏覽器允許','#ff8787');}};
 
