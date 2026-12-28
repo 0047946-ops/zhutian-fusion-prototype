@@ -65,7 +65,7 @@
   .right-hud { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: none; }
   .mini-wrap { display: flex; align-items: flex-start; gap: 6px; pointer-events: auto; }
   #minimap { border-radius: 7px; border: 1px solid var(--line); background: #0d0b10; }
-  .btn-row { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; pointer-events: auto; }
   .hud-btn {
     background: rgba(24,20,32,0.88); color: #f0e4c6; border: 1px solid rgba(240,201,105,0.34);
     border-radius: 7px; padding: 4px 8px; font-size: 10.5px; font-weight: 800; cursor: pointer;
@@ -237,6 +237,7 @@
       <button class="hud-btn" id="btnInv">🎒 裝備/NPC</button>
       <button class="hud-btn" id="btnPoe">💎 寶石/天賦</button>
       <button class="hud-btn gold" id="btnMap">🌀 傳送/難度</button>
+      <button class="hud-btn" id="btnHome">🏠 回城</button>
       <button class="hud-btn" id="btnSave">💾 存檔</button>
       <button class="hud-btn" id="btnMute">🔊</button>
     </div>
@@ -269,7 +270,7 @@
   </div>
 </div>
 
-<div id="hint">WASD 移動・空白/點擊 攻擊・Shift 衝刺・R 護盾・F 大招・Q/E 360°旋轉3D鏡頭・I 裝備・T 天賦・M 傳送</div>
+<div id="hint">WASD 移動・空白/點擊 攻擊・Shift 衝刺・R 護盾・F 大招・Q/E 360°旋轉3D鏡頭・I 裝備・T 天賦・M 傳送・H 回城</div>
 <div id="toastWrap"></div>
 
 <!-- Title Modal -->
@@ -461,10 +462,10 @@
     minion:   { label:'小怪', hp:1.0,  dmg:1.0,  xp:1.0,  sc:0.94, col:'#d8d8d8', hex:0xd8d8d8, body:0x4a4652 },
     brute:    { label:'大怪', hp:2.2,  dmg:1.35, xp:2.0,  sc:1.25, col:'#ffaa5c', hex:0xffaa5c, body:0x3f362c },
     mage:     { label:'增益法師', hp:1.4, dmg:1.1, xp:2.0, sc:1.08, col:'#c97aff', hex:0xc97aff, body:0x3c2159 },
-    elite:    { label:'精英王', hp:4.2, dmg:1.6, xp:4.5, sc:1.38, col:'#ffe25c', hex:0xffe25c, body:0x4f3f1e },
-    miniBoss: { label:'小王', hp:8.0,  dmg:1.9,  xp:8.0,  sc:1.54, col:'#ff8844', hex:0xff8844, body:0x4a241b },
-    zoneBoss: { label:'區王', hp:15.0, dmg:2.3,  xp:15.0, sc:1.78, col:'#ff4d4d', hex:0xff4d4d, body:0x3d171c },
-    majorBoss:{ label:'大王', hp:24.0, dmg:2.7,  xp:26.0, sc:2.02, col:'#ff2ec4', hex:0xff2ec4, body:0x2e1238 }
+    elite:    { label:'精英王', hp:3.2, dmg:1.6, xp:4.5, sc:1.38, col:'#ffe25c', hex:0xffe25c, body:0x4f3f1e },
+    miniBoss: { label:'小王', hp:6.0,  dmg:1.9,  xp:8.0,  sc:1.54, col:'#ff8844', hex:0xff8844, body:0x4a241b },
+    zoneBoss: { label:'區王', hp:10.0, dmg:2.3,  xp:15.0, sc:1.78, col:'#ff4d4d', hex:0xff4d4d, body:0x3d171c },
+    majorBoss:{ label:'大王', hp:16.0, dmg:2.7,  xp:26.0, sc:2.02, col:'#ff2ec4', hex:0xff2ec4, body:0x2e1238 }
   };
   const RIFTS = [
     { tier:1, name:'青銅裂隙', map:'crypt', col:'#d29b6e', desc:'必掉綠/藍+' },
@@ -561,15 +562,37 @@
     const power = Math.round(dmg * 2.2 + hp * 0.25 + crit * 4);
     return { rawDmg:dmg, maxHp:Math.max(120,hp), maxShield:shield, critPct:Math.min(75,crit), critC:Math.min(0.75,crit/100), critMult, leech, split, chain, dmgRed, manaMult, atkSpd:1.05, spd:7.8, power };
   }
+  const RANK_LV_OFF = { minion:0, brute:1, mage:2, elite:3, miniBoss:4, zoneBoss:6, majorBoss:8 };
+  function monsterLevel(rank, mapId) {
+    const m = getMap(mapId || profile.map);
+    if (m.isSafe) return 1;
+    return Math.min(m.lv[1], m.lv[0] + (RANK_LV_OFF[rank] || 0));
+  }
+  // 越級壓制：越5級吃力、越10級看裝備、越14級（如Lv1進幽暗墓穴）應被打退
+  function levelGap(eLv) { return Math.max(0, eLv - profile.level); }
+  function outDmgMult(eLv) { const g = levelGap(eLv); return g <= 0 ? 1 : Math.max(0.12, Math.pow(0.93, g)); }
+  function inDmgMult(eLv) { const g = levelGap(eLv); return 1 + Math.min(1.6, g * 0.09); }
+  function mapDanger(m) {
+    if (m.isSafe) return { gap:0, label:'安全', col:'#58e37c' };
+    const gap = m.lv[0] - profile.level;
+    if (gap <= 0) return { gap, label:'戰力足夠', col:'#58e37c' };
+    if (gap <= 5) return { gap, label:'越級吃力', col:'#ffe25c' };
+    if (gap <= 10) return { gap, label:'危險・看裝備', col:'#ffae42' };
+    return { gap, label:'極危險・會被打退', col:'#ff4d4d' };
+  }
   function calcElastic(rank) {
+    // 怪物血傷依地圖等級帶，不再跟玩家等級縮放（Lv1進Lv15圖就是Lv15怪）
     const s = getStats(), d = getDiff(profile.diff), cfg = RANK_CFG[rank] || RANK_CFG.minion;
-    const ratio = s.power / Math.max(80, d.recPow);
-    const e = Math.max(0.72, Math.min(1.55, Math.pow(ratio, 0.45)));
+    const mLv = monsterLevel(rank);
+    const baseline = 180 + profile.level * 55;
+    const ratio = s.power / baseline;
+    const e = Math.max(0.85, Math.min(1.35, Math.pow(ratio, 0.4)));
     lastElastic = e;
     return {
-      hp: Math.round((105 + profile.level * 18) * d.hpM * cfg.hp * e),
-      dmg: Math.round((10 + profile.level * 1.8) * d.dmgM * cfg.dmg * e),
-      xp: Math.round((24 + profile.level * 4) * d.xpM * cfg.xp)
+      level: mLv,
+      hp: Math.round((105 + mLv * 18) * d.hpM * cfg.hp * e),
+      dmg: Math.round((10 + mLv * 1.8) * d.dmgM * cfg.dmg * e),
+      xp: Math.round((24 + mLv * 4) * d.xpM * cfg.xp)
     };
   }
   function saveNow() {
@@ -617,26 +640,45 @@
 
   // Procedural PBR Textures
   function makeStonePBR() {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-    const b = document.createElement('canvas'); b.width = 512; b.height = 512;
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+    const b = document.createElement('canvas'); b.width = 1024; b.height = 1024;
     const x = c.getContext('2d'), bx = b.getContext('2d');
-    x.fillStyle = '#19171d'; x.fillRect(0,0,512,512);
-    bx.fillStyle = '#141414'; bx.fillRect(0,0,512,512);
-    for (let ry=0; ry<8; ry++) {
-      const off = (ry%2)*32;
-      for (let cx=-1; cx<9; cx++) {
-        const px=cx*64+off, py=ry*64, v=72+Math.floor(Math.random()*38);
-        x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(px+3,py+3,58,58);
-        x.strokeStyle = 'rgba(0,0,0,0.65)'; x.lineWidth = 3; x.strokeRect(px+3,py+3,58,58);
-        bx.fillStyle = `rgb(${155+Math.floor(Math.random()*60)},160,160)`; bx.fillRect(px+5,py+5,54,54);
-        if (Math.random()<0.45) {
-          x.strokeStyle='rgba(0,0,0,0.45)'; x.lineWidth=1.2;
-          x.beginPath(); x.moveTo(px+10+Math.random()*30,py+6); x.lineTo(px+26+(Math.random()-0.5)*16,py+30); x.lineTo(px+14+Math.random()*32,py+56); x.stroke();
+    x.fillStyle = '#0d0f13'; x.fillRect(0,0,1024,1024);
+    bx.fillStyle = '#101010'; bx.fillRect(0,0,1024,1024);
+    // Large irregular flagstones (standard: dark blue-grey dungeon slabs, not bathroom tiles)
+    let seed = 7; const rnd = () => { seed = (seed*16807) % 2147483647; return seed/2147483647; };
+    const rows = 5;
+    for (let ry=0; ry<rows; ry++) {
+      let px = -40 - rnd()*80;
+      const py = ry*(1024/rows), ph = 1024/rows;
+      while (px < 1064) {
+        const pw = 190 + rnd()*190;
+        const v = 34 + rnd()*22, blue = 12 + rnd()*14;
+        const g = x.createLinearGradient(px,py,px+pw,py+ph);
+        g.addColorStop(0, `rgb(${v+16},${v+20},${v+20+blue})`);
+        g.addColorStop(0.55, `rgb(${v},${v+5},${v+6+blue})`);
+        g.addColorStop(1, `rgb(${v-14},${v-11},${v-8+blue})`);
+        x.fillStyle = g;
+        const j = () => (rnd()-0.5)*14;
+        x.beginPath();
+        x.moveTo(px+8+j(), py+8+j()); x.lineTo(px+pw-8+j(), py+6+j());
+        x.lineTo(px+pw-6+j(), py+ph-8+j()); x.lineTo(px+7+j(), py+ph-6+j());
+        x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(4,5,8,0.9)'; x.lineWidth = 7; x.stroke();
+        bx.fillStyle = `rgb(${140+rnd()*70},150,150)`; bx.fillRect(px+10,py+10,pw-20,ph-20);
+        // wet sheen + cracks + speckles
+        if (rnd()<0.6) { x.fillStyle='rgba(190,215,255,0.06)'; x.beginPath(); x.ellipse(px+pw*rnd(),py+ph*rnd(),pw*0.28,ph*0.16,rnd(),0,6.29); x.fill(); }
+        for (let k=0;k<3;k++) if (rnd()<0.7) {
+          x.strokeStyle='rgba(8,9,12,0.55)'; x.lineWidth=1.6; x.beginPath();
+          let cx2=px+rnd()*pw, cy2=py+rnd()*ph; x.moveTo(cx2,cy2);
+          for(let seg=0;seg<4;seg++){ cx2+=(rnd()-0.5)*70; cy2+=(rnd()-0.5)*50; x.lineTo(cx2,cy2); } x.stroke();
         }
+        for (let k=0;k<46;k++){ x.fillStyle = rnd()<0.5?'rgba(255,255,255,0.05)':'rgba(0,0,0,0.16)'; x.fillRect(px+rnd()*pw, py+rnd()*ph, 2.4, 2.4); }
+        px += pw;
       }
     }
-    const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(9,9);
-    const bump = new THREE.CanvasTexture(b); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(9,9);
+    const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2.6,2.6);
+    const bump = new THREE.CanvasTexture(b); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(2.6,2.6);
     return { map, bump };
   }
   function makeArmorTex(hexBase, hexTrim) {
@@ -676,7 +718,7 @@
 
   const ARENA_R = 20;
   const stonePBR = makeStonePBR();
-  const floorMat = new THREE.MeshStandardMaterial({ map:stonePBR.map, bumpMap:stonePBR.bump, bumpScale:0.14, color:0x3a322a, roughness:0.78, metalness:0.16 });
+  const floorMat = new THREE.MeshStandardMaterial({ map:stonePBR.map, bumpMap:stonePBR.bump, bumpScale:0.2, color:0x6d7f95, roughness:0.72, metalness:0.08 });
   const floor = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_R+3.5, ARENA_R+4, 1.2, 48), floorMat);
   floor.position.y = -0.6; floor.receiveShadow = true; scene.add(floor);
   const goldTrim = new THREE.MeshStandardMaterial({ color:0xa98236, roughness:0.35, metalness:0.75 });
@@ -705,6 +747,66 @@
       flame.position.set(bx,2.28,bz); scene.add(flame);
       const pl = new THREE.PointLight(0xff9c42, 2.7, 19, 1.6); pl.position.set(bx,3.2,bz); scene.add(pl);
       torches.push({ light:pl, flame, flameMat, ph:i*1.3 });
+    }
+  }
+
+
+  // Dungeon dressing: rubble, bones, skulls, barrels, coffins, broken columns, banners, puddles
+  const propGroup = new THREE.Group(); scene.add(propGroup);
+  {
+    let sd = 31; const pr = () => { sd = (sd*16807) % 2147483647; return sd/2147483647; };
+    const rockMat = new THREE.MeshStandardMaterial({ color:0x2c333e, roughness:0.95 });
+    const boneMat = new THREE.MeshStandardMaterial({ color:0xa99e84, roughness:0.85 });
+    const woodMat = new THREE.MeshStandardMaterial({ color:0x3a2817, roughness:0.9 });
+    const darkWood = new THREE.MeshStandardMaterial({ color:0x2e2015, roughness:0.9 });
+    for (let i=0;i<46;i++) { // rubble
+      const a=pr()*6.28, r=4+pr()*15, sc=0.1+pr()*0.3;
+      const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(sc,0), rockMat);
+      rock.position.set(Math.cos(a)*r, sc*0.45, Math.sin(a)*r);
+      rock.rotation.set(pr()*3,pr()*3,pr()*3); rock.castShadow=true; rock.receiveShadow=true; propGroup.add(rock);
+    }
+    for (let i=0;i<20;i++) { // scattered bones + skulls
+      const a=pr()*6.28, r=3+pr()*15.5, gx=Math.cos(a)*r, gz=Math.sin(a)*r;
+      const bone=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.85,6), boneMat);
+      bone.position.set(gx,0.07,gz); bone.rotation.set(Math.PI/2,0,pr()*3); propGroup.add(bone);
+      if (i%3===0) { const sk=new THREE.Mesh(new THREE.SphereGeometry(0.21,10,8), boneMat);
+        sk.scale.set(0.92,1.05,1.02); sk.position.set(gx+0.4,0.18,gz+0.25); sk.castShadow=true; propGroup.add(sk);
+        [-0.08,0.08].forEach(ex=>{ const eye=new THREE.Mesh(new THREE.SphereGeometry(0.05,6,6), new THREE.MeshBasicMaterial({color:0x0a0a0c}));
+          eye.position.set(gx+0.4+ex,0.2,gz+0.44); propGroup.add(eye); }); }
+    }
+    for (let i=0;i<7;i++) { // barrels
+      const a=pr()*6.28, r=13+pr()*5;
+      const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.58,1.15,10), woodMat);
+      bar.position.set(Math.cos(a)*r,0.58,Math.sin(a)*r); bar.castShadow=true; propGroup.add(bar);
+      [0.25,0.9].forEach(h=>{ const hoop=new THREE.Mesh(new THREE.TorusGeometry(0.56,0.035,6,18), goldTrim);
+        hoop.rotation.x=Math.PI/2; hoop.position.set(bar.position.x,h,bar.position.z); propGroup.add(hoop); });
+    }
+    for (let i=0;i<4;i++) { // coffins
+      const a=pr()*6.28, r=11+pr()*6;
+      const cof=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.5,2.3), darkWood);
+      cof.position.set(Math.cos(a)*r,0.26,Math.sin(a)*r); cof.rotation.y=pr()*3; cof.castShadow=true; propGroup.add(cof);
+      const lid=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.12,2.05), woodMat);
+      lid.position.set(cof.position.x,0.55,cof.position.z); lid.rotation.y=cof.rotation.y; propGroup.add(lid);
+    }
+    for (let i=0;i<5;i++) { // broken columns
+      const a=pr()*6.28, r=14+pr()*4.5, h=1.2+pr()*2.6;
+      const col=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.68,h,9), pillarMat);
+      col.position.set(Math.cos(a)*r,h/2,Math.sin(a)*r); col.castShadow=true; propGroup.add(col);
+      const chunk=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.55,1.1,9), pillarMat);
+      chunk.position.set(col.position.x+1.1,0.5,col.position.z+0.6); chunk.rotation.z=Math.PI/2.15; chunk.castShadow=true; propGroup.add(chunk);
+    }
+    for (let i=0;i<8;i++) { // red banners on pillars
+      const a=(i/8)*Math.PI*2+0.2;
+      const ban=new THREE.Mesh(new THREE.PlaneGeometry(1.05,2.6), new THREE.MeshStandardMaterial({color:0x6e1420,roughness:0.9,side:THREE.DoubleSide}));
+      ban.position.set(Math.cos(a)*(ARENA_R-0.15),4.1,Math.sin(a)*(ARENA_R-0.15));
+      ban.lookAt(0,4.1,0); propGroup.add(ban);
+      const skullMark=new THREE.Mesh(new THREE.CircleGeometry(0.3,16), new THREE.MeshBasicMaterial({color:0xd8cfb8,side:THREE.DoubleSide}));
+      skullMark.position.copy(ban.position).multiplyScalar(0.985); skullMark.position.y=4.65; skullMark.lookAt(0,4.65,0); propGroup.add(skullMark);
+    }
+    for (let i=0;i<9;i++) { // dark puddles (wet dungeon floor)
+      const a=pr()*6.28, r=2.5+pr()*15;
+      const pud=new THREE.Mesh(new THREE.CircleGeometry(0.9+pr()*1.5,20), new THREE.MeshStandardMaterial({color:0x11161f,roughness:0.12,metalness:0.55,transparent:true,opacity:0.82}));
+      pud.rotation.x=-Math.PI/2; pud.position.set(Math.cos(a)*r,0.025,Math.sin(a)*r); pud.scale.y=0.65; propGroup.add(pud);
     }
   }
 
@@ -826,8 +928,8 @@
     }
 
     const heroGlow = new THREE.PointLight(cfg.accent, 1.55, 8.5); heroGlow.position.set(0,1.9,0.7); root.add(heroGlow);
-    const shieldSphere = new THREE.Mesh(new THREE.SphereGeometry(1.7,20,14), new THREE.MeshBasicMaterial({color:0x4ec5ff,transparent:true,opacity:0.22,wireframe:true}));
-    shieldSphere.position.y=1.25; shieldSphere.visible=false; root.add(shieldSphere);
+    const shieldSphere = new THREE.Mesh(new THREE.RingGeometry(0.85,1.15,36), new THREE.MeshBasicMaterial({color:0x4ec5ff,transparent:true,opacity:0.55,side:THREE.DoubleSide}));
+    shieldSphere.rotation.x=-Math.PI/2; shieldSphere.position.y=0.06; shieldSphere.visible=false; root.add(shieldSphere);
     return { root, procGroup, hips, capePiv, headG, lLegPiv, rLegPiv, lArmPiv, rArmPiv, weapPiv, shieldSphere, glbInst:null, accent: stance==='1h'&&isKnight?0xffe27a:cfg.accent };
   }
 
@@ -881,7 +983,7 @@
       const model = cloneFn(gltf.scene);
       model.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true;
         const mats = Array.isArray(n.material) ? n.material : [n.material];
-        mats.forEach(mt => { if (mt && 'metalness' in mt) { mt.metalness = Math.min(mt.metalness, 0.15); mt.roughness = Math.max(mt.roughness, 0.6); if (mt.map && !mt.emissiveMap) { mt.emissive = new THREE.Color(0xffffff); mt.emissiveMap = mt.map; mt.emissiveIntensity = 1.5; mt.needsUpdate = true; } } });
+        mats.forEach((mt0,mi) => { if (mt0 && 'metalness' in mt0) { const mt = mt0.clone(); if (Array.isArray(n.material)) n.material[mi]=mt; else n.material=mt; mt.metalness = Math.min(mt.metalness, 0.15); mt.roughness = Math.max(mt.roughness, 0.6); if (mt.map && !mt.emissiveMap) { mt.emissive = new THREE.Color(0xffffff); mt.emissiveMap = mt.map; mt.emissiveIntensity = slotType==='enemies' ? 0.8 : 1.5; mt.needsUpdate = true; } if (slotType==='enemies' && mt.color) { const tint = {minion:0xaeb8c6, brute:0x93a184, mage:0xc4aee8, elite:0xe8b8a8, miniBoss:0xe8a898, zoneBoss:0xff9d8a, majorBoss:0xff8a7a}[slotKey] || 0xffffff; mt.color = new THREE.Color(tint); } } });
       } });
       const glbLight = new THREE.PointLight(0xffe0b3, 1.1, 9); glbLight.position.set(0, 3.2, 1.2); model.add(glbLight);
       const targetH = cfg.targetHeight || fallbackHeight;
@@ -966,7 +1068,7 @@
   function applyBiome(m) {
     scene.background.setHex(m.sky);
     scene.fog.color.setHex(m.fog);
-    floorMat.color.setHex(m.floor);
+    floorMat.color.setHex(m.floor).lerp(new THREE.Color(0x7e90a8), 0.2);
     moon.color.setHex(m.moon);
     torches.forEach(t=>{ t.light.color.setHex(m.torch); t.flameMat.color.setHex(m.torch); });
     townGroup.visible = m.isSafe;
@@ -1002,12 +1104,57 @@
     }
     const aura = new THREE.Mesh(new THREE.RingGeometry(0.85,1.12,24), new THREE.MeshBasicMaterial({color:0xc97aff,side:THREE.DoubleSide,transparent:true,opacity:0.78}));
     aura.rotation.x=-Math.PI/2; aura.position.y=0.05; aura.visible=false; g.add(aura);
+
+    // Standard-image gear: skeleton sword+shield / elite red horns + spiky staff / tattered cape
+    {
+      const steel = new THREE.MeshStandardMaterial({ color:0xb9c4d4, roughness:0.3, metalness:0.85 });
+      const darkSteel = new THREE.MeshStandardMaterial({ color:0x3a3f4a, roughness:0.5, metalness:0.7 });
+      const redGlow = new THREE.MeshBasicMaterial({ color:0xff2a1e });
+      const shadowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.95,24), new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.42}));
+      shadowDisc.rotation.x=-Math.PI/2; shadowDisc.position.y=0.03; g.add(shadowDisc);
+      const rankRing = new THREE.Mesh(new THREE.RingGeometry(0.92,1.04,28), new THREE.MeshBasicMaterial({color:cfg.hex,transparent:true,opacity:0.55,side:THREE.DoubleSide}));
+      rankRing.rotation.x=-Math.PI/2; rankRing.position.y=0.045; g.add(rankRing);
+      if (rank==='minion' || rank==='brute') {
+        const sword = new THREE.Group();
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.09,1.35,0.035), steel); blade.position.y=0.72; sword.add(blade);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.065,0.3,4), steel); tip.position.y=1.54; tip.scale.z=0.4; sword.add(tip);
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.07,0.09), goldTrim); sword.add(guard);
+        sword.position.set(0.78,1.05,0.18); sword.rotation.z=-0.5; sword.rotation.x=0.35; g.add(sword);
+        const shield = new THREE.Group();
+        const shBody = new THREE.Mesh(new THREE.CylinderGeometry(0.46,0.3,0.95,6), darkSteel);
+        shBody.scale.set(1,1,0.26); shield.add(shBody);
+        const boss = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), goldTrim); boss.position.z=0.14; shield.add(boss);
+        shield.position.set(-0.8,1.35,0.22); shield.rotation.y=0.35; g.add(shield);
+      }
+      if (rank==='mage' || rank==='elite' || rank==='miniBoss' || rank==='zoneBoss' || rank==='majorBoss') {
+        const staff = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.06,2.7,7), darkSteel); pole.position.y=1.35; staff.add(pole);
+        const orbCol = rank==='mage' ? 0xc97aff : 0xff2a1e;
+        const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24,0), new THREE.MeshBasicMaterial({color:orbCol}));
+        orb.position.y=2.85; staff.add(orb);
+        for (let k=0;k<6;k++) { const spike=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.42,5), darkSteel);
+          const aa=k/6*6.28; spike.position.set(Math.cos(aa)*0.3,2.85+Math.sin(aa)*0.3,0); spike.rotation.z=aa-Math.PI/2; staff.add(spike); }
+        const sLight = new THREE.PointLight(orbCol, 1.6, 7); sLight.position.y=2.85; staff.add(sLight);
+        staff.position.set(0.85,0,0.15); staff.rotation.z=-0.08; g.add(staff);
+        const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.9,1,4), new THREE.MeshStandardMaterial({color:0x3d0d14,roughness:0.95,side:THREE.DoubleSide}));
+        cape.position.set(0,1.25,-0.42); cape.rotation.x=0.16; g.add(cape);
+      }
+      if (rank==='elite' || rank==='miniBoss' || rank==='zoneBoss' || rank==='majorBoss') {
+        [-1,1].forEach(sd2 => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11,0.85,7), new THREE.MeshStandardMaterial({color:0x7a1610,emissive:0xff2a1e,emissiveIntensity:0.55,roughness:0.5}));
+          horn.position.set(sd2*0.34,2.85,-0.05); horn.rotation.z=sd2*-0.62; horn.rotation.x=-0.25; g.add(horn);
+          const horn2 = new THREE.Mesh(new THREE.ConeGeometry(0.08,0.55,7), horn.material);
+          horn2.position.set(sd2*0.2,2.95,-0.12); horn2.rotation.z=sd2*-0.3; g.add(horn2);
+        });
+        const eyeGlow = new THREE.PointLight(0xff2a1e, 1.3, 5.5); eyeGlow.position.set(0,2.4,0.6); g.add(eyeGlow);
+      }
+    }
     g.scale.setScalar(cfg.sc); g.position.set(x,0,z); scene.add(g);
 
     const tag = document.createElement('div'); tag.className = 'hp-tag';
-    tag.innerHTML = `<div class="nm" style="color:${cfg.col}">${nm}</div><div class="bar"><div class="fill" style="width:100%;background:${cfg.col}"></div></div>`;
+    tag.innerHTML = `<div class="nm" style="color:${cfg.col}">Lv.${sc.level} ${nm}</div><div class="bar"><div class="fill" style="width:100%;background:${cfg.col}"></div></div>`;
     overlay.appendChild(tag);
-    const enemyObj = { rank, name:nm, buffName:m.m.mageBuff, g, procGroup, bMat, lArm, rArm, lLeg, rLeg, aura, tag, fillEl:tag.querySelector('.fill'), glbInst:null, x, z, sc:cfg.sc, hp:sc.hp, maxHp:sc.hp, dmg:sc.dmg, xp:sc.xp, spd:rank==='brute'?2.3:rank==='mage'?2.5:3.2, kbX:0, kbZ:0, flash:0, atkCd:0.9, buffCd:4.2, buffT:0, ph:Math.random()*6 };
+    const enemyObj = { rank, name:nm, buffName:m.m.mageBuff, g, procGroup, bMat, lArm, rArm, lLeg, rLeg, aura, tag, fillEl:tag.querySelector('.fill'), glbInst:null, x, z, level:sc.level, sc:cfg.sc, hp:sc.hp, maxHp:sc.hp, dmg:sc.dmg, xp:sc.xp, spd:rank==='brute'?2.3:rank==='mage'?2.5:3.2, kbX:0, kbZ:0, flash:0, atkCd:0.9, buffCd:4.2, buffT:0, ph:Math.random()*6 };
     enemies.push(enemyObj);
     tryAttachGlb(enemyObj, g, procGroup, 'enemies', rank, 2.35 * cfg.sc);
   }
@@ -1017,7 +1164,7 @@
     const m = getMap(mapId), s = getStats();
     clearCombatObjs(); applyBiome(m); rebuildHero();
     player.x = 0; player.z = m.isSafe ? 6.5 : 8;
-    player.hp = s.maxHp; player.sh = s.maxShield; player.mp = 240; player.hpPot = 5; player.mpPot = 5;
+    player.hp = s.maxHp; player.sh = 0; player.shT = 0; player.mp = 240; player.hpPot = 5; player.mpPot = 5;
     if (!m.isSafe) {
       spawnEnemy('minion', -6, -2); spawnEnemy('minion', 6, -2); spawnEnemy('minion', 0, -5);
       spawnEnemy('brute', -7, -7); spawnEnemy('mage', 7, -6.5);
@@ -1026,7 +1173,7 @@
       addLoot(0, 2, makeItem(null, riftTier ? Math.min(5, riftTier + 1) : 0));
     }
     updateHud(); saveNow();
-    toast(`傳送至：${m.name}${riftTier?`（裂隙 T${riftTier}）`:''}`);
+    const dg = mapDanger(m); toast(`傳送至：${m.name}${riftTier?`（裂隙 T${riftTier}）`:''}${m.isSafe?'':`・怪物 Lv.${m.lv[0]}–${m.lv[1]}・${dg.label}`}`, dg.col);
   }
 
   // ---- 3D VFX ----
@@ -1071,7 +1218,7 @@
   function damageEnemy(e, amt, crit, yaw) {
     if (!e || e.hp <= 0 || e.dying) return;
     const red = e.buffT > 0 && (e.buffName.includes('盾') || e.buffName.includes('壁壘') || e.buffName.includes('恩賜')) ? 0.72 : 1;
-    const dmg = Math.max(1, Math.round(amt * red));
+    const dmg = Math.max(1, Math.round(amt * red * outDmgMult(e.level || 1)));
     e.hp -= dmg; e.flash = 0.14;
     const kp = (e.rank==='zoneBoss'||e.rank==='majorBoss') ? 3.5 : (crit?11:7);
     e.kbX = Math.sin(yaw)*kp; e.kbZ = Math.cos(yaw)*kp;
@@ -1164,7 +1311,7 @@
   }
   function doShield() {
     if (state!=='playing' || player.shCd>0) return;
-    Snd.init(); const s=getStats(); player.shCd=5.0; player.sh=s.maxShield;
+    Snd.init(); const s=getStats(); player.shCd=5.0; player.sh=s.maxShield; player.shT=6.0;
     addRing(player.x, player.z, 0x4ec5ff, 4.5); Snd.shield(); toast('🛡️ 護盾展開');
   }
   function doUlt() {
@@ -1181,7 +1328,7 @@
       enemies.slice().forEach(e=>{ if(Math.hypot(e.x-player.x,e.z-player.z)<9.5) damageEnemy(e,dmg,Math.random()<s.critC,Math.atan2(e.x-player.x,e.z-player.z)); });
       toast('🌩️ 雷暴新星！', '#c97aff');
     } else if (cid==='priest') {
-      player.hp = Math.min(s.maxHp, player.hp+Math.round(s.maxHp*0.28)); player.sh = Math.min(s.maxShield, player.sh+Math.round(s.maxShield*0.4));
+      player.hp = Math.min(s.maxHp, player.hp+Math.round(s.maxHp*0.28)); player.sh = Math.min(s.maxShield, player.sh+Math.round(s.maxShield*0.4)); player.shT = Math.max(player.shT||0, 6.0);
       enemies.slice(0,3).forEach(e=>{ addBeam(e.x,e.z,0xffe25c,2.2,0.5); damageEnemy(e,dmg,true,0); });
       toast('✝️ 神聖制裁！', '#ffe25c');
     } else {
@@ -1218,7 +1365,7 @@
     setCd('cdAtk',player.atkCd); setCd('cdDash',player.dashCd); setCd('cdSh',player.shCd); setCd('cdUlt',player.ultCd);
     const boss = enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss');
     const bb = document.getElementById('bossBar');
-    if (boss) { bb.classList.remove('hidden'); const pct=Math.max(0,Math.round(boss.hp/boss.maxHp*100)); document.getElementById('bossName').textContent=`${RANK_CFG[boss.rank].label}・${boss.name}`; document.getElementById('bossPct').textContent=pct+'%'; document.getElementById('bossFill').style.width=pct+'%'; }
+    if (boss) { bb.classList.remove('hidden'); const pct=Math.max(0,Math.round(boss.hp/boss.maxHp*100)); document.getElementById('bossName').textContent=`Lv.${boss.level} ${RANK_CFG[boss.rank].label}・${boss.name}`; document.getElementById('bossPct').textContent=pct+'%'; document.getElementById('bossFill').style.width=pct+'%'; }
     else bb.classList.add('hidden');
   }
 
@@ -1255,7 +1402,9 @@
 
     // Hero Rig Pose
     hero.root.position.set(player.x, 0, player.z);
-    hero.shieldSphere.visible = player.sh > 0;
+    player.shT = Math.max(0, (player.shT||0) - dt); if (player.shT <= 0) player.sh = 0;
+    hero.shieldSphere.visible = player.sh > 0 && player.shT > 0;
+    if (hero.shieldSphere.visible) { hero.shieldSphere.material.opacity = 0.55 * Math.min(1, player.shT / 1.5); const ps = 1 + Math.sin(gTime*5)*0.06; hero.shieldSphere.scale.set(ps,ps,ps); }
     if (player.whirlT>0) {
       player.whirlT-=dt; player.whirlTick+=dt; hero.root.rotation.y += dt*22;
       if(Math.random()<0.42) addSlashArc(player.x,player.z,hero.root.rotation.y,4.4,hero.accent,1);
@@ -1332,7 +1481,7 @@
         e.lArm.rotation.x=-Math.sin(e.ph)*0.45; e.rArm.rotation.x=Math.sin(e.ph)*0.45;
       } else if (e.atkCd<=0 && player.inv<=0) {
         if (e.glbInst) e.glbInst.play('attack', 0.08);
-        e.atkCd=1.2; let inc=Math.round(e.dmg*(e.buffT>0?1.2:1)*(1-s.dmgRed));
+        e.atkCd=1.2; let inc=Math.round(e.dmg*(e.buffT>0?1.2:1)*(1-s.dmgRed)*inDmgMult(e.level || 1));
         if(player.sh>0){ const ab=Math.min(player.sh,inc); player.sh-=ab; inc-=ab; }
         if(inc>0){ player.hp=Math.max(0,player.hp-inc); popText(player.x,2.8,player.z,`-${inc}`,'#ff6b6b',14); if(player.hp<=0){ state='dead'; document.getElementById('deadModal').classList.remove('hidden'); return; } }
       }
@@ -1500,16 +1649,22 @@
     });
   }
 
+  function confirmDanger(m) {
+    const dg = mapDanger(m);
+    if (m.isSafe || dg.gap < 5) return true;
+    return confirm(`⚠️ 越級警告\n\n${m.name} 怪物 Lv.${m.lv[0]}–${m.lv[1]}，你目前 Lv.${profile.level}（越 ${dg.gap} 級）\n判定：${dg.label}\n越級壓制：你的傷害降至 ${Math.round(outDmgMult(m.lv[0])*100)}%，怪物傷害提升至 ${Math.round(inDmgMult(m.lv[0])*100)}%\n\n敢越級挑戰就要承受壓力，確定進入？`);
+  }
   function renderMapModal() {
     const db=document.getElementById('diffBar'); db.innerHTML='';
     DIFFS.forEach(d=>{ const b=document.createElement('button'); b.className='tab-btn'+(profile.diff===d.id?' on':''); b.textContent=`${d.name} (T${d.tRange[0]}-${d.tRange[1]})`; b.onclick=()=>{profile.diff=d.id;saveNow();renderMapModal();toast(`難度：${d.name}`);}; db.appendChild(b); });
     const rb=document.getElementById('riftBar'); rb.innerHTML='';
-    RIFTS.forEach(r=>{ const b=document.createElement('button'); b.className='tab-btn'; b.style.borderColor=r.col; b.style.color=r.col; b.textContent=`${r.name}（${r.desc}）`; b.onclick=()=>{document.getElementById('mapModal').classList.add('hidden');enterMap(r.map,r.tier);}; rb.appendChild(b); });
+    RIFTS.forEach(r=>{ const b=document.createElement('button'); b.className='tab-btn'; b.style.borderColor=r.col; b.style.color=r.col; b.textContent=`${r.name}（${r.desc}）`; b.onclick=()=>{ if(!confirmDanger(getMap(r.map))) return; document.getElementById('mapModal').classList.add('hidden');enterMap(r.map,r.tier);}; rb.appendChild(b); });
     const mg=document.getElementById('mapGrid'); mg.innerHTML='';
     MAPS.forEach(m=>{
       const c=document.createElement('div'); c.className='map-card'+(profile.map===m.id?' cur':'');
-      c.innerHTML=`<strong style="color:var(--gold)">${m.name}</strong><div style="font-size:10px;color:var(--dim);margin-top:2px;">${m.desc}</div>${m.m?`<div style="font-size:9px;color:#cfc3a8;margin-top:4px;">王：${m.m.zone}｜法師：${m.m.mage}</div>`:''}`;
-      c.onclick=()=>{ document.getElementById('mapModal').classList.add('hidden'); enterMap(m.id, 0); };
+      const dg=mapDanger(m);
+      c.innerHTML=`<strong style="color:var(--gold)">${m.name}</strong><div style="font-size:10px;color:var(--dim);margin-top:2px;">${m.desc}</div>${m.m?`<div style="font-size:9px;color:#cfc3a8;margin-top:4px;">王：${m.m.zone}｜法師：${m.m.mage}</div><div style="font-size:10px;font-weight:800;color:${dg.col};margin-top:3px;">你 Lv.${profile.level}・怪物 Lv.${m.lv[0]}–${m.lv[1]}・${dg.label}</div>`:''}`;
+      c.onclick=()=>{ if(!confirmDanger(m)) return; document.getElementById('mapModal').classList.add('hidden'); enterMap(m.id, 0); };
       mg.appendChild(c);
     });
   }
@@ -1548,6 +1703,7 @@
   document.getElementById('btnInv').onclick=()=>openModal('invModal');
   document.getElementById('btnPoe').onclick=()=>openModal('poeModal');
   document.getElementById('btnMap').onclick=()=>openModal('mapModal');
+  document.getElementById('btnHome').onclick=()=>{ if(state!=='playing') return; if(profile.map==='citadel'){ toast('已經在命令要塞'); return; } enterMap('citadel',0); toast('🏠 已傳送回命令要塞','#58e37c'); };
   document.getElementById('btnSave').onclick=()=>{ saveNow(); toast('💾 已儲存進度'); };
   document.getElementById('btnMute').onclick=e=>{ Snd.muted=!Snd.muted; e.target.textContent=Snd.muted?'🔇':'🔊'; };
   document.getElementById('btnStance').onclick=()=>{ if(profile.classId==='knight'){ profile.stance=profile.stance==='2h'?'1h':'2h'; rebuildHero(); updateHud(); toast(`切換姿態：${profile.stance==='2h'?'雙手大劍':'單手劍盾'}`); } };
@@ -1572,6 +1728,7 @@
     if(e.code==='KeyI') openModal('invModal');
     if(e.code==='KeyT') openModal('poeModal');
     if(e.code==='KeyM') openModal('mapModal');
+    if(e.code==='KeyH') document.getElementById('btnHome').click();
   });
   window.addEventListener('keyup', e=>{ keys[e.code]=false; });
 
