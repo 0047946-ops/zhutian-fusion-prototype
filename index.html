@@ -176,6 +176,28 @@
     background: rgba(14, 12, 18, 0.94); border: 1px solid var(--border-gold); color: var(--text);
     padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; box-shadow: 0 4px 16px rgba(0,0,0,0.7);
   }
+  /* 公告：遊戲內橫幅，自動消失、不擋操作（原生 confirm/alert/prompt 會踢出全螢幕橫版，禁用） */
+  .announce-wrap { position:absolute; top:64px; left:50%; transform:translateX(-50%); z-index:45;
+    display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; width:min(540px,76vw); }
+  .announce { pointer-events:none; text-align:center; width:100%; box-sizing:border-box;
+    background:linear-gradient(180deg,rgba(38,28,14,.94),rgba(14,12,18,.94)); border:1.5px solid var(--border-gold);
+    border-radius:12px; padding:9px 16px 10px; box-shadow:0 8px 30px rgba(0,0,0,.8);
+    animation:announceIn .28s ease-out; transition:opacity .45s ease; }
+  .announce.fade { opacity:0; }
+  .announce .a-title { font-size:17px; font-weight:900; color:#ffd042; letter-spacing:1px; text-shadow:0 2px 8px rgba(0,0,0,.9); }
+  .announce .a-sub { font-size:11.5px; color:var(--text); margin-top:3px; line-height:1.45; }
+  .announce .a-btns { display:flex; gap:8px; justify-content:center; margin-top:8px; }
+  .announce .a-btn { pointer-events:auto; padding:7px 16px; border-radius:8px; cursor:pointer;
+    border:1.5px solid #ffd56b; background:rgba(94,66,26,.75); color:#fff; font-size:12.5px; font-weight:900; }
+  .announce .a-btn.alt { border-color:#c97aff; background:rgba(64,32,94,.75); }
+  @keyframes announceIn { from { opacity:0; transform:translateY(-14px) scale(.96); } to { opacity:1; transform:none; } }
+  /* 直版提示：只在手機直版出現，點按以手勢重新進全螢幕橫版 */
+  #rotateOverlay { display:none; position:absolute; inset:0; z-index:60; background:rgba(5,4,8,.92);
+    align-items:center; justify-content:center; text-align:center; padding:24px; box-sizing:border-box; }
+  #rotateOverlay .r-box { color:var(--text); font-size:15px; font-weight:800; line-height:1.7; }
+  #rotateOverlay button { margin-top:14px; padding:12px 26px; border-radius:10px; border:1.5px solid #ffd56b;
+    background:linear-gradient(180deg,#b8842c,#6e4814); color:#fff; font-size:15px; font-weight:900; cursor:pointer; }
+  @media (orientation: portrait) { #rotateOverlay { display:flex; } }
 
   /* Modals & Tri-Panel AnimA Dark UI */
   .modal-bg {
@@ -319,6 +341,9 @@
     .sk-btn .lbl { font-size:7.5px; }
     .interact-pill { bottom:78px; font-size:11px; padding:5px 12px; max-width:56vw; overflow:hidden; text-overflow:ellipsis; }
     .toast-wrap { top:58px; } .toast { font-size:10.5px; padding:4px 9px; }
+    .announce-wrap { top:44px; width:min(480px,62vw); }
+    .announce { padding:6px 12px 7px; } .announce .a-title { font-size:14px; }
+    .announce .a-sub { font-size:10.5px; } .announce .a-btn { padding:5px 12px; font-size:11.5px; }
     .boss-hud { top:6px; width:min(300px,36vw); padding:3px 8px; }
     .boss-head { font-size:9.5px; } .boss-bg { height:7px; }
     .modal-box { padding:10px 12px; max-height:96vh; }
@@ -370,6 +395,8 @@
   </div>
 
   <div class="toast-wrap" id="toastWrap"></div>
+  <div class="announce-wrap" id="announceWrap"></div>
+  <div id="rotateOverlay"><div class="r-box">📱 請橫放手機遊玩<br><span style="font-size:12px;color:var(--dim)">橫版全螢幕才是完整畫面</span><br><button type="button" id="btnRotateFull">⛶ 橫版全螢幕</button></div></div>
   <button type="button" class="interact-pill hidden" id="interactPill">按 F 互動</button>
 
   <!-- Bottom-Left Joystick -->
@@ -507,6 +534,19 @@
       <div class="modal-head"><h2>🔥 練功塔（四階級・階段×10波・不掉裝備）</h2><button type="button" class="btn-dark" id="btnRiftClose">關閉</button></div>
       <p style="font-size:12px;color:var(--dim);margin:0 0 10px;">選擇試煉階級挑戰強敵波次與區域大王，高階裂隙必出高階 <strong>金／橘裝</strong>。</p>
       <div class="rift-grid" id="riftGrid"></div>
+    </div>
+  </div>
+
+  <!-- 遊戲內確認/輸入（取代原生 confirm/prompt，避免退出全螢幕橫版） -->
+  <div class="modal-bg hidden" id="dialogModal">
+    <div class="modal-box" style="text-align:center;max-width:min(440px,88vw);">
+      <h2 id="dialogTitle" style="color:var(--gold-bright);font-size:16px;margin:0 0 8px;"></h2>
+      <p id="dialogMsg" style="font-size:12.5px;color:var(--text);line-height:1.6;white-space:pre-line;margin:0;"></p>
+      <input class="inp hidden" id="dialogInput" style="margin-top:10px;text-align:center;text-transform:uppercase;" maxlength="12">
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button type="button" class="btn-gold" id="dialogOk">確定</button>
+        <button type="button" class="btn-dark" style="padding:10px 16px;" id="dialogCancel">取消</button>
+      </div>
     </div>
   </div>
 
@@ -817,6 +857,61 @@
     w.appendChild(d); setTimeout(()=>d.remove(), 2200);
   }
 
+  // 公告橫幅：自動消失、不擋操作、不用按確定；choices 為非擋操作小按鈕，逾時走預設
+  let pendingAnnounceChoice = null;
+  function announce(title, sub, opts = {}) {
+    const wrap = document.getElementById('announceWrap');
+    if (pendingAnnounceChoice) pendingAnnounceChoice(true);
+    const d = document.createElement('div'); d.className = 'announce';
+    const t = document.createElement('div'); t.className = 'a-title'; t.textContent = title; d.appendChild(t);
+    if (sub) { const sb = document.createElement('div'); sb.className = 'a-sub'; sb.textContent = sub; d.appendChild(sb); }
+    let done = false, timer = null;
+    const finish = (isDefault) => { if (done) return; done = true; clearTimeout(timer);
+      if (pendingAnnounceChoice === finish) pendingAnnounceChoice = null;
+      d.classList.add('fade'); setTimeout(()=>d.remove(), 480);
+      if (opts.onChoice) opts.onChoice(isDefault ? opts.defaultIndex ?? 0 : finish._idx); };
+    if (opts.choices && opts.choices.length) {
+      const row = document.createElement('div'); row.className = 'a-btns';
+      opts.choices.forEach((label, i) => { const b = document.createElement('button'); b.type='button';
+        b.className = 'a-btn' + (i ? ' alt' : ''); b.textContent = label;
+        b.onclick = () => { finish._idx = i; finish(false); }; row.appendChild(b); });
+      d.appendChild(row); pendingAnnounceChoice = finish;
+    }
+    wrap.appendChild(d);
+    timer = setTimeout(()=>finish(true), opts.ms || (opts.choices ? 9000 : 4200));
+    return d;
+  }
+
+  // 遊戲內確認/輸入對話框（橫版適配、不退出全螢幕）
+  let dialogCb = null;
+  function gameDialog({title, msg, ok='確定', cancel='取消', input=false, onOk, onCancel}) {
+    document.getElementById('dialogTitle').textContent = title;
+    document.getElementById('dialogMsg').textContent = msg;
+    const inp = document.getElementById('dialogInput');
+    inp.classList.toggle('hidden', !input); inp.value = '';
+    document.getElementById('dialogOk').textContent = ok;
+    document.getElementById('dialogCancel').textContent = cancel;
+    document.getElementById('dialogModal').classList.remove('hidden');
+    dialogCb = { onOk, onCancel };
+    if (input) setTimeout(()=>inp.focus(), 60);
+  }
+  function closeDialog(isOk) {
+    document.getElementById('dialogModal').classList.add('hidden');
+    const cb = dialogCb; dialogCb = null; if (!cb) return;
+    if (isOk) { if (cb.onOk) cb.onOk(document.getElementById('dialogInput').value.trim()); }
+    else if (cb.onCancel) cb.onCancel();
+  }
+
+  // 橫版鎖定：全螢幕中被踢出方向時自動重鎖；公告/對話框皆遊戲內 UI，不觸發退出
+  async function lockLandscape() {
+    try { if (document.fullscreenElement && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch(e) {}
+  }
+  async function goLandscapeFullscreen() {
+    try { await document.documentElement.requestFullscreen({navigationUI:'hide'}); }
+    catch(e) { try { await document.documentElement.requestFullscreen(); } catch(e2) { toast('全螢幕需瀏覽器允許','#ff8787'); return; } }
+    await lockLandscape(); resize();
+  }
+
   function dominantElement(){ ensureProfile(); const c=profile.evo.counts; let best=CLASSES[profile.classId].element, bv=-1; Object.entries(c).forEach(([k,v])=>{ if(v>bv){bv=v;best=k;} }); return best; }
   function adaptLevel(el){ ensureProfile(); return Math.min(5, profile.evo.adapt[el]||0); }
   function recordElementUse(){ ensureProfile(); const el=CLASSES[profile.classId].element; profile.evo.counts[el]=(profile.evo.counts[el]||0)+1; const lv=Math.min(5, Math.floor(profile.evo.counts[el]/20)); if(lv>(profile.evo.adapt[el]||0)){ profile.evo.adapt[el]=lv; toast(`🧬 演化反制：怪物獲得【抗${el} Lv.${lv}】適應詞綴`, '#c97aff'); } }
@@ -888,8 +983,14 @@
       loots.push({ x:e.x-14, y:e.y, soul: e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:1, bob:1.2 });
     }
     if ((e.rank==='zoneBoss'||e.rank==='majorBoss') && profile.map==='abyss') { ensureProfile(); if(!profile.clearedDiffs.includes(profile.diff)){ profile.clearedDiffs.push(profile.diff); const ni=DIFFS.findIndex(d=>d.id===profile.diff)+1; toast(ni<DIFFS.length?`🏆 ${getDiff(profile.diff).name}通關！解鎖【${DIFFS[ni].name}】難度`:'🏆 混亂通關！', '#ffd042'); } }
-    if((e.rank==='zoneBoss'||e.rank==='majorBoss') && !profile.inTower && profile.stage){ ensureProfile(); if(!profile.clearedStages.includes(profile.stage))profile.clearedStages.push(profile.stage); profile.unlockedStage=Math.max(profile.unlockedStage,Math.min(100,profile.stage+1)); const reg=Math.ceil(profile.stage/4); const pur=confirm('區域王擊敗！淨化世界線？\n確定=淨化（腐敗-6）／取消=吸收腐敗（+6，掉寶提升）'); profile.worldline[reg]=Math.max(-100,Math.min(100,(profile.worldline[reg]||0)+(pur?-6:6))); toast(pur?'世界線淨化':'吸收腐敗・世界線偏移',pur?'#9ce3ff':'#c97aff'); }
+    if((e.rank==='zoneBoss'||e.rank==='majorBoss') && !profile.inTower && profile.stage){ ensureProfile(); if(!profile.clearedStages.includes(profile.stage))profile.clearedStages.push(profile.stage); profile.unlockedStage=Math.max(profile.unlockedStage,Math.min(100,profile.stage+1)); const reg=Math.ceil(profile.stage/5);
+      announce('🏆 區域王擊敗！', `第${reg}區世界線：點選淨化（腐敗-6）或吸收（腐敗+6・掉寶提升）；不選 9 秒後自動淨化`, { choices:['✨ 淨化世界線','🌀 吸收腐敗'], defaultIndex:0,
+        onChoice:(idx)=>{ const pur=idx===0; profile.worldline[reg]=Math.max(-100,Math.min(100,(profile.worldline[reg]||0)+(pur?-6:6))); toast(pur?'世界線淨化':'吸收腐敗・世界線偏移',pur?'#9ce3ff':'#c97aff'); saveNow(); updateHud(); } }); }
     if(profile.inTower && (e.rank==='zoneBoss'||e.rank==='majorBoss')){ profile.towerBest[profile.towerTier]=Math.max(profile.towerBest[profile.towerTier]||0,profile.towerStage); toast('練功塔階段通關！獎勵經驗/金幣/材料（不掉裝備）','#ffe25c'); }
+    if(e.rank==='miniBoss' && !profile.inTower && profile.stage){ ensureProfile();
+      if(!profile.clearedStages.includes(profile.stage))profile.clearedStages.push(profile.stage);
+      if(profile.stage<100 && profile.unlockedStage<profile.stage+1){ profile.unlockedStage=profile.stage+1;
+        toast(`🔓 解鎖下一層 Lv.${profile.stage+1}（第${Math.ceil((profile.stage+1)/5)}區 ${['I','II','III','IV','V'][profile.stage%5]}）`,'#9ce3ff'); } }
     saveNow();
   }
 
@@ -972,7 +1073,7 @@
     shake = 5;
   }
 
-  function isPanelOpen(){ return ['triModal','poeModal','mapModal','riftModal','slotsModal','charModal','titleModal','deadModal'].some(id=>!document.getElementById(id).classList.contains('hidden')); }
+  function isPanelOpen(){ return ['triModal','poeModal','mapModal','riftModal','slotsModal','charModal','titleModal','deadModal','dialogModal'].some(id=>!document.getElementById(id).classList.contains('hidden')); }
   function update(dt) {
     gTime += dt; shake = Math.max(0, shake - dt * 16);
     if (state !== 'playing' || isPanelOpen()) return; // 開面板暫停戰鬥
@@ -1351,7 +1452,7 @@
     document.getElementById('uiGoldChip').textContent = `💰 ${profile.gold.toLocaleString()}`;
     document.getElementById('uiSoulChip').textContent = `💎 ${profile.souls}`;
     document.getElementById('uiElasticChip').textContent = `彈性 ${lastElastic.toFixed(2)}x`;
-    document.getElementById('uiMapTitle').textContent = m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`第${Math.ceil((profile.stage||1)/4)}區 ${['I','II','III','IV'][((profile.stage||1)-1)%4]}・怪Lv.${profile.stageLv}・腐敗${(profile.worldline||{})[Math.ceil((profile.stage||1)/4)]||0}`);
+    document.getElementById('uiMapTitle').textContent = m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`第${Math.ceil((profile.stage||1)/5)}區 ${['I','II','III','IV','V'][((profile.stage||1)-1)%5]}・怪Lv.${profile.stageLv}・腐敗${(profile.worldline||{})[Math.ceil((profile.stage||1)/5)]||0}`);
     document.getElementById('uiDiffTitle').textContent = d.name + '・' + getDensity().name;
     ensureProfile(); const _el=dominantElement(); document.getElementById('uiEvoChip').textContent = `演化：抗${_el} Lv.${adaptLevel(_el)}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:'');
     document.getElementById('uiHpPot').textContent = player.hpPot;
@@ -1613,8 +1714,8 @@
     update(dt); render(); requestAnimationFrame(loop);
   }
 
-  // ===== 2.5D回歸整合：25區/程序地圖/練功塔/組隊房間 =====
-  const REGION_NAMES=['暮光修道院','荊棘大教堂','灰燼村外圍','寒霧墓園','修道院鐘塔','腐沼邊境','毒霧林地','沉沒神殿','血月荒原','沼澤王庭','熔岩裂谷','黑曜礦坑','炎魔祭壇','灰燼王城','熔火王座','霜蝕邊境','冰脈廢墟','永冬聖殿','霜語高塔','冰冠王庭','虛空裂口','星界迴廊','深淵邊城','終焉祭壇','虛空王座'];
+  // ===== 2.5D回歸整合：20區×5級(1-5…96-100)/程序地圖/練功塔/組隊房間 =====
+  const REGION_NAMES=['暮光修道院','寒霧墓園','修道院鐘塔','荊棘大教堂','腐沼邊境','毒霧林地','沉沒神殿','沼澤王庭','熔岩裂谷','黑曜礦坑','炎魔祭壇','熔火王座','霜蝕邊境','冰脈廢墟','永冬聖殿','冰冠王庭','虛空裂口','星界迴廊','終焉祭壇','虛空王座'];
   const THEME_MAPS=['graveyard','crypt','swamp','lava','frost','abyss'];
   let procProps=[], procRoute='';
   function seededRand(seed){let x=seed%2147483647; if(x<=0)x+=2147483646; return()=> (x=x*16807%2147483647)/2147483647;}
@@ -1623,23 +1724,27 @@
     if(!getMap(profile.map).isSafe) setTimeout(()=>toast(`程序地圖：${procRoute}（每次進入路線不同）`,'#9ce3ff'),350); }
   const _enterMapOrig=enterMap;
   enterMap=function(mapId,riftTier=0){ if(mapId!=='citadel'&&!profile.inTower){} _enterMapOrig(mapId,riftTier); player.buffT=0; decals=[];ghosts=[];sparks=[];dusts=[];embers=Array.from({length:26},()=>({x:BOUNDS.x1+Math.random()*(BOUNDS.x2-BOUNDS.x1),y:BOUNDS.y1+Math.random()*(BOUNDS.y2-BOUNDS.y1),vx:(Math.random()-0.5)*16,vy:-10-Math.random()*22,sz:1.4+Math.random()*2.2,ph:Math.random()*6})); genProcedural();
-    if(mapId!=='citadel' && ((profile.stage||1)%4!==0) && !profile.inTower){ // 非IV層不預置區王，IV才守門王
+    if(mapId!=='citadel' && ((profile.stage||1)%5!==0) && !profile.inTower){ // 非V層不預置區王，每區第5層(V)才守門王
       enemies=enemies.filter(e=>e.rank!=='zoneBoss'&&e.rank!=='majorBoss'); } };
   function enterStage(stage){ ensureProfile(); const over=stage-profile.level; const rating=over<=0?'足夠':over<=5?'吃力':over<=10?'危險・看裝備':'極危險・會被打退';
-    if(stage>profile.unlockedStage && over>0 && !confirm(`越級挑戰第${stage}層？怪物Lv.${stage}，你Lv.${profile.level}，評級：${rating}。同意就真的進圖承受壓力。`))return;
-    if(over>5 && stage<=profile.unlockedStage && !confirm(`怪物Lv.${stage}／你Lv.${profile.level}／${rating}，確定進入？`))return;
+    if((stage>profile.unlockedStage && over>0) || (over>5 && stage<=profile.unlockedStage)){
+      gameDialog({ title:'⚠️ 越級挑戰', ok:'同意進圖', cancel:'先不要',
+        msg:`第${stage}層・怪物Lv.${stage}／你Lv.${profile.level}／評級：${rating}\n同意就真的進圖承受壓力。`,
+        onOk:()=>doEnterStage(stage) }); return; }
+    doEnterStage(stage); }
+  function doEnterStage(stage){
     profile.stage=stage; profile.stageLv=stage; profile.inTower=false; const theme=THEME_MAPS[Math.min(5,Math.floor((stage-1)/20)+ (stage>80?1:0))];
     document.getElementById('mapModal').classList.add('hidden'); enterMap(theme,0); state='playing';
-    toast(`第${Math.ceil(stage/4)}區${REGION_NAMES[Math.ceil(stage/4)-1]} ${['I','II','III','IV'][(stage-1)%4]}・怪Lv.${stage}・T${Math.min(5,Math.floor((stage-1)/20)+1)}`,'#ffe394'); }
+    toast(`第${Math.ceil(stage/5)}區${REGION_NAMES[Math.ceil(stage/5)-1]} ${['I','II','III','IV','V'][(stage-1)%5]}・怪Lv.${stage}・T${Math.min(5,Math.floor((stage-1)/20)+1)}`,'#ffe394'); }
   function renderMapModal(){ ensureProfile(); const dt=document.getElementById('diffTabs'); dt.innerHTML='';
     DIFFS.forEach(d=>{const b=document.createElement('button');b.type='button';b.className='diff-btn'+(profile.diff===d.id?' act':'');b.textContent=(diffUnlocked(d.id)?'':'🔒')+d.name;b.onclick=()=>{if(!diffUnlocked(d.id))return toast('需先通關上一難度（正式規則：普通100層全過才開困難）','#ff8787');profile.diff=d.id;saveNow();renderMapModal();updateHud();};dt.appendChild(b);});
     const dr=document.getElementById('densityRow'); if(dr){dr.innerHTML=''; DENSITIES.forEach(dn=>{const b=document.createElement('button');b.type='button';b.className='diff-btn'+(profile.density===dn.id?' act':'');b.textContent=dn.name;b.onclick=()=>{profile.density=dn.id;saveNow();renderMapModal();updateHud();};dr.appendChild(b);});}
     const ml=document.getElementById('mapList'); ml.innerHTML='';
     const home=document.createElement('div');home.className='wp-item';home.innerHTML=`<div><strong>🏠 命令要塞（村莊）</strong><div style="font-size:10.5px;color:var(--dim)">NPC分散：道具/武防/鐵匠/賭注/黑市/倉庫/合成/練功塔/傳送石柱，走近互動</div></div><button type="button" class="btn-dark">回城</button>`;
     home.querySelector('button').onclick=()=>{document.getElementById('mapModal').classList.add('hidden');profile.inTower=false;enterMap('citadel');state='playing';}; ml.appendChild(home);
-    for(let reg=1;reg<=25;reg++){ const chap=Math.ceil(reg/5); const row=document.createElement('div');row.className='wp-item';row.style.alignItems='flex-start';
-      let btns=''; for(let l=1;l<=4;l++){const st=(reg-1)*4+l; const locked=st>profile.unlockedStage&&st>profile.level+10; btns+=`<button type="button" class="btn-dark" data-stage="${st}" style="margin:2px;padding:5px 7px">${['I','II','III','IV'][l-1]} Lv.${st}${profile.clearedStages.includes(st)?'✓':locked?'🔒':''}</button>`;}
-      row.innerHTML=`<div><strong>第${chap}章・第${reg}區 ${REGION_NAMES[reg-1]}</strong><div style="font-size:10.5px;color:var(--dim)">怪Lv.${(reg-1)*4+1}-${reg*4}（每層同等級）・T${chap}底材・下一階混入${{normal:0,hard:30,nightmare:50,hell:70,chaos:90}[profile.diff]}%・最高${profile.diff==='normal'?'紫史詩':'橘傳說'}・金不直掉・世界線腐敗${profile.worldline[reg]||0}</div><div>${btns}</div></div>`;
+    for(let reg=1;reg<=20;reg++){ const chap=Math.ceil(reg/4); const row=document.createElement('div');row.className='wp-item';row.style.alignItems='flex-start';
+      let btns=''; for(let l=1;l<=5;l++){const st=(reg-1)*5+l; const locked=st>profile.unlockedStage&&st>profile.level+10; btns+=`<button type="button" class="btn-dark" data-stage="${st}" style="margin:2px;padding:5px 7px">${['I','II','III','IV','V'][l-1]} Lv.${st}${profile.clearedStages.includes(st)?'✓':locked?'🔒':''}</button>`;}
+      row.innerHTML=`<div><strong>第${chap}章・第${reg}區 ${REGION_NAMES[reg-1]}</strong><div style="font-size:10.5px;color:var(--dim)">怪Lv.${(reg-1)*5+1}-${reg*5}（每層同等級・V層守門王）・T${chap}底材・下一階混入${{normal:0,hard:30,nightmare:50,hell:70,chaos:90}[profile.diff]}%・最高${profile.diff==='normal'?'紫史詩':'橘傳說'}・金不直掉・世界線腐敗${profile.worldline[reg]||0}</div><div>${btns}</div></div>`;
       row.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>enterStage(+b.dataset.stage)); ml.appendChild(row); } }
   const TOWER_TIERS=[{t:1,name:'青銅練功塔',stages:4,fee:20000,col:'#cd7f32'},{t:2,name:'銀練功塔',stages:6,fee:200000,col:'#dce2ec'},{t:3,name:'黃金練功塔',stages:8,fee:500000,col:'#ffd042'},{t:4,name:'鉑金練功塔',stages:10,fee:1000000,col:'#74c0fc'}];
   function renderRift(){ const rg=document.getElementById('riftGrid'); rg.innerHTML='';
@@ -1695,7 +1800,11 @@
     [...procProps].filter(p=>!p.used).sort((a,b)=>a.y-b.y).forEach(drawProcProp);
     ctx.restore(); };
   document.getElementById('btnHome').onclick=()=>{profile.inTower=false;enterMap('citadel');state='playing';toast('🏠 回到命令要塞');};
-  const party=()=>{const code=Math.random().toString(36).slice(2,8).toUpperCase(); const join=prompt(`👁 組隊房間（4人連結碼）\\n你的房間碼：${code}\\n全隊確認等級/戰力/越級風險後出發（原型單人，房間碼先行）\\n輸入朋友房間碼加入，或取消只建房：`); toast(join?`已輸入房間碼 ${join.toUpperCase()}（連線後端待接）`:`房間已建：${code}`,'#9ce3ff');};
+  const party=()=>{const code=Math.random().toString(36).slice(2,8).toUpperCase();
+    gameDialog({ title:'👁 組隊房間（4人連結碼）', ok:'加入房間', cancel:'只建房', input:true,
+      msg:`你的房間碼：${code}\n全隊確認等級/戰力/越級風險後出發（原型單人，房間碼先行）\n輸入朋友房間碼加入，或取消只建房：`,
+      onOk:(join)=>toast(join?`已輸入房間碼 ${join.toUpperCase()}（連線後端待接）`:`房間已建：${code}`,'#9ce3ff'),
+      onCancel:()=>toast(`房間已建：${code}`,'#9ce3ff') });};
   document.getElementById('btnMenuToggle').onclick=()=>document.getElementById('bcBar').classList.toggle('open');
   document.getElementById('bcBar').addEventListener('click',e=>{if(e.target.closest('.menu-btn'))document.getElementById('bcBar').classList.remove('open');});
   document.getElementById('btnParty').onclick=party; document.getElementById('btnEye').onclick=party;
@@ -1707,10 +1816,18 @@
     mCanvas.style.width=miniBig?bw+'px':''; mCanvas.style.height=miniBig?Math.round(bw*0.636)+'px':'';
     toast(miniBig?'小地圖放大（NPC名稱顯示，點圖縮小）':'小地圖縮小'); }
   document.getElementById('btnMiniZoom').onclick=()=>{ miniZoom = miniZoom===1?1.8 : miniZoom===1.8?2.8 : 1; toast('小地圖縮放 x'+miniZoom); };
-  document.getElementById('btnFull').onclick=async()=>{try{await document.documentElement.requestFullscreen(); if(screen.orientation?.lock)await screen.orientation.lock('landscape');}catch(e){toast('全螢幕需瀏覽器允許','#ff8787');}};
+  document.getElementById('btnFull').onclick=goLandscapeFullscreen;
+  document.getElementById('btnRotateFull').onclick=goLandscapeFullscreen;
+  document.getElementById('dialogOk').onclick=()=>closeDialog(true);
+  document.getElementById('dialogCancel').onclick=()=>closeDialog(false);
+  document.addEventListener('fullscreenchange',()=>{ resize(); lockLandscape(); });
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) lockLandscape(); });
+  window.addEventListener('orientationchange',()=>{ setTimeout(()=>{ resize(); lockLandscape(); },120); });
 
   window.onload = () => { resize(); if (!loadSlot(0)) newHero('暮色行者','knight','2h'); enterMap('citadel'); requestAnimationFrame(loop);
-    if (new URLSearchParams(location.search).has('autotest')) { newHero('三合一測試','mage','2h'); profile.level=35; profile.subClass='priest'; profile.evo.counts['雷']=45; profile.evo.adapt['雷']=2; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); profile.stage=25;profile.stageLv=25;profile.unlockedStage=100; enterMap(new URLSearchParams(location.search).get('autotest')==='village'?'citadel':'crypt'); state='playing'; player.inv=9999; player.hp=99999; if(new URLSearchParams(location.search).get('autotest')!=='village')for(let i=0;i<6;i++) castAtk(); updateHud(); } };
+    if (new URLSearchParams(location.search).has('autotest')) { newHero('三合一測試','mage','2h'); profile.level=35; profile.subClass='priest'; profile.evo.counts['雷']=45; profile.evo.adapt['雷']=2; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); profile.stage=25;profile.stageLv=25;profile.unlockedStage=100; enterMap(new URLSearchParams(location.search).get('autotest')==='village'?'citadel':'crypt'); state='playing'; player.inv=9999; player.hp=99999; if(new URLSearchParams(location.search).get('autotest')!=='village')for(let i=0;i<6;i++) castAtk();
+    if(new URLSearchParams(location.search).get('autotest')==='boss'){ const zb=enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss'); if(zb){ zb.hp=1; dmgEnemy(zb,99999999,true); } }
+    updateHud(); } };
 })();
 </script>
 </body>
