@@ -303,8 +303,10 @@
     .tr-hud { top:6px; right:6px; }
     .minimap-card { padding:3px; border-radius:8px; }
     .minimap-title { font-size:8.5px; gap:5px; padding:0 2px 2px; }
-    #minimapCanvas { width:118px; height:75px; }
-    #btnMenuToggle { display:block; top:104px; right:8px; width:34px; height:34px; font-size:15px; }
+    #minimapCanvas { width:84px; height:54px; }
+    .minimap-title .diff-badge, #btnMiniZoom { display:none; }
+    .minimap-title { max-width:90px; } .minimap-title span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #btnMenuToggle { display:block; top:86px; right:8px; width:34px; height:34px; font-size:15px; }
     .bc-bar { display:none; bottom:8px; max-width:72vw; flex-wrap:wrap; justify-content:center; }
     .bc-bar.open { display:flex; }
     .menu-btn { font-size:10px; padding:5px 7px; }
@@ -1334,7 +1336,7 @@
     mCtx.strokeStyle='#5caeff';mCtx.lineWidth=1.6;mCtx.beginPath();mCtx.arc(mx(player.x),my(player.y),miniBig?8:5.4,0,Math.PI*2);mCtx.stroke();
     mCtx.strokeStyle='#3c3227';mCtx.strokeRect(1,1,mw-2,mh-2);
     mCtx.font='800 8px sans-serif';mCtx.textAlign='left';mCtx.fillStyle='rgba(255,227,148,0.9)';
-    mCtx.fillText('x'+miniZoom+' 點圖縮放',4,mh-4);
+    mCtx.fillText(miniBig?'點圖縮小':'點圖放大',4,mh-4);
   }
 
   function updateHud() {
@@ -1697,13 +1699,14 @@
   document.getElementById('btnMenuToggle').onclick=()=>document.getElementById('bcBar').classList.toggle('open');
   document.getElementById('bcBar').addEventListener('click',e=>{if(e.target.closest('.menu-btn'))document.getElementById('bcBar').classList.remove('open');});
   document.getElementById('btnParty').onclick=party; document.getElementById('btnEye').onclick=party;
-  mCanvas.onclick=()=>{ miniZoom = miniZoom===1?1.8 : miniZoom===1.8?2.8 : 1; toast('小地圖縮放 x'+miniZoom); };
+  mCanvas.onclick=()=>toggleMiniBig();
   mCanvas.onwheel=e=>{ e.preventDefault(); miniZoom=Math.max(1,Math.min(3.2,Math.round((miniZoom+(e.deltaY<0?0.4:-0.4))*10)/10)); };
-  document.getElementById('btnMiniZoom').onclick=()=>{ miniBig=!miniBig;
+  function toggleMiniBig(){ miniBig=!miniBig;
     const bw=Math.min(264,Math.round(vw*0.44));
     mCanvas.width=miniBig?bw*2:132; mCanvas.height=miniBig?Math.round(bw*0.636)*2:84;
     mCanvas.style.width=miniBig?bw+'px':''; mCanvas.style.height=miniBig?Math.round(bw*0.636)+'px':'';
-    toast(miniBig?'小地圖放大（NPC名稱顯示）':'小地圖縮小'); };
+    toast(miniBig?'小地圖放大（NPC名稱顯示，點圖縮小）':'小地圖縮小'); }
+  document.getElementById('btnMiniZoom').onclick=()=>{ miniZoom = miniZoom===1?1.8 : miniZoom===1.8?2.8 : 1; toast('小地圖縮放 x'+miniZoom); };
   document.getElementById('btnFull').onclick=async()=>{try{await document.documentElement.requestFullscreen(); if(screen.orientation?.lock)await screen.orientation.lock('landscape');}catch(e){toast('全螢幕需瀏覽器允許','#ff8787');}};
 
   window.onload = () => { resize(); if (!loadSlot(0)) newHero('暮色行者','knight','2h'); enterMap('citadel'); requestAnimationFrame(loop);
