@@ -1,6 +1,6 @@
 {
   "baseUrl": "",
-  "comment": "全真3D Mixamo GLB（base64文字版）:四職業五態+怪物四款",
+  "comment": "英雄Mixamo GLB + 怪物KayKit骷髏GLB（base64文字版）",
   "heroes": {
     "knight_2h": {
       "url": "heroes/knight_2h.glb.b64",
@@ -60,81 +60,95 @@
   },
   "enemies": {
     "minion": {
-      "url": "enemies/minion.glb.b64",
-      "targetHeight": 2.35,
+      "url": "enemies/skel_minion.glb.b64",
+      "targetHeight": 1.65,
       "rotationY": 0,
+      "scaleY": 1.42,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
         "attack": "Attack",
         "death": "Death"
-      }
+      },
+      "scaleXZ": 0.84
     },
     "brute": {
-      "url": "enemies/brute.glb.b64",
-      "targetHeight": 3.15,
+      "url": "enemies/skel_warrior.glb.b64",
+      "targetHeight": 2.1,
       "rotationY": 0,
+      "scaleY": 1.42,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
         "attack": "Attack",
         "death": "Death"
-      }
+      },
+      "scaleXZ": 0.84
     },
     "mage": {
-      "url": "enemies/emage.glb.b64",
-      "targetHeight": 2.75,
+      "url": "enemies/skel_mage.glb.b64",
+      "targetHeight": 1.9,
       "rotationY": 0,
+      "scaleY": 1.42,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
-        "attack": "Cast",
+        "attack": "Attack",
         "death": "Death"
-      }
+      },
+      "scaleXZ": 0.84
     },
     "elite": {
-      "url": "enemies/demon.glb.b64",
-      "targetHeight": 3.45,
+      "url": "enemies/skel_elite.glb.b64",
+      "targetHeight": 2.45,
       "rotationY": 0,
+      "scaleY": 1.42,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
         "attack": "Attack",
         "death": "Death"
-      }
+      },
+      "scaleXZ": 0.84
     },
     "miniBoss": {
-      "url": "enemies/brute.glb.b64",
-      "targetHeight": 3.85,
+      "url": "enemies/skel_warrior.glb.b64",
+      "targetHeight": 2.65,
       "rotationY": 0,
+      "scaleY": 1.42,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
         "attack": "Attack",
         "death": "Death"
-      }
+      },
+      "scaleXZ": 0.84
     },
     "zoneBoss": {
-      "url": "enemies/demon.glb.b64",
-      "targetHeight": 4.45,
+      "url": "enemies/skel_elite.glb.b64",
+      "targetHeight": 3.1,
       "rotationY": 0,
+      "scaleY": 1.42,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
         "attack": "Attack",
         "death": "Death"
-      }
+      },
+      "scaleXZ": 0.84
     },
     "majorBoss": {
-      "url": "enemies/demon.glb.b64",
-      "targetHeight": 5.05,
+      "url": "enemies/skel_elite.glb.b64",
+      "targetHeight": 3.6,
       "rotationY": 0,
+      "scaleY": 1.42,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
         "attack": "Attack",
         "death": "Death"
-      }
+      },
+      "scaleXZ": 0.84
     }
   }
 }
