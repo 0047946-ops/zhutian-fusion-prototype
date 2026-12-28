@@ -556,7 +556,7 @@
   function getDensity(){ return DENSITIES.find(d=>d.id===profile.density)||DENSITIES[1]; }
   function diffUnlocked(id){ const i=DIFFS.findIndex(d=>d.id===id); if(i<=0) return true; return (profile.clearedDiffs||[]).includes(DIFFS[i-1].id); }
   function ensureProfile(){ profile.clearedDiffs=profile.clearedDiffs||[]; profile.density=profile.density||'mid'; profile.subClass=profile.subClass||null; profile.evo=profile.evo||{counts:{},adapt:{}}; if(!diffUnlocked(profile.diff)) profile.diff='normal';
-    profile.stage=profile.stage||1; profile.stageLv=profile.stageLv||profile.stage; profile.unlockedStage=profile.unlockedStage||1; profile.clearedStages=profile.clearedStages||[]; profile.worldline=profile.worldline||{}; profile.towerBest=profile.towerBest||{};
+    profile.xpNext=xpNextFor(profile.level||1); profile.stage=profile.stage||1; profile.stageLv=profile.stageLv||profile.stage; profile.unlockedStage=profile.unlockedStage||1; profile.clearedStages=profile.clearedStages||[]; profile.worldline=profile.worldline||{}; profile.towerBest=profile.towerBest||{};
     profile.equipped=profile.equipped||{}; if(profile.equipped.ring&&!profile.equipped.ring1){profile.equipped.ring1=profile.equipped.ring; delete profile.equipped.ring;}
     (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); }
   const MAPS = [
@@ -598,19 +598,19 @@
   ];
   const RANK_CFG = {
     minion:   { label:'小怪', hp:1.0,  dmg:1.0,  xp:1.0,  sz:100, col:'#d8d8d8' },
-    brute:    { label:'大怪', hp:2.2,  dmg:1.35, xp:2.0,  sz:124, col:'#ffaa5c' },
-    mage:     { label:'增益法師', hp:1.4, dmg:1.1, xp:2.0, sz:112, col:'#c97aff' },
-    elite:    { label:'精英王', hp:4.2, dmg:1.6, xp:4.5, sz:136, col:'#ffe25c' },
-    miniBoss: { label:'小王', hp:8.0,  dmg:1.9,  xp:8.0,  sz:162, col:'#ff8844' },
-    zoneBoss: { label:'區王', hp:15.0, dmg:2.3,  xp:15.0, sz:196, col:'#ff4d4d' },
-    majorBoss:{ label:'大王', hp:24.0, dmg:2.7,  xp:26.0, sz:224, col:'#ff2ec4' }
+    brute:    { label:'大怪', hp:2.2,  dmg:1.35, xp:1.6,  sz:124, col:'#ffaa5c' },
+    mage:     { label:'增益法師', hp:1.4, dmg:1.1, xp:1.6, sz:112, col:'#c97aff' },
+    elite:    { label:'精英王', hp:4.2, dmg:1.6, xp:3.0, sz:136, col:'#ffe25c' },
+    miniBoss: { label:'小王', hp:8.0,  dmg:1.9,  xp:5.0,  sz:162, col:'#ff8844' },
+    zoneBoss: { label:'區王', hp:15.0, dmg:2.3,  xp:8.0, sz:196, col:'#ff4d4d' },
+    majorBoss:{ label:'大王', hp:24.0, dmg:2.7,  xp:12.0, sz:224, col:'#ff2ec4' }
   };
 
   let nextId = 1, slotIdx = 0, npcTab = 'shop', selectedBagIdx = -1, state = 'menu';
   let pendingClass = 'knight', pendingStance = '2h', activeRiftTier = 0;
 
   let profile = {
-    name:'暮色行者', classId:'knight', stance:'2h', level:1, xp:0, xpNext:100,
+    name:'暮色行者', classId:'knight', stance:'2h', level:1, xp:0, xpNext:151,
     diff:'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map:'citadel', gold:600, souls:4, shards:6, talentPts:1,
     equipped:{}, bag:[], stash:[],
     gems:{ chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
@@ -700,6 +700,12 @@
     return { rawDmg, maxHp, maxShield, critC: Math.min(0.95, (crit)/100), critPct: Math.round(Math.min(95, crit)), critMult: ts.has('l2') ? 2.1 : 1.75, leech, chain, split, atkSpd, spd, dmgRed, manaMult, power };
   }
 
+  // 經驗曲線：多項式需求（與怪物線性經驗匹配，殺怪數/級緩慢上升）；低等怪衰減、越級封頂懲罰
+  function xpNextFor(lv){ return Math.round(90 + 55*lv + 6*lv*lv); }
+  function xpLevelFactor(diff){ // diff=怪Lv-玩家Lv
+    if(diff>=0){ const t=[1,1.15,1.3,1.45,1.55,1.6]; return diff<=5 ? t[diff] : Math.max(0.25, 1.6-(diff-5)*0.15); }
+    return diff===-1?0.8 : diff===-2?0.6 : diff===-3?0.4 : diff===-4?0.18 : diff===-5?0.08 : 0.02;
+  }
   let lastElastic = 1.0;
   function calcElastic(rank = 'minion') {
     const d = getDiff(profile.diff), s = getStats(), m = getMap(profile.map);
@@ -711,7 +717,8 @@
     const r = RANK_CFG[rank] || RANK_CFG.minion;
     const baseHp = (220 + mapMidLv * 24) * d.hpM;
     const baseDmg = (18 + mapMidLv * 2.2) * d.dmgM;
-    const baseXp = (22 + mapMidLv * 3.5) * d.xpM;
+    const effXpLv = Math.min(mapMidLv, profile.level + 5); // 越級經驗封頂：怪再高也只算玩家+5級
+    const baseXp = (10 + effXpLv * 2.2) * d.xpM;
     return {
       factor, hp: Math.round(baseHp * r.hp * factor),
       dmg: Math.round(baseDmg * r.dmg * (0.85 + (factor - 0.85) * 0.72)),
@@ -731,7 +738,7 @@
   function newHero(name, cid, stance) {
     profile = {
       name: (name||'').trim() || '暮色行者', classId: cid, stance: stance||'2h',
-      level: 1, xp: 0, xpNext: 100, diff: 'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map: 'citadel',
+      level: 1, xp: 0, xpNext: 151, diff: 'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map: 'citadel',
       gold: 600, souls: 4, shards: 6, talentPts: 1,
       equipped: { weapon:makeItem('weapon',0,1), offhand:makeItem('offhand',0,1), helm:makeItem('helm',0,1), armor:makeItem('armor',0,1), gloves:makeItem('gloves',0,1), belt:makeItem('belt',0,1), boots:makeItem('boots',0,1), amulet:makeItem('amulet',1,1), ring1:makeItem('ring1',1,1), ring2:makeItem('ring2',0,1), earring1:makeItem('earring1',0,1), earring2:makeItem('earring2',0,1) }, stage:1, stageLv:1, unlockedStage:1, clearedStages:[], worldline:{}, towerBest:{},
       bag: [makeItem('weapon',2,1), makeItem('armor',1,1)], stash: [],
@@ -781,7 +788,7 @@
     const nm = rank==='mage' ? m.m.mage : m.m[rank==='miniBoss'?'mini':rank==='zoneBoss'?'zone':rank==='majorBoss'?'major':rank] || m.m.minion;
     enemies.push({
       rank, name: nm, buffName: m.m.mageBuff, x: Math.max(BOUNDS.x1, Math.min(BOUNDS.x2, x)), y: Math.max(BOUNDS.y1, Math.min(BOUNDS.y2, y)),
-      hp: sc.hp, maxHp: sc.hp, dmg: sc.dmg, xp: Math.round(sc.xp*getDensity().xp),
+      hp: sc.hp, maxHp: sc.hp, dmg: sc.dmg, xp: Math.round(sc.xp*getDensity().xp), monLv: profile.stageLv || profile.stage || 1,
       adaptEl: dominantElement(), adaptLv: adaptLevel(dominantElement()), spd: rank==='brute'?58:rank==='mage'?60:72,
       r: cfg.sz * 0.28, sz: cfg.sz, col: cfg.col, atkCd: 0.8, buffCd: 3.5, buffTimer: 0, flash: 0, phase: Math.random()*6, right: false
     });
@@ -825,10 +832,13 @@
   }
 
   function onKill(e) {
-    profile.xp += e.xp;
+    const xpGain = Math.max(1, Math.round(e.xp * xpLevelFactor((e.monLv||profile.stageLv||1) - profile.level)));
+    profile.xp += xpGain;
+    texts.push({ x:e.x+18, y:e.y-e.sz*0.58, vy:-38, txt:`+${xpGain} 經驗`, col:'#9ce3ff', sz:11, life:0.7, max:0.7 });
     while (profile.level < 100 && profile.xp >= profile.xpNext) {
-      profile.xp -= profile.xpNext; profile.level++; profile.xpNext = Math.round(100 * Math.pow(1.08, Math.min(profile.level, 80)));
+      profile.xp -= profile.xpNext; profile.level++; profile.xpNext = xpNextFor(profile.level);
       profile.talentPts++; toast(`✦ 升級至 Lv.${profile.level}！天賦點 +1`, '#ffe25c');
+      if(!profile.inTower && profile.level >= (profile.stageLv||1) + 4) setTimeout(()=>toast('此區怪物等級太低、經驗大幅衰減，建議往下一區推進','#9ce3ff'),600);
     }
     loots.push({ x:e.x, y:e.y, gold: Math.round(25 * (e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1)), bob:0 });
     const dropChance = e.rank==='zoneBoss'||e.rank==='majorBoss'||e.rank==='miniBoss' ? 1.0 : e.rank==='elite'?0.85:0.32;
