@@ -598,16 +598,16 @@
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.45;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0c0a12);
   scene.fog = new THREE.FogExp2(0x110e16, 0.025);
   const camera = new THREE.PerspectiveCamera(44, 16/9, 0.5, 115);
 
-  const hemi = new THREE.HemisphereLight(0x6373a8, 0x261a14, 0.72);
+  const hemi = new THREE.HemisphereLight(0x8fa3d9, 0x3a2a1c, 1.15);
   scene.add(hemi);
-  const moon = new THREE.DirectionalLight(0xb5c6ff, 0.95);
+  const moon = new THREE.DirectionalLight(0xcdd9ff, 1.35);
   moon.position.set(14, 26, 12); moon.castShadow = true;
   moon.shadow.mapSize.set(1024, 1024);
   const sCam = 24;
@@ -947,7 +947,7 @@
   }
 
   // ---- Runtime State ----
-  let camAngle = 0.78, camDist = 18.5, camHeight = 14.5, gTime = 0, shake = 0, hitstop = 0, lastT = 0, spawnT = 2.8;
+  let camAngle = 0.78, camDist = 13.5, camHeight = 10.5, gTime = 0, shake = 0, hitstop = 0, lastT = 0, spawnT = 2.8;
   const player = { x:0, z:6, yaw:0, moving:false, walkT:0, hp:260, sh:0, mp:240, maxMp:240, hpPot:5, mpPot:5, atkCd:0, atkT:0, atkMax:0.32, swingDir:1, dashCd:0, dashT:0, dx:0, dz:0, shCd:0, ultCd:0, whirlT:0, whirlTick:0, inv:0 };
   let enemies = [], projectiles = [], slashArcs = [], beams = [], sparks = [], loots = [], pops = [], rings = [];
   const keys = {}, joy = { on:false, id:null, dx:0, dy:0 };
@@ -1585,7 +1585,21 @@
   window.addEventListener('resize', resize);
   let rafId = null;
   function loop(t){ const dt=Math.min(0.05,(t-lastT)/1000||0.016); lastT=t; update(dt); rafId=requestAnimationFrame(loop); }
+  const _auto=new URLSearchParams(location.search).get('auto');
+  if(_auto){ const [cls,stance,map]=_auto.split('-'); setTimeout(()=>{ pendingClass=cls||'knight'; pendingStance=stance||'1h'; document.getElementById('startNewBtn').click(); if(map) enterMap(map,0); keys.KeyW=true; setTimeout(()=>{keys.KeyW=false; doAttack();},2500); },600); }
   window.addEventListener('load', ()=>{ resize(); applyBiome(MAPS[0]); if(rafId) cancelAnimationFrame(rafId); lastT=performance.now(); rafId=requestAnimationFrame(loop); });
+})();
+</script>
+<button id="fsBtn" style="position:fixed;right:10px;top:118px;z-index:9999;padding:10px 14px;border-radius:10px;border:1px solid #f0c969;background:rgba(20,16,8,.85);color:#f0c969;font-weight:800;font-size:14px;">⛶ 全螢幕</button>
+<style>html,body{width:100%;height:100dvh;margin:0;overflow:hidden}#gl{display:block;width:100dvw;height:100dvh}</style>
+<script>
+(function(){var b=document.getElementById('fsBtn');
+function go(){var el=document.documentElement;var p=el.requestFullscreen?el.requestFullscreen():null;
+ if(p&&p.catch)p.catch(function(){});
+ if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){});
+ setTimeout(function(){window.dispatchEvent(new Event('resize'));},350);}
+b.addEventListener('click',function(){if(document.fullscreenElement){document.exitFullscreen();}else{go();}});
+document.addEventListener('fullscreenchange',function(){b.textContent=document.fullscreenElement?'✕ 退出全螢幕':'⛶ 全螢幕';setTimeout(function(){window.dispatchEvent(new Event('resize'));},200);});
 })();
 </script>
 </body>

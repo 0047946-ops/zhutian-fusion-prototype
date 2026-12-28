@@ -1,9 +1,9 @@
 {
   "baseUrl": "",
-  "comment": "knight_1h 為 Mixamo Paladin 劍盾 GLB（base64 文字版，因 GitHub snapshot 只收 UTF-8；loader 自動解碼）。其餘插槽 url 留空走程式化骨架，補模型時填路徑即可。敵人已補 death 動畫對應。",
+  "comment": "全真3D Mixamo GLB（base64文字版）:四職業五態+怪物四款",
   "heroes": {
     "knight_2h": {
-      "url": "",
+      "url": "heroes/knight_2h.glb.b64",
       "targetHeight": 2.65,
       "rotationY": 0,
       "animations": {
@@ -25,7 +25,7 @@
       }
     },
     "archer": {
-      "url": "",
+      "url": "heroes/archer.glb.b64",
       "targetHeight": 2.5,
       "rotationY": 0,
       "animations": {
@@ -36,7 +36,7 @@
       }
     },
     "mage": {
-      "url": "",
+      "url": "heroes/mage.glb.b64",
       "targetHeight": 2.55,
       "rotationY": 0,
       "animations": {
@@ -47,7 +47,7 @@
       }
     },
     "priest": {
-      "url": "",
+      "url": "heroes/priest.glb.b64",
       "targetHeight": 2.55,
       "rotationY": 0,
       "animations": {
@@ -60,7 +60,7 @@
   },
   "enemies": {
     "minion": {
-      "url": "",
+      "url": "enemies/minion.glb.b64",
       "targetHeight": 2.35,
       "rotationY": 0,
       "animations": {
@@ -71,7 +71,7 @@
       }
     },
     "brute": {
-      "url": "",
+      "url": "enemies/brute.glb.b64",
       "targetHeight": 3.15,
       "rotationY": 0,
       "animations": {
@@ -82,7 +82,7 @@
       }
     },
     "mage": {
-      "url": "",
+      "url": "enemies/emage.glb.b64",
       "targetHeight": 2.75,
       "rotationY": 0,
       "animations": {
@@ -93,7 +93,7 @@
       }
     },
     "elite": {
-      "url": "",
+      "url": "enemies/demon.glb.b64",
       "targetHeight": 3.45,
       "rotationY": 0,
       "animations": {
@@ -104,7 +104,7 @@
       }
     },
     "miniBoss": {
-      "url": "",
+      "url": "enemies/brute.glb.b64",
       "targetHeight": 3.85,
       "rotationY": 0,
       "animations": {
@@ -115,7 +115,7 @@
       }
     },
     "zoneBoss": {
-      "url": "",
+      "url": "enemies/demon.glb.b64",
       "targetHeight": 4.45,
       "rotationY": 0,
       "animations": {
@@ -126,7 +126,7 @@
       }
     },
     "majorBoss": {
-      "url": "",
+      "url": "enemies/demon.glb.b64",
       "targetHeight": 5.05,
       "rotationY": 0,
       "animations": {
