@@ -4300,8 +4300,8 @@
     {id:'rift',ico:'🌌',name:'洪荒神話世界',mins:15,unlockTrips:14,unlockLv:50,mats:['riftShard','chaosCore','abyssEye'],souvenir:'🪷 青蓮子手串',desc:'特殊世界及大型任務位面・混沌初開',card:'洪荒的靈氣濃得像湯，我泡在裡面不想回家。'},
   ];
 
-  // ---- 位面全收擴充（2026-12-30）：打手群位面資料庫七大分類清單全收，共108目的地 ----
-  const FROG_CATS=['核心戰鬥位面','特殊能力及奇幻位面','科技及後勤支援位面','特殊任務及情報支援位面','特殊世界及大型任務位面','運動及競技特殊任務位面','其他特殊諸天位面'];
+  // ---- 位面全收擴充（2026-12-30）：清單149項全收＝編號116（原108＋火影8時期）＋沒編號33（世界分類22＋入口3＋諸天分類8） ----
+  const FROG_CATS=['核心戰鬥位面','特殊能力及奇幻位面','科技及後勤支援位面','特殊任務及情報支援位面','特殊世界及大型任務位面','運動及競技特殊任務位面','其他特殊諸天位面','世界分類目的地','火影時期位面','世界入口目的地','諸天分類目的地'];
   const FROG_CAT_MATS=[
     [['cat1a','🍱','熱血便當',1],['cat1b','🏋️','修煉負重環',1],['cat1c','🎖️','強者徽記',2],['cat1d','💥','戰鬥氣息結晶',2],['cat1e','🔶','位面核心碎片',3],['cat1f','🗡️','傳說武器碎片',3]],
     [['cat2a','🌿','魔法藥草',1],['cat2b','🍎','靈力果實',1],['cat2c','🔮','魔力水晶',2],['cat2d','📜','契約卷軸',2],['cat2e','✨','神器碎片',3],['cat2f','🌱','生命之樹種',3]],
@@ -4309,7 +4309,11 @@
     [['cat4a','📓','偵探筆記',1],['cat4b','🍰','日常點心',1],['cat4c','🗂️','情報檔案',2],['cat4d','🎭','偽裝道具',2],['cat4e','🧿','幸運護符',3],['cat4f','🗝️','秘密鑰匙',3]],
     [['cat5a','🪨','靈石',1],['cat5b','🌾','仙草',1],['cat5c','🐉','龍脈結晶',2],['cat5d','👑','王朝玉璽碎片',2],['cat5e','☯️','天道碎片',3],['cat5f','🌍','世界本源',3]],
     [['cat6a','🏅','冠軍獎牌',1],['cat6b','🥤','特訓飲料',1],['cat6c','👟','勝利球鞋',2],['cat6d','🏐','王牌球具',2],['cat6e','👕','傳奇球衣',3],['cat6f','🏆','冠軍獎盃',3]],
-    [['cat7a','🪙','異世界硬幣',1],['cat7b','📸','平行世界照片',1],['cat7c','🔑','異次元鑰匙',2],['cat7d','✨','多元宇宙塵埃',2],['cat7e','🌰','原創世界種子',3],['cat7f','🏺','未知文明遺物',3]]];
+    [['cat7a','🪙','異世界硬幣',1],['cat7b','📸','平行世界照片',1],['cat7c','🔑','異次元鑰匙',2],['cat7d','✨','多元宇宙塵埃',2],['cat7e','🌰','原創世界種子',3],['cat7f','🏺','未知文明遺物',3]],
+    [['cat8a','🗂️','世界分類徽記',1],['cat8b','📄','位面目錄頁',1],['cat8c','🧭','世界座標石',2],['cat8d','🔮','分類法則碎片',2],['cat8e','🌐','世界本源核',3],['cat8f','✨','萬界分類印',3]],
+    [['cat9a','🍥','忍者時代卷軸',1],['cat9b','🌿','木葉創村木片',1],['cat9c','🗿','火影岩碎石',2],['cat9d','🔥','傳承查克拉',2],['cat9e','👁️','瞳術傳承碎片',3],['cat9f','🌳','神樹時代枝',3]],
+    [['cat10a','🚪','界門木牌',1],['cat10b','🪨','入口界石',1],['cat10c','🔑','傳送鑰匙',2],['cat10d','🌀','空間座標石',2],['cat10e','🏯','宗門入口令',3],['cat10f','✨','跨界門核心',3]],
+    [['cat11a','📚','諸天分類冊',1],['cat11b','🪙','萬界通行幣',1],['cat11c','🗺️','諸天星圖',2],['cat11d','🔱','分類法則鏈',2],['cat11e','🌌','多元宇宙核心',3],['cat11f','👑','超脫分類印',3]]];
   FROG_CAT_MATS.forEach((pool,ci)=>pool.forEach(([id,ico,name,tier])=>FROG_MATS.push({id,ico,name,tier,world:FROG_CATS[ci],desc:'旅行青蛙從【'+FROG_CATS[ci]+'】帶回的特產。'})));
   const FROG_PLANES=[
 [0,'七龍珠位面','🐉','地球的武道會擂台好大，我在觀眾席吃爆米花'],
@@ -4408,7 +4412,7 @@
 [6,'異次元世界','🌀','異次元的門後面好神秘'],
 [6,'多元宇宙','🌌','多元宇宙的星星數不清'],
 [6,'其他原創世界','🌱','原創世界正在萌芽']];
-  const FROG_SOUV_SUFFIX=['紀念徽章','魔法紀念品','科技紀念品','日常紀念品','世界紀念品','冠軍紀念品','諸天紀念品'];
+  const FROG_SOUV_SUFFIX=['紀念徽章','魔法紀念品','科技紀念品','日常紀念品','世界紀念品','冠軍紀念品','諸天紀念品','世界分類紀念品','火影時期紀念品','入口紀念品','諸天分類紀念品'];
   FROG_PLANES.forEach(([ci,name,ico,flavor],i)=>{ const pool=FROG_CAT_MATS[ci], off=i%2;
     FROG_WORLDS.push({id:'plane'+i,ico,name,cat:FROG_CATS[ci],
       mins:Math.min(15,2+((i+12)%13)+(ci===4?3:0)),
@@ -4417,6 +4421,60 @@
       souvenir:ico+' '+name.replace(/位面$/,'')+FROG_SOUV_SUFFIX[ci],
       desc:FROG_CATS[ci]+'・打手群位面資料庫',card:flavor+'。'}); });
   FROG_WORLDS.slice(0,12).forEach(w=>{ if(!w.cat)w.cat=w.desc.split('・')[0]; });
+  // ---- 清單補齊41項（2026-12-30）：世界分類22＋火影時期8＋世界入口3＋諸天分類8，108+41=149目的地 ----
+  // 同名項（修仙世界等在分類/編號/括號重複出現）以（世界分類）/（諸天分類）標籤區分，明信片與紀念品各自獨立收藏。
+  const FROG_LIST_EXTRA=[
+[7,'動漫世界（世界分類）','📺','動漫世界的角色都在趕片場'],
+[7,'漫畫世界（世界分類）','📖','漫畫格子一格一格跳過去'],
+[7,'小說世界（世界分類）','📚','小說章節的翻頁聲好療癒'],
+[7,'電影世界（世界分類）','🎬','電影片場的場記板啪一聲'],
+[7,'電視劇世界（世界分類）','📡','電視劇一集接一集停不下來'],
+[7,'遊戲世界（世界分類）','🎮','遊戲世界的新手村好熱鬧'],
+[7,'武俠世界（世界分類）','⚔️','武俠世界的客棧有人比劍'],
+[7,'修仙世界（世界分類）','🏔️','修仙世界的靈氣像晨霧'],
+[7,'玄幻世界（世界分類）','🔮','玄幻世界的功法五花八門'],
+[7,'仙俠世界（世界分類）','🗡️','仙俠世界的飛劍劃過雲海'],
+[7,'洪荒神話世界（世界分類）','🌌','洪荒神話的靈氣濃得像湯'],
+[7,'西方神話世界（世界分類）','🏛️','西方神話的奧林帕斯山好高'],
+[7,'魔法世界（世界分類）','🪄','魔法世界的咒語閃閃發光'],
+[7,'科幻世界（世界分類）','🚀','科幻世界的星艦從頭上飛過'],
+[7,'歷史世界（世界分類）','🏺','歷史世界的街道像翻開史書'],
+[7,'現代世界（世界分類）','🌆','現代世界的夜燈一盞盞亮起'],
+[7,'未來世界（世界分類）','🛸','未來世界的飛行車排成光河'],
+[7,'末日世界（世界分類）','🌋','末日世界的天空壓得很低'],
+[7,'原創世界（世界分類）','🌱','原創世界還在自己長大'],
+[7,'平行世界（世界分類）','🪞','平行世界的青蛙跟我揮手'],
+[7,'多元宇宙（世界分類）','🌠','多元宇宙的星門一扇接一扇'],
+[7,'其他諸天萬界位面（世界分類）','🌀','其他諸天萬界的門後全是驚喜'],
+[8,'戰國時代千手佛間／宇智波田島時期位面','⚔️','戰國時代的族地烽火連天'],
+[8,'初代火影千手柱間時期位面','🌳','初代火影種下的樹長得好高'],
+[8,'二代火影千手扉間時期位面','💧','二代火影的水遁像瀑布'],
+[8,'三代火影猿飛日斬時期位面','🔥','三代火影的菸斗冒著煙'],
+[8,'四代火影波風水門時期位面','⚡','四代火影快得只剩金色閃光'],
+[8,'五代火影綱手時期位面','🍶','五代火影的辦公室堆滿文件'],
+[8,'六代火影旗木卡卡西時期位面','📖','六代火影在看親熱天堂'],
+[8,'七代火影漩渦鳴人時期位面','🍥','七代火影還在加班吃拉麵'],
+[9,'修仙世界入口','🚪','修仙世界入口的界門緩緩打開'],
+[9,'修仙世界玄天城入口','🏯','玄天城入口的守衛檢查令牌'],
+[9,'修仙世界青雲宗入口','☯️','青雲宗入口的雲階一眼望不到頭'],
+[10,'武俠世界（諸天分類）','🥋','武俠分類的江湖門派好多'],
+[10,'修仙世界（諸天分類）','🧘','修仙分類的洞府靈氣逼人'],
+[10,'玄幻世界（諸天分類）','🌟','玄幻分類的異火與武魂齊飛'],
+[10,'仙俠世界（諸天分類）','🌸','仙俠分類的桃花島落英繽紛'],
+[10,'洪荒神話世界、西遊世界（諸天分類）','🐒','洪荒與西遊分類裡神仙妖怪擠一桌'],
+[10,'魔法世界（諸天分類）','🔮','魔法分類的法師塔燈火通明'],
+[10,'科幻世界（諸天分類）','🤖','科幻分類的機甲排成一列'],
+[10,'其他諸天萬界（諸天分類）','♾️','其他諸天萬界分類深不見底']];
+  FROG_LIST_EXTRA.forEach(([ci,name,ico,flavor],i)=>{ const pool=FROG_CAT_MATS[ci], off=i%2;
+    const seq=ci===7?i:ci===8?i-22:ci===9?i-30:i-33;
+    FROG_WORLDS.push({id:'list'+i,ico,name,cat:FROG_CATS[ci],
+      mins:Math.min(15,ci===7?3+(seq%10):ci===8?6+seq:ci===9?8+seq*2:10+seq),
+      unlockTrips:ci===7?Math.min(42,seq*2):ci===8?18+seq*3:ci===9?24+seq*4:36+seq*4,
+      unlockLv:ci===7?Math.min(65,1+seq*3):ci===8?25+seq*5:ci===9?35+seq*8:50+seq*5,
+      mats:[pool[off][0],pool[2+off][0],pool[4+off][0]],
+      souvenir:ico+' '+name.replace(/（.*?）$/,'')+FROG_SOUV_SUFFIX[ci],
+      desc:FROG_CATS[ci]+'・清單原文「'+name.replace(/（.*?）$/,'')+'」',card:flavor+'。'}); });
+
 
   const frogWorld=id=>FROG_WORLDS.find(w=>w.id===id)||FROG_WORLDS[0];
   const FROG_FOODS=[
@@ -4436,7 +4494,7 @@
     [...(profile.bag||[]),...(profile.stash||[])].forEach(x=>{ if(x&&x.kind==='mat'&&!profile.matCodex[x.matId])profile.matCodex[x.matId]={seen:x.count||1}; });
     return f; }
   // ---- 📦 收藏盒 / 收藏圖鑑（Zhang 2026-12-30：上限提高＋收藏效果圖鑑加成）----
-  const COLLECT_BOX=[{lv:1,cap:100,gold:0,mats:0},{lv:2,cap:200,gold:8000,mats:8},{lv:3,cap:350,gold:25000,mats:18},{lv:4,cap:550,gold:60000,mats:30},{lv:5,cap:800,gold:150000,mats:50}]; // 108位面收藏擴充：紀念品324+明信片108
+  const COLLECT_BOX=[{lv:1,cap:150,gold:0,mats:0},{lv:2,cap:300,gold:8000,mats:8},{lv:3,cap:450,gold:25000,mats:18},{lv:4,cap:650,gold:60000,mats:30},{lv:5,cap:900,gold:150000,mats:50}]; // 149項收藏擴充：紀念品447+明信片149=596，滿級900留重複明信片空間
   const collectCap=()=>COLLECT_BOX[frogEnsure().boxLv-1].cap;
   const collectUsed=()=>{ const f=frogEnsure(); return f.souvenirs.length+f.postcards.length; };
   const SOUVENIR_VARIANTS=[{suffix:'',label:'普通',color:'#a9e34b'},{suffix:'・閃亮版',label:'閃亮',color:'#4dabf7'},{suffix:'・傳說版',label:'傳說',color:'#ffd43b'}];
@@ -4604,9 +4662,9 @@
     }
     if(f.state!=='travel'){
       const prepCat=f.prepCat||'all';
-      html+=`<div style="font-weight:900;color:#b2f2bb;margin-top:8px;">🗺️ 選打手群位面目的地（七大分類全收 ${FROG_WORLDS.length} 位面・越遠特產越好，旅行越久）</div>`
+      html+=`<div style="font-weight:900;color:#b2f2bb;margin-top:8px;">🗺️ 選旅行目的地（清單149項全收：編號116＋沒編號33・共${FROG_WORLDS.length}目的地・越遠特產越好，旅行越久）</div>`
         +`<div style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0;">`
-        +[['all','全部 '+FROG_WORLDS.length],...FROG_CATS.map(c=>[c,c.replace('位面','')+' '+FROG_WORLDS.filter(w=>w.cat===c).length])]
+        +[['all','全部 '+FROG_WORLDS.length],...FROG_CATS.map(c=>[c,c.replace('位面','').replace('目的地','')+' '+FROG_WORLDS.filter(w=>w.cat===c).length])]
           .map(([c,label])=>`<button type="button" class="btn-dark" data-fcat="${c}" style="font-size:11px;padding:5px 8px;${prepCat===c?'border-color:#69db7c;color:#b2f2bb;font-weight:900;':''}">${label}</button>`).join('')
         +`</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:6px;margin:6px 0;">`
         +FROG_WORLDS.filter(w=>prepCat==='all'||w.cat===prepCat).map(w=>{ const un=frogUnlocked(w),sel=f.prepDest===w.id;
@@ -4708,7 +4766,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-frogplanes-2';
+  const GAME_VERSION='2026.12.30-frog149-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4960,7 +5018,7 @@
     if(new URLSearchParams(location.search).get('autotest')==='froghome'){ const f=frogEnsure(); profile.gold=5000;
       ['gardenHoney','emberOre','voidCrystal'].forEach((id,i)=>addToBag({kind:'mat',id:nextId++,matId:id,name:matDef(id).name,count:3+i}));
       f.state='home'; f.trips=6; profile.level=25; openFrogPanel();
-      document.body.dataset.frogHomeTest=`mats=${matTotal()} destBtns=${document.querySelectorAll('[data-fdest]').length} foods=${document.querySelectorAll('[data-ffood]').length} depart=${!!document.getElementById('frogDepart')}`;
+      document.body.dataset.frogHomeTest=`mats=${matTotal()} destBtns=${document.querySelectorAll('[data-fdest]').length} worlds=${FROG_WORLDS.length} cats=${FROG_CATS.length} catCounts=${FROG_CATS.map(c=>FROG_WORLDS.filter(w=>w.cat===c).length).join('/')} souvMax=${FROG_WORLDS.length*3} matTypes=${FROG_MATS.length} collectMax=${COLLECT_BOX[4].cap} uniqNames=${new Set(FROG_WORLDS.map(w=>w.name)).size} uniqSouv=${new Set(FROG_WORLDS.map(w=>w.souvenir)).size} foods=${document.querySelectorAll('[data-ffood]').length} depart=${!!document.getElementById('frogDepart')}`;
       console.log(document.body.dataset.frogHomeTest); }
     if(new URLSearchParams(location.search).get('autotest')==='frog'){ const f=frogEnsure(); profile.gold=5000; profile.souls=10;
       f.state='travel'; f.destId='garden'; f.food='deluxe'; f.charm=true; f.departAt=Date.now()-120000; f.returnAt=Date.now()-1000; f.trips=3;
