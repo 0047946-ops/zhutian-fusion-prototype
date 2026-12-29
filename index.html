@@ -470,6 +470,7 @@
       width:clamp(58px,17dvh,72px) !important; height:clamp(58px,17dvh,72px) !important; }
     .joy-ring { width:100% !important; height:100% !important; }
     #skillBar6 { bottom:max(6px,env(safe-area-inset-bottom)) !important; }
+    #skillBar6{left:calc(50% - 72px)!important}
     .br-skills { bottom:max(6px,env(safe-area-inset-bottom)) !important; right:max(6px,env(safe-area-inset-right)) !important; }
   }
   @media (orientation:landscape) and (max-width:760px) {
@@ -494,6 +495,30 @@
   }
   @media (orientation:portrait) {
     #rotateOverlay { background:#0b090d !important; }
+  }
+
+  /* === 手遊控制優化：浮動搖桿大觸控區、按鈕即按即放 === */
+  html,body,#app{overscroll-behavior:none;-webkit-touch-callout:none}
+  .joy-zone{width:220px!important;height:220px!important;bottom:0!important;left:0!important;z-index:16!important;touch-action:none!important}
+  .joy-ring{position:absolute;width:122px!important;height:122px!important;left:42px;bottom:34px;transition:opacity .15s;pointer-events:none}
+  .joy-knob{width:56px!important;height:56px!important;left:75px;bottom:67px;will-change:transform;pointer-events:none}
+  .joy-zone.active .joy-ring{border-color:rgba(255,213,107,.9);background:rgba(20,16,18,.62)}
+  #iconRowL,#iconRowR,#iconRowB{z-index:20!important}
+  .br-skills button,#skillBar6 button,#iconRowL button,#iconRowR button,#iconRowB button{touch-action:none!important;-webkit-tap-highlight-color:transparent}
+  .br-skills button:active,#skillBar6 button:active{transform:scale(.92);filter:brightness(1.35)}
+  #skillBar6 button{min-height:44px!important}
+  @media (orientation:landscape) and (max-height:600px){
+    .joy-zone{width:min(230px,42vw)!important;height:min(230px,58dvh)!important}
+    .joy-ring{width:118px!important;height:118px!important;left:44px;bottom:30px}
+    .joy-knob{left:75px;bottom:61px}
+    #skillBar6 button{height:44px!important;min-width:52px}
+    .sk-btn.main{width:58px!important;height:58px!important}
+    .sk-btn.sub{width:46px!important;height:46px!important}
+    .sk-btn.pot{width:42px!important;height:42px!important}
+  }
+  @media (orientation:landscape) and (max-width:760px){
+    #skillBar6 button{min-width:46px;height:42px!important}
+    .sk-btn.main{width:52px!important;height:52px!important}.sk-btn.sub{width:42px!important;height:42px!important}.sk-btn.pot{width:38px!important;height:38px!important}
   }
 </style>
 </head>
@@ -1625,7 +1650,7 @@
     return {texts:texts.length,sparks:sparks.length,tint:Object.keys(tintCache).length,pool:Object.values(_pool).reduce((a,q)=>a+q.length,0)}; }
   setInterval(()=>releaseMemory(false),30000); // 每30秒定期釋放
   document.addEventListener('visibilitychange',()=>{ if(document.hidden){ releaseMemory(true); try{if(state==='playing')saveNow(true);}catch(e){} } });
-  const keys = {}, joy = { on:false, id:null, dx:0, dy:0 };
+  const keys = {}, joy = { on:false, id:null, dx:0, dy:0, ox:0, oy:0, sx:0, sy:0 }; const heldBtn={atk:false};
 
   function toast(msg, col = '#ffe394') {
     const w = document.getElementById('toastWrap');
@@ -2173,6 +2198,7 @@
       if(lt){ const ld=Math.hypot(lt.x-player.x,lt.y-player.y); if(ld>24){mx=(lt.x-player.x)/ld;my=(lt.y-player.y)/ld;}
         if(at&&Math.hypot(at.x-player.x,at.y-player.y)<215){ castAtk(); autoCastBasic(at); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
       else if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); if(ad>170){mx=(at.x-player.x)/ad;my=(at.y-player.y)/ad;} else { castAtk(); autoCastBasic(at); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } } }
+    { const tx=joy.on?joy.dx:0,ty=joy.on?joy.dy:0,k=1-Math.exp(-22*dt); joy.sx+=(tx-joy.sx)*k; joy.sy+=(ty-joy.sy)*k; if(joy.on){mx+=joy.sx-joy.dx;my+=joy.sy-joy.dy;} }
     const ml = Math.sqrt(mx*mx+my*my); if (ml > 1) { mx/=ml; my/=ml; }
     if (player.dashT > 0) { player.dashT -= dt; player.x += player.dx*660*dt; player.y += player.dy*560*dt; gainBehavior('agi',dt*7); }
     else if (ml > 0.08) {
@@ -2206,7 +2232,7 @@
       if(Math.hypot(sh.x-player.x,sh.y-(player.y-36))<34){ MONSYS.eShots.splice(i,1);
         if(player.inv<=0&&Math.random()>=s.evade)hurtPlayer(sh.src,Math.round(sh.dmg*(1-s.dmgRed)),{label:'🏹遠程 '}); continue; }
       if(sh.life<=0)MONSYS.eShots.splice(i,1); }
-    if (keys.Space) castAtk();
+    if (keys.Space||heldBtn.atk) castAtk();
 
     const ip = INTERACT_PILL;
     if (m.isSafe) {
@@ -3028,12 +3054,20 @@
     else { npcTab = t||'shop'; renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
   };
 
-  document.getElementById('btnAtk').onclick = () => { Snd.init(); castAtk(); };
-  document.getElementById('btnUlt').onclick = () => { Snd.init(); castUlt(); };
-  document.getElementById('btnDash').onclick = () => { if (player.dashCd<=0) { gainBehavior('agi',1.6); player.dashCd=1.5; player.dashT=0.2; player.inv=0.35; player.dx=Math.cos(player.angle); player.dy=Math.sin(player.angle); } };
-  document.getElementById('btnShield').onclick = () => { if (player.shCd<=0) { player.shCd=6; player.sh=getStats().maxShield; Snd.shield(); toast('🛡️ 護盾已補滿'); } };
-  document.getElementById('btnHpPot').onclick = () => { if(player.manualPotCd>0)return toast(`紅水冷卻 ${player.manualPotCd.toFixed(1)}s`,'#ff8787'); if(!drinkHpPotion(getStats(),'manual'))toast(player.hpPot>0?'生命已滿':'紅水不足','#ff8787'); updateHud(); };
-  document.getElementById('btnMpPot').onclick = () => { if(player.mpPotCd>0)return toast(`藍水冷卻 ${player.mpPotCd.toFixed(1)}s`,'#ff8787'); if(!drinkMpPotion(getStats(),'manual'))toast(player.mpPot>0?'法力已滿':'藍水不足','#ff8787'); updateHud(); };
+  const pressBtn=(id,fn,hold)=>{ const el=document.getElementById(id); if(!el)return;
+    el.addEventListener('pointerdown',e=>{ e.preventDefault(); try{el.setPointerCapture(e.pointerId)}catch(_){} if(hold)heldBtn[hold]=true; fn(); },{passive:false});
+    const end=e=>{ if(hold)heldBtn[hold]=false; };
+    el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end); el.addEventListener('lostpointercapture',end);
+    el.addEventListener('click',e=>e.preventDefault()); };
+  pressBtn('btnAtk',()=>{ Snd.init(); castAtk(); },'atk');
+  pressBtn('btnUlt',()=>{ Snd.init(); castUlt(); });
+  pressBtn('btnDash',()=>{ if (player.dashCd<=0) { gainBehavior('agi',1.6); player.dashCd=1.5; player.dashT=0.2; player.inv=0.35;
+    if(joy.on&&(joy.dx||joy.dy)){const l=Math.hypot(joy.dx,joy.dy)||1;player.dx=joy.dx/l;player.dy=joy.dy/l;}
+    else{player.dx=Math.cos(player.angle);player.dy=Math.sin(player.angle);} } });
+  pressBtn('btnShield',()=>{ if (player.shCd<=0) { player.shCd=6; player.sh=getStats().maxShield; Snd.shield(); toast('🛡️ 護盾已補滿'); } });
+  pressBtn('btnHpPot',()=>{ if(player.manualPotCd>0)return toast(`紅水冷卻 ${player.manualPotCd.toFixed(1)}s`,'#ff8787'); if(!drinkHpPotion(getStats(),'manual'))toast(player.hpPot>0?'生命已滿':'紅水不足','#ff8787'); updateHud(); });
+  pressBtn('btnMpPot',()=>{ if(player.mpPotCd>0)return toast(`藍水冷卻 ${player.mpPotCd.toFixed(1)}s`,'#ff8787'); if(!drinkMpPotion(getStats(),'manual'))toast(player.mpPot>0?'法力已滿':'藍水不足','#ff8787'); updateHud(); });
+  document.addEventListener('contextmenu',e=>{ if(state==='playing')e.preventDefault(); });
 
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
@@ -3042,17 +3076,27 @@
   });
   window.addEventListener('keyup', e => keys[e.code] = false);
 
-  const jz = document.getElementById('joyZone'), jk = document.getElementById('joyKnob');
-  const joyMove = (cx, cy) => {
-    const r = jz.getBoundingClientRect(), dx = cx-(r.left+r.width/2), dy = cy-(r.top+r.height/2);
-    const d = Math.hypot(dx,dy), cl = Math.min(30, d), a = Math.atan2(dy,dx);
-    joy.dx = (Math.cos(a)*cl)/30; joy.dy = (Math.sin(a)*cl)/30;
-    jk.style.transform = `translate(${Math.cos(a)*cl}px, ${Math.sin(a)*cl}px)`;
-  };
-  jz.addEventListener('pointerdown', e => { joy.on=true; jz.setPointerCapture(e.pointerId); joyMove(e.clientX, e.clientY); });
-  jz.addEventListener('pointermove', e => { if (joy.on) joyMove(e.clientX, e.clientY); },{passive:true});
-  const joyEnd = () => { joy.on=false; joy.dx=0; joy.dy=0; jk.style.transform='translate(0,0)'; };
-  jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd);
+  const jz = document.getElementById('joyZone'), jk = document.getElementById('joyKnob'), jr = jz.querySelector('.joy-ring');
+  const JOY_R=52, JOY_DEAD=8;
+  const joyHome=()=>{ const r=jz.getBoundingClientRect(); return {x:r.left+103,y:r.bottom-89}; };
+  const joyPaint=()=>{ const h=joyHome(),ox=joy.on?joy.ox:h.x,oy=joy.on?joy.oy:h.y;
+    jr.style.transform=`translate(${ox-h.x}px,${oy-h.y}px)`;
+    jk.style.transform=`translate(${ox-h.x+joy.dx*40}px,${oy-h.y+joy.dy*40}px)`; };
+  const joyMove=(cx,cy)=>{ let dx=cx-joy.ox,dy=cy-joy.oy; const d=Math.hypot(dx,dy);
+    if(d>JOY_R){ const ex=d-JOY_R,ux=dx/d,uy=dy/d; joy.ox+=ux*ex; joy.oy+=uy*ex; dx=ux*JOY_R; dy=uy*JOY_R; } // 底座跟隨拇指
+    const dd=Math.hypot(dx,dy);
+    if(dd<=JOY_DEAD){ joy.dx=0; joy.dy=0; }
+    else{ const mag=Math.min(1,(dd-JOY_DEAD)/(JOY_R-JOY_DEAD)), curve=Math.pow(mag,0.82); // 死區+類比曲線：輕推慢走、推滿全速
+      joy.dx=dx/dd*curve; joy.dy=dy/dd*curve; }
+    joyPaint(); };
+  jz.addEventListener('pointerdown',e=>{ if(joy.on)return; e.preventDefault(); // 浮動搖桿：左下大區任意落點為中心
+    joy.on=true; joy.id=e.pointerId; joy.ox=e.clientX; joy.oy=e.clientY; joy.dx=0; joy.dy=0;
+    try{jz.setPointerCapture(e.pointerId)}catch(_){} jz.classList.add('active'); joyPaint(); },{passive:false});
+  jz.addEventListener('pointermove',e=>{ if(joy.on&&e.pointerId===joy.id){ e.preventDefault(); joyMove(e.clientX,e.clientY); } },{passive:false});
+  const joyEnd=e=>{ if(e&&joy.id!==null&&e.pointerId!==joy.id)return;
+    joy.on=false; joy.id=null; joy.dx=0; joy.dy=0; jz.classList.remove('active'); joyPaint(); };
+  jz.addEventListener('pointerup',joyEnd); jz.addEventListener('pointercancel',joyEnd); jz.addEventListener('lostpointercapture',joyEnd);
+  window.addEventListener('blur',()=>{ joyEnd(); heldBtn.atk=false; });
 
   const _conn=navigator.connection||{}; const LOW_DEVICE=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=2||_conn.saveData||/2g/.test(_conn.effectiveType||'');
   perfCore.maxDpr = LOW_DEVICE?1.25:1.5; perfCore.particleScale = LOW_DEVICE?0.55:1; // 低階/省流量：DPR 上限＋粒子減量
@@ -3443,9 +3487,10 @@
       bar.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:8px;z-index:15;display:flex;gap:5px';
       document.getElementById('app').appendChild(bar); }
     const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,s=sysEnsure(),now=performance.now()/1000;
-    bar.innerHTML=cls.skills.map((sk,i)=>{const cd=Math.max(0,(s.skillCd[sk.id]||0)-now),on=skillEnabled(sk);
-      return `<button type="button" data-basic="${i}" title="${sk.name} ${sk.desc}${on?'':'（未勾選不能釋放）'}" style="border:1px solid ${!on?'#7a3b3b':cd>0?'#555':'#69db7c'};cursor:pointer;opacity:${!on?.4:cd>0?.45:1};filter:${on?'none':'grayscale(1)'}">${on?'☑':'☐'}${sk.ico}${sk.name.slice(0,2)}<div>${!on?'未勾選':cd>0?'冷卻'+cd.toFixed(0):'技能'+(i+1)}</div></button>`;}).join('');
-    bar.querySelectorAll('[data-basic]').forEach(b=>b.onclick=()=>castBasic(+b.dataset.basic));
+    const _sig=profile.classId+'|'+cls.skills.map(sk=>(skillEnabled(sk)?1:0)+':'+Math.ceil(Math.max(0,(s.skillCd[sk.id]||0)-now))).join(',');
+    if(bar._sig!==_sig){ bar._sig=_sig; bar.innerHTML=cls.skills.map((sk,i)=>{const cd=Math.max(0,(s.skillCd[sk.id]||0)-now),on=skillEnabled(sk);
+      return `<button type="button" data-basic="${i}" title="${sk.name} ${sk.desc}${on?'':'（未勾選不能釋放）'}" style="border:1px solid ${!on?'#7a3b3b':cd>0?'#555':'#69db7c'};cursor:pointer;opacity:${!on?.4:cd>0?.45:1};filter:${on?'none':'grayscale(1)'}">${on?'☑':'☐'}${sk.ico}${sk.name.slice(0,2)}<div>${!on?'未勾選':cd>0?'冷卻'+cd.toFixed(0):'技能'+(i+1)}</div></button>`;}).join(''); }
+    if(!bar._bound){ bar._bound=true; bar.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-basic]'); if(!b)return; e.preventDefault(); castBasic(+b.dataset.basic); },{passive:false}); bar.addEventListener('click',e=>e.preventDefault()); }
     bar.style.display=document.body.classList.contains('login-mode')?'none':'flex'; }
   setInterval(()=>{ if(state==='playing')renderSkillBar(); },600);
   document.addEventListener('keydown',e=>{ const n=parseInt(e.key); if(n>=1&&n<=6&&state==='playing'&&!isPanelOpen())castBasic(n-1); });
@@ -3673,7 +3718,7 @@
   // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
   // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
   // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-monster-all-1';
+  const GAME_VERSION='2026.12.29-controls-1';
   SYS.version=GAME_VERSION;
   function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
   function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
