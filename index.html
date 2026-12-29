@@ -870,7 +870,7 @@
   </div>
 
   <!-- TRI-PANEL ANIMA UI: Left NPC | Center Gear & Stats | Right Bag -->
-  <div class="modal-bg hidden" id="triModal">
+  <div class="modal-bg hidden" id="triModal" data-tab="char">
     <div class="modal-box tri">
       <div class="modal-head">
         <h2 id="triTitle">👤 人物屬性・裝備</h2>
@@ -4226,7 +4226,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-npcpanel-sellgem-1';
+  const GAME_VERSION='2026.12.29-npcpanel-sellgem-2';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4681,7 +4681,7 @@
       console.log(document.body.dataset.hudTest); }
     const _panel=(new URLSearchParams(location.search).get('autotest')||'');
     if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
-      if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
+      if(k==='tri'){openTriTab('char');}
       else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
       else if(k==='sys'){openSysPanel();}
