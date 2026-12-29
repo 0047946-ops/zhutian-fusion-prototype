@@ -1411,8 +1411,26 @@
     if(profile.classId==='priest')return{idle:sprites.priest,walk:sprites.priest_walk,atk:sprites.priest_cast,tint:'#ffe25c'};
     if(profile.stance==='1h')return{idle:sprites.knight_shield,walk:sprites.knight_shield_walk,atk:sprites.knight_shield_slash,tint:'#ffe27a'};
     return{idle:sprites.hero,walk:sprites.hero_walk,atk:sprites.hero_slash,tint:'#5caeff'}; }
-  function spawnSparks(x,y,col,count=8){for(let i=0;i<count;i++){const a=Math.random()*6.28,sp=95+Math.random()*240;sparks.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-40,sz:2+Math.random()*2.6,col,life:.35,max:.4});} if(sparks.length>80)sparks.splice(0,sparks.length-80);}
+  function spawnSparks(x,y,col,count=8){for(let i=0;i<count;i++){const a=Math.random()*6.28,sp=95+Math.random()*240;const o=_pool.sparks.pop()||{};Object.assign(o,{x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-40,sz:2+Math.random()*2.6,col,life:.35,max:.4});sparks.push(o);} _trim(sparks,MEM_CAPS.sparks,'sparks');}
   let player = {}, enemies = [], loots = [], slashes = [], bolts = [], arrows = [], beams = [], novas = [], texts = [], fps = [];
+  // ===== 渲染/記憶體優化：物件池＋上限＋定期釋放（防長時間掛機頓卡/記憶體膨脹）=====
+  const MEM_CAPS={texts:60,sparks:120,dusts:40,ghosts:10,decals:30,slashes:40,bolts:60,arrows:80,beams:30,novas:20,loots:140};
+  const _pool={texts:[],sparks:[],dusts:[],ghosts:[],decals:[],fx:[]};
+  function _recycle(name,obj){ const q=_pool[name]; if(q&&q.length<160){ for(const k in obj)delete obj[k]; q.push(obj); } }
+  function _trim(arr,cap,name){ while(arr.length>cap){ const o=arr.shift(); if(name)_recycle(name,o); } }
+  function addText(o){ if(texts.length>=MEM_CAPS.texts)_recycle('texts',texts.shift());
+    const t=_pool.texts.pop()||{}; Object.assign(t,o); texts.push(t); return t; }
+  function releaseMemory(force){ _trim(texts,MEM_CAPS.texts,'texts'); _trim(sparks,MEM_CAPS.sparks,'sparks');
+    _trim(dusts,MEM_CAPS.dusts,'dusts'); _trim(ghosts,MEM_CAPS.ghosts,'ghosts'); _trim(decals,MEM_CAPS.decals,'decals');
+    _trim(slashes,MEM_CAPS.slashes,'fx'); _trim(bolts,MEM_CAPS.bolts,'fx'); _trim(arrows,MEM_CAPS.arrows,'fx');
+    _trim(beams,MEM_CAPS.beams,'fx'); _trim(novas,MEM_CAPS.novas,'fx');
+    // 染色快取定期釋放一半（canvas 佔記憶體大），強制時全清
+    const tk=Object.keys(tintCache); const drop=force?tk.length:Math.max(0,tk.length-16);
+    for(let i=0;i<drop;i++){ const c=tintCache[tk[i]]; if(c){c.width=0;c.height=0;} delete tintCache[tk[i]]; }
+    if(force){ for(const k in _pool)_pool[k].length=0; }
+    return {texts:texts.length,sparks:sparks.length,tint:Object.keys(tintCache).length,pool:Object.values(_pool).reduce((a,q)=>a+q.length,0)}; }
+  setInterval(()=>releaseMemory(false),30000); // 每30秒定期釋放
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden){ releaseMemory(true); try{if(state==='playing')saveNow();}catch(e){} } });
   const keys = {}, joy = { on:false, id:null, dx:0, dy:0 };
 
   function toast(msg, col = '#ffe394') {
@@ -1547,7 +1565,7 @@
   function applyPlayerDebuff(kind,src){ player.debuffs=player.debuffs||{}; const d=MON_DEBUFFS.find(x=>x.id===kind)||MON_DEBUFFS[0];
     if(kind==='manaDrain') player.mp=Math.max(0,(player.mp||0)-40);
     else player.debuffs[kind]=Math.max(player.debuffs[kind]||0,d.dur);
-    texts.push({x:player.x,y:player.y-96,vy:-36,txt:`${d.ico} ${src?src.name+'・':''}${d.name}`,col:'#ff8787',sz:12,life:0.95,max:0.95}); return d; }
+    addText({x:player.x,y:player.y-96,vy:-36,txt:`${d.ico} ${src?src.name+'・':''}${d.name}`,col:'#ff8787',sz:12,life:0.95,max:0.95}); return d; }
   function debuffOn(id){ return !!(player.debuffs&&player.debuffs[id]>0); }
 
   function enterMap(mapId, riftTier = 0) {
@@ -1588,7 +1606,7 @@
     const red = adaptRed * typedRed * elemRed * buffRed * shieldRed;
     const over=Math.max(0,(e.monLv||profile.stageLv||1)-profile.level); const overF=Math.pow(0.93,over)*(player.buffT>0?1.25:1); const _gs=getStats(); const execF=e.hp<e.maxHp*.25?1+_gs.execute:1; const _evoElite=BOSS_RANKS.includes(e.rank)?Math.max(skillEvoFx('main').eliteMult,skillEvoFx('ult').eliteMult):1; const final = Math.max(1, Math.round(amt * red * overF * execF * _evoElite));
     e.hp -= final; e.flash = 0.12; spawnSparks(e.x,e.y-36,crit?'#ffe25c':'#ffb36b',crit?12:6); if(crit||e.rank==='zoneBoss'||e.rank==='majorBoss'){zoomPunch=Math.max(zoomPunch,crit?0.022:0.012); decals.push({x:e.x,y:e.y+4,r:crit?54:78,col:'rgba(255,120,60,',life:6,max:6});}
-    texts.push({ x:e.x+(Math.random()-0.5)*22, y:e.y-e.sz*0.58, vy:-52, txt:crit?`暴 ${final}`:`${final}`, col:crit?'#ffe25c':'#fff', sz:crit?19:14, life:0.78, max:0.78 });
+    addText({ x:e.x+(Math.random()-0.5)*22, y:e.y-e.sz*0.58, vy:-52, txt:crit?`暴 ${final}`:`${final}`, col:crit?'#ffe25c':'#fff', sz:crit?19:14, life:0.78, max:0.78 });
     const s = getStats();
     if (s.leech > 0) player.hp = Math.min(s.maxHp, player.hp + Math.round(final * (s.leech/100) * 0.25));
     if (e.hp <= 0) onKill(e);
@@ -1602,7 +1620,7 @@
     const _xpBonus=xpBonusBreakdown(_st), _mf=mfBreakdown(_st);
     const _xpAdded=addXpPoints(xpPctToPoints(_xpBasePct*_xpBonus.mult)); const xpGain=_xpAdded.pct;
     if(_st.killHeal)player.hp=Math.min(_st.maxHp,player.hp+_st.maxHp*_st.killHeal); if(_st.killMana)player.mp=Math.min(_st.maxMp,player.mp+_st.killMana);
-    texts.push({ x:e.x+18, y:e.y-e.sz*0.58, vy:-38, txt:`+${xpGain}% 經驗`, col:'#9ce3ff', sz:11, life:0.7, max:0.7 });
+    addText({ x:e.x+18, y:e.y-e.sz*0.58, vy:-38, txt:`+${xpGain}% 經驗`, col:'#9ce3ff', sz:11, life:0.7, max:0.7 });
     if(_xpAdded.levels&&!profile.inTower&&profile.level>mapTopLv()) setTimeout(()=>toast('此圖怪物等級太低、經驗大幅衰減，建議往下一張練功地圖推進','#9ce3ff'),600);
     loots.push({ x:e.x, y:e.y, gold: Math.round(25 * (LADDER_RANKS.includes(e.rank)?25:e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1) * (1+_st.goldFind/100)), bob:0 });
     const dropChance = Math.min(1,(BOSS_RANKS.includes(e.rank) ? 1.0 : e.rank==='elite'?0.85:0.32)+_mf.dropChanceBonus);
@@ -1630,7 +1648,7 @@
       if(nxt) setTimeout(()=>{ if(state==='playing'&&!getMap(profile.map).isSafe&&!enemies.some(x=>LADDER_RANKS.includes(x.rank)&&x.hp>0)){ spawnEnemy(nxt,1900,520); const pool=causalState().pools[nxt];
         announce(`☯ 連戰・${RANK_CFG[nxt].label}登場！`,`陽${(+pool.yang).toFixed(1)}/陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}`,{}); updateHud(); } },900); }
     const _blueGain=LADDER_RANKS.includes(e.rank)?({dayBoss:5,weekBoss:10,monthBoss:20,yearBoss:50}[e.rank]||5):profile.inTower&&(e.rank==='zoneBoss'||e.rank==='majorBoss')?3:e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:rollBlueDrop(e.rank,_mf.total);
-    if(_blueGain){ensureProfile();profile.blueDiamonds+=_blueGain;texts.push({x:e.x,y:e.y-e.sz*0.9,vy:-44,txt:`+${_blueGain} 🔷藍鑽`,col:'#74c0fc',sz:13,life:0.9,max:0.9});}
+    if(_blueGain){ensureProfile();profile.blueDiamonds+=_blueGain;addText({x:e.x,y:e.y-e.sz*0.9,vy:-44,txt:`+${_blueGain} 🔷藍鑽`,col:'#74c0fc',sz:13,life:0.9,max:0.9});}
     saveNow();
   }
 
@@ -1656,7 +1674,7 @@
       const tx = t ? t.x : player.x + Math.cos(player.angle)*180, ty = t ? t.y : player.y + Math.sin(player.angle)*120;
       beams.push({ x:tx, y:ty, r:112+evo.rangeAdd, life:0.38, max:0.38 });
       const hl = Math.round(s.maxHp * 0.025); player.hp = Math.min(s.maxHp, player.hp + hl); // 聖光柱小補，智慧補血治療才是大補
-      texts.push({ x:player.x, y:player.y-92, vy:-44, txt:`+${hl}`, col:'#ffe394', sz:13, life:0.7, max:0.7 });
+      addText({ x:player.x, y:player.y-92, vy:-44, txt:`+${hl}`, col:'#ffe394', sz:13, life:0.7, max:0.7 });
       enemies.forEach(e => { if (Math.hypot(e.x-tx, e.y-ty) < 120+evo.rangeAdd + e.r) dmgEnemy(e, Math.round(dmgBase*0.85*(crit?s.critMult:1)), crit); });
       Snd.shield();
     } else {
@@ -1674,7 +1692,7 @@
     player.subCount=(player.subCount||0)+1;
     if(profile.level>=35&&profile.subClass&&profile.subClass!==cid&&player.subCount%4===0){
       const sub=profile.subClass, st=nearest(player.x,player.y,620);
-      texts.push({x:player.x,y:player.y-112,vy:-42,txt:`副職・${CLASSES[sub].name}`,col:'#9ce3ff',sz:13,life:0.8,max:0.8});
+      addText({x:player.x,y:player.y-112,vy:-42,txt:`副職・${CLASSES[sub].name}`,col:'#9ce3ff',sz:13,life:0.8,max:0.8});
       if(sub==='archer'){for(let i=-1;i<=1;i++){const a=player.angle+i*0.16;arrows.push({x:player.x,y:player.y-34,vx:Math.cos(a)*780,vy:Math.sin(a)*780,a,dmg:Math.round(s.rawDmg*0.55),crit,p:3,hit:new Set(),life:0.95,col:'#8dffb0'});}}
       else if(sub==='priest'){const hl=Math.round(s.maxHp*0.035);player.hp=Math.min(s.maxHp,player.hp+hl);player.sh=Math.min(s.maxShield,player.sh+Math.round(s.maxShield*0.12));beams.push({x:player.x,y:player.y,r:92,life:0.34,max:0.34});if(st)dmgEnemy(st,Math.round(s.rawDmg*0.55),crit);}
       else if(sub==='mage'){novas.push({x:player.x,y:player.y-24,r:18,maxR:190,life:0.36,max:0.36,col:'#c97aff'});enemies.forEach(e=>{if(Math.hypot(e.x-player.x,e.y-player.y)<205)dmgEnemy(e,Math.round(s.rawDmg*0.5),crit);});}
@@ -1741,7 +1759,7 @@
     if(profile.level>=50)th+=2;
     return Math.max(40,Math.min(70,Math.round(th)));
   }
-  function floatHeal(txt,col){ texts.push({x:player.x,y:player.y-104,vy:-46,txt,col:col||'#8dffb0',sz:14,life:.95,max:.95}); }
+  function floatHeal(txt,col){ addText({x:player.x,y:player.y-104,vy:-46,txt,col:col||'#8dffb0',sz:14,life:.95,max:.95}); }
   function drinkHpPotion(s,mode){
     if(player.hpPot<=0||player.hp>=s.maxHp)return false;
     const amt=potionHealAmt(s), before=player.hp;
@@ -1848,7 +1866,7 @@
     if(player.debuffs){ Object.keys(player.debuffs).forEach(k=>player.debuffs[k]=Math.max(0,player.debuffs[k]-dt));
       if(player.debuffs.poison>0 && !m.isSafe){ player._poisonT=(player._poisonT||0)+dt;
         if(player._poisonT>=1){ player._poisonT=0; const pd=Math.max(1,Math.round(s.maxHp*0.012)); player.hp=Math.max(1,player.hp-pd);
-          texts.push({x:player.x,y:player.y-74,vy:-40,txt:`☠️-${pd}`,col:'#69db7c',sz:12,life:.6,max:.6}); } } }
+          addText({x:player.x,y:player.y-74,vy:-40,txt:`☠️-${pd}`,col:'#69db7c',sz:12,life:.6,max:.6}); } } }
     if (keys.Space) castAtk();
 
     const ip = document.getElementById('interactPill');
@@ -1875,7 +1893,7 @@
       e.flash = Math.max(0, e.flash-dt); e.atkCd = Math.max(0, e.atkCd-dt); e.buffTimer = Math.max(0, e.buffTimer-dt);
       if(e.buffs)Object.keys(e.buffs).forEach(k=>e.buffs[k]=Math.max(0,e.buffs[k]-dt));
       if(e.buffs&&e.buffs.regen>0)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*0.012*dt); // 再生增益
-      if(e.poisonT>0){ e.poisonT-=dt; e._poisonTick=(e._poisonTick||0)+dt; if(e._poisonTick>=0.5){ e._poisonTick=0; const pd=Math.max(1,Math.round((e.poisonDps||0)*0.5)); e.hp-=pd; texts.push({x:e.x+14,y:e.y-e.sz*0.5,vy:-34,txt:`☠️${pd}`,col:'#69db7c',sz:11,life:.55,max:.55}); if(e.hp<=0)onKill(e); } } // 弓手毒箭持續毒傷
+      if(e.poisonT>0){ e.poisonT-=dt; e._poisonTick=(e._poisonTick||0)+dt; if(e._poisonTick>=0.5){ e._poisonTick=0; const pd=Math.max(1,Math.round((e.poisonDps||0)*0.5)); e.hp-=pd; addText({x:e.x+14,y:e.y-e.sz*0.5,vy:-34,txt:`☠️${pd}`,col:'#69db7c',sz:11,life:.55,max:.55}); if(e.hp<=0)onKill(e); } } // 弓手毒箭持續毒傷
       // 怪物增益技能：法師群體增益（攻/防/速/盾/治療/再生輪替）
       if (e.rank === 'mage') {
         e.buffCd -= dt;
@@ -1883,7 +1901,7 @@
           e.buffCd = 5.5; e._buffIdx=((e._buffIdx||0)+1)%MON_BUFFS.length;
           const bk=MON_BUFFS[e._buffIdx].id; let bn='';
           enemies.forEach(ally => { if (Math.hypot(ally.x-e.x, ally.y-e.y) < 300) bn=applyMonBuff(ally,bk).name; });
-          texts.push({ x:e.x, y:e.y-92, vy:-30, txt:`✨ ${e.buffName}・${bn}`, col:'#d896ff', sz:12, life:0.95, max:0.95 });
+          addText({ x:e.x, y:e.y-92, vy:-30, txt:`✨ ${e.buffName}・${bn}`, col:'#d896ff', sz:12, life:0.95, max:0.95 });
           Snd.buff();
         }
       }
@@ -1891,7 +1909,7 @@
       if (BOSS_RANKS.includes(e.rank)) { e.selfBuffCd=(e.selfBuffCd??6)-dt;
         if(e.selfBuffCd<=0){ e.selfBuffCd=8; e._buffIdx=((e._buffIdx||0)+1)%MON_BUFFS.length;
           const b=applyMonBuff(e,MON_BUFFS[e._buffIdx].id);
-          texts.push({x:e.x,y:e.y-e.sz-24,vy:-30,txt:`${b.ico} ${b.name}`,col:'#ffd042',sz:12,life:0.95,max:0.95}); } }
+          addText({x:e.x,y:e.y-e.sz-24,vy:-30,txt:`${b.ico} ${b.name}`,col:'#ffd042',sz:12,life:0.95,max:0.95}); } }
       // 怪物降益技能：法師/精英/王對玩家降攻破防降抗緩速中毒吸魔
       if (e.rank==='mage'||BOSS_RANKS.includes(e.rank)) { e.debuffCd=(e.debuffCd??5)-dt;
         const _pd=Math.hypot(player.x-e.x,player.y-e.y);
@@ -1903,7 +1921,7 @@
       if (d > e.r + 32) { e.x += (dx/d)*effSpd*dt; e.y += (dy/d)*effSpd*0.85*dt; e.phase += dt*7; }
       else if (e.atkCd<=0 && player.inv<=0) {
         e.atkCd = 1.15;
-        if(Math.random()<s.evade){gainBehavior('agi',2.5);texts.push({x:player.x,y:player.y-74,vy:-45,txt:'閃避',col:'#9ce3ff',sz:13,life:.6,max:.6});e.atkCd=1.15;continue;} const _defDown=debuffOn('defDown')?0.12:0, _resDown=debuffOn('resDown')?18:0;
+        if(Math.random()<s.evade){gainBehavior('agi',2.5);addText({x:player.x,y:player.y-74,vy:-45,txt:'閃避',col:'#9ce3ff',sz:13,life:.6,max:.6});e.atkCd=1.15;continue;} const _defDown=debuffOn('defDown')?0.12:0, _resDown=debuffOn('resDown')?18:0;
         const _physDef=Math.max(0,s.physDef-_defDown), _magicDef=Math.max(0,s.magicDef-_defDown), _resist=Math.max(0,s.resist-_resDown);
         // 物理/魔法/屬性減傷分段：物理吃物理防禦、魔法吃魔法防禦+抗性、混合各半
         const _physPart=(1-_physDef), _magicPart=(1-_magicDef)*(1-_resist/100);
@@ -1912,7 +1930,7 @@
         gainBehavior('vit',Math.min(4,.8+inc/220)); if(player.sh>0)gainBehavior('spi',.35); if (player.sh > 0) { const ab = Math.min(player.sh, inc); player.sh -= ab; inc -= ab; }
         if (inc > 0) {
           player.hp = Math.max(0, player.hp - inc); player.recentDmg=(player.recentDmg||0)+inc; player.lastHitDmg=inc; if(player.hp>0)smartHealTick(s);
-          texts.push({ x:player.x, y:player.y-74, vy:-45, txt:`-${inc}`, col:'#ff6b6b', sz:14, life:0.68, max:0.68 });
+          addText({ x:player.x, y:player.y-74, vy:-45, txt:`-${inc}`, col:'#ff6b6b', sz:14, life:0.68, max:0.68 });
           if (player.hp<=0) { const _lr=enemies.find(x=>LADDER_RANKS.includes(x.rank)&&x.hp>0);
           if(_lr){ const C=causalState(); const partKey=C.date+':'+_lr.rank;
             if(!C.partXp[partKey]){ C.partXp[partKey]=1; const part=addXpPct(causalBasePct(_lr.rank,profile.level||1)*(_lr.causalXpMult||1)*0.2).pct;
@@ -1950,18 +1968,19 @@
         else if (l.item) { if (profile.bag.length < BAG_CAP) { profile.bag.push(l.item); toast(`獲得 ${getRar(l.item.rarity).name}裝・${l.item.name}`, getRar(l.item.rarity).color); } else continue; }
         else if (l.potion==='hp') { player.hpPot++; toast(`🧪 紅水 +1（${player.hpPot}/${potionCap(s)}）`,'#ff8787'); }
         else if (l.potion==='mp') { player.mpPot++; toast(`🧪 藍水 +1（${player.mpPot}/${potionCap(s)}）`,'#74c0fc'); }
-        else if (l.gold) { profile.gold += l.gold; texts.push({ x:l.x, y:l.y-10, vy:-38, txt:`+${l.gold} 金`, col:'#ffe066', sz:12, life:0.65, max:0.65 }); }
+        else if (l.gold) { profile.gold += l.gold; addText({ x:l.x, y:l.y-10, vy:-38, txt:`+${l.gold} 金`, col:'#ffe066', sz:12, life:0.65, max:0.65 }); }
         else if (l.soul) { profile.souls += l.soul; toast(`+${l.soul} 靈魂石`, '#74c0fc'); }
         Snd.loot(); loots.splice(i,1); saveNow();
       }
     }
-    [slashes, bolts, beams, novas, texts, fps].forEach(arr => { for (let i=arr.length-1;i>=0;i--) { arr[i].life -= dt; if (arr[i].vy) arr[i].y += arr[i].vy*dt; if (arr[i].r!==undefined && arr[i].maxR) arr[i].r = arr[i].maxR*(1-arr[i].life/arr[i].max); if (arr[i].life<=0) arr.splice(i,1); } });
+    [[slashes,'fx'],[bolts,'fx'],[beams,'fx'],[novas,'fx'],[texts,'texts'],[fps,'fx']].forEach(([arr,pn]) => { for (let i=arr.length-1;i>=0;i--) { arr[i].life -= dt; if (arr[i].vy) arr[i].y += arr[i].vy*dt; if (arr[i].r!==undefined && arr[i].maxR) arr[i].r = arr[i].maxR*(1-arr[i].life/arr[i].max); if (arr[i].life<=0){ _recycle(pn,arr[i]); arr.splice(i,1); } } });
     zoomPunch=Math.max(0,zoomPunch-dt*0.09); ghostCd-=dt;
     if((player.dashT>0||player.whirlT>0||player.atkAnim>0.18)&&ghostCd<=0){ghostCd=0.055;const ss=getHeroSpriteSet();const sp=player.atkAnim>0?ss.atk:ss.walk;if(sp&&sp.complete)ghosts.push({x:player.x,y:player.y,right:player.right,sp,alpha:.42,life:.22,max:.22});if(ghosts.length>10)ghosts.shift();}
     if(player.moving&&Math.random()<dt*8)dusts.push({x:player.x+(Math.random()-.5)*24,y:player.y+4,vx:-player.dx*20,vy:-8,r:5,life:.7,max:.7});
-    [ghosts,decals].forEach(arr=>{for(let i=arr.length-1;i>=0;i--){arr[i].life-=dt;if(arr[i].life<=0)arr.splice(i,1);}});
-    for(let i=dusts.length-1;i>=0;i--){const d=dusts[i];d.life-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.r+=dt*14;if(d.life<=0)dusts.splice(i,1);}
-    for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=340*dt;if(p.life<=0)sparks.splice(i,1);}
+    [[ghosts,'ghosts'],[decals,'decals']].forEach(([arr,pn])=>{for(let i=arr.length-1;i>=0;i--){arr[i].life-=dt;if(arr[i].life<=0){_recycle(pn,arr[i]);arr.splice(i,1);}}});
+    _trim(dusts,MEM_CAPS.dusts,'dusts');
+    for(let i=dusts.length-1;i>=0;i--){const d=dusts[i];d.life-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.r+=dt*14;if(d.life<=0){_recycle('dusts',d);dusts.splice(i,1);}}
+    for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=340*dt;if(p.life<=0){_recycle('sparks',p);sparks.splice(i,1);}}
     embers.forEach(em=>{em.x+=(em.vx+Math.sin(gTime*1.3+em.ph)*12)*dt;em.y+=em.vy*dt;if(em.y<BOUNDS.y1-40){em.y=BOUNDS.y2+20;em.x=BOUNDS.x1+Math.random()*(BOUNDS.x2-BOUNDS.x1);}});
     updateHud();
   }
@@ -2048,6 +2067,7 @@
 
   const tintCache={};
   function tintedSprite(key,sp,filter){ const ck=key+'|'+filter; if(tintCache[ck])return tintCache[ck];
+    const _tk=Object.keys(tintCache); if(_tk.length>=24){ const c=tintCache[_tk[0]]; if(c){c.width=0;c.height=0;} delete tintCache[_tk[0]]; }
     const c=document.createElement('canvas'); c.width=sp.naturalWidth; c.height=sp.naturalHeight;
     const g=c.getContext('2d'); g.filter=filter; g.drawImage(sp,0,0); tintCache[ck]=c; return c; }
   function render() {
@@ -2177,7 +2197,7 @@
     novas.forEach(n => { ctx.save(); ctx.globalAlpha=n.life/n.max; ctx.translate(n.x,n.y); ctx.scale(1,0.48); ctx.strokeStyle=n.col; ctx.lineWidth=10; ctx.beginPath(); ctx.arc(0,0,n.r,0,Math.PI*2); ctx.stroke(); ctx.restore(); });
     // Bloom sparks/embers + parallax mist (world space)
     ctx.save();ctx.globalCompositeOperation='lighter';
-    sparks.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.sz*1.8,0,Math.PI*2);ctx.fill();});
+    sparks.forEach(p=>{if(Math.abs(p.x-player.x)>950||Math.abs(p.y-player.y)>650)return;ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.sz*1.8,0,Math.PI*2);ctx.fill();});
     const mCol=BIOME_MOTE[m.id]||'#ffe394'; embers.forEach(em=>{ctx.globalAlpha=0.28+0.3*Math.sin(gTime*2.4+em.ph);ctx.fillStyle=mCol;ctx.beginPath();ctx.arc(em.x,em.y,em.sz*1.2,0,Math.PI*2);ctx.fill();});
     ctx.restore(); ctx.globalAlpha=1;
     mistBanks.forEach(mb=>{const mx=mb.x+(player.x-ARENA_W*0.5)*-0.18,my=mb.y+Math.sin(gTime*0.4+mb.ph)*28;const mg=ctx.createRadialGradient(mx,my,10,mx,my,mb.r);mg.addColorStop(0,'rgba(195,205,225,0.06)');mg.addColorStop(1,'rgba(195,205,225,0)');ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,mb.r,0,Math.PI*2);ctx.fill();});
@@ -2204,7 +2224,7 @@
     vig.addColorStop(0,'rgba(0,0,0,0)');const hpRatio=player.hp/Math.max(1,getStats().maxHp);const lowPulse=hpRatio<0.3?(0.28+0.16*Math.sin(gTime*7)):0;
     vig.addColorStop(1,lowPulse>0?`rgba(140,12,18,${0.46+lowPulse})`:(m.isSafe?'rgba(20,30,16,0.20)':'rgba(5,4,9,0.54)'));ctx.fillStyle=vig;ctx.fillRect(0,0,vw,vh);
     ctx.save();ctx.translate(ox+sx,oy+sy);ctx.scale(scale,scale);
-    texts.forEach(t => { ctx.save(); ctx.globalAlpha=t.life/t.max; ctx.font=`900 ${t.sz}px sans-serif`; ctx.textAlign='center'; ctx.strokeStyle='#000'; ctx.lineWidth=3.5; ctx.strokeText(t.txt,t.x,t.y); ctx.fillStyle=t.col; ctx.fillText(t.txt,t.x,t.y); ctx.restore(); });
+    texts.forEach(t => { if(Math.abs(t.x-player.x)>950||Math.abs(t.y-player.y)>650)return; ctx.save(); ctx.globalAlpha=t.life/t.max; ctx.font=`900 ${t.sz}px sans-serif`; ctx.textAlign='center'; ctx.strokeStyle='#000'; ctx.lineWidth=3.5; ctx.strokeText(t.txt,t.x,t.y); ctx.fillStyle=t.col; ctx.fillText(t.txt,t.x,t.y); ctx.restore(); });
     ctx.restore();
 
     // Top-right Live Minimap（點擊縮放 x1/x1.8/x2.8，🔍 放大視窗，NPC 圖示+名稱）
@@ -2673,7 +2693,7 @@
     for(let i=0;i<14;i++)procProps.push({type:i%5===0?'stone':i%5===1?'chest':i%5===2?'barrel':'rock',x:260+rnd()*2040,y:260+rnd()*980,used:false,cd:0});
     if(!getMap(profile.map).isSafe) setTimeout(()=>toast(`程序地圖：${procRoute}（每次進入路線不同）`,'#9ce3ff'),350); }
   const _enterMapOrig=enterMap;
-  enterMap=function(mapId,riftTier=0){ if(mapId!=='citadel'&&!profile.inTower){} _enterMapOrig(mapId,riftTier); player.buffT=0; decals=[];ghosts=[];sparks=[];dusts=[];embers=Array.from({length:26},()=>({x:BOUNDS.x1+Math.random()*(BOUNDS.x2-BOUNDS.x1),y:BOUNDS.y1+Math.random()*(BOUNDS.y2-BOUNDS.y1),vx:(Math.random()-0.5)*16,vy:-10-Math.random()*22,sz:1.4+Math.random()*2.2,ph:Math.random()*6})); genProcedural();
+  enterMap=function(mapId,riftTier=0){ if(mapId!=='citadel'&&!profile.inTower){} _enterMapOrig(mapId,riftTier); player.buffT=0; decals.length=0;ghosts.length=0;sparks.length=0;dusts.length=0;releaseMemory(false);embers=Array.from({length:26},()=>({x:BOUNDS.x1+Math.random()*(BOUNDS.x2-BOUNDS.x1),y:BOUNDS.y1+Math.random()*(BOUNDS.y2-BOUNDS.y1),vx:(Math.random()-0.5)*16,vy:-10-Math.random()*22,sz:1.4+Math.random()*2.2,ph:Math.random()*6})); genProcedural();
     /* 每張練功地圖深處都有區域王（最高級），不分層 */ };
   function enterStage(map){ ensureProfile(); const base=mapBaseLv(map), top=mapTopLv(map); const over=base-profile.level; const rating=over<=0?'足夠':over<=5?'吃力':over<=10?'危險・看裝備':'極危險・會被打退';
     if((map>profile.unlockedStage && over>0) || over>5){
@@ -2847,7 +2867,7 @@
     s.skillLv[sk.id]=(s.skillLv[sk.id]||0)+1; evoGain('beh',1.2);
     const link=gemLinkFx(); const mult=sk.mult*(1+Math.min(.5,(s.skillLv[sk.id]-1)*.002))*link.mult;
     if(sk.dash){ const t=nearest(player.x,player.y,520); if(t){player.x+=(t.x-player.x)*.55;player.y+=(t.y-player.y)*.55;} }
-    if(sk.heal){ const amt=Math.round(st.maxHp*sk.heal); player.hp=Math.min(st.maxHp,player.hp+amt); texts.push({x:player.x,y:player.y-80,vy:-44,txt:`💚+${amt}`,col:'#69db7c',sz:15,life:.9,max:.9}); evoGain('spi',2); }
+    if(sk.heal){ const amt=Math.round(st.maxHp*sk.heal); player.hp=Math.min(st.maxHp,player.hp+amt); addText({x:player.x,y:player.y-80,vy:-44,txt:`💚+${amt}`,col:'#69db7c',sz:15,life:.9,max:.9}); evoGain('spi',2); }
     if(sk.cleanse&&player.debuffs)Object.keys(player.debuffs).forEach(k=>player.debuffs[k]=0);
     if(sk.buff){ player.buffT=Math.max(player.buffT||0,8); player.sh=Math.min(st.maxShield*1.3,(player.sh||0)+st.maxShield*.3); }
     if(sk.mult>0){ const targets=sk.aoe?enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<sk.aoe+link.area)
@@ -3050,7 +3070,7 @@
       const d=Math.hypot(tx-sm.x,ty-sm.y); if(d>70){sm.x+=(tx-sm.x)/d*230*.25;sm.y+=(ty-sm.y)/d*190*.25;}
       resolveWalls(sm,22);
       if(t&&d<150&&sm.cd<=0){ sm.cd=1.1; dmgEnemy(t,Math.round(getStats().rawDmg*.28*sm.pow*(1+(sysEnsure().rebirth||0)*.05)),false);
-        texts.push({x:t.x,y:t.y-70,vy:-36,txt:`${sm.ico}${sm.name}`,col:'#c5f6fa',sz:11,life:.6,max:.6}); } });
+        addText({x:t.x,y:t.y-70,vy:-36,txt:`${sm.ico}${sm.name}`,col:'#c5f6fa',sz:11,life:.6,max:.6}); } });
   },250);
   // ---- 繪製牆體/光球/召喚 + 碰撞（掛 render）----
   const _renderOrig2=render;
@@ -3186,7 +3206,7 @@
       s.birth={mode:'open',preset:SYS.birthPreset,bonus:p}; }
     saveNow(); return ok; };
   // ---- 熱更新免停服：版本檢查提示，不中斷遊戲，存檔保留 ----
-  const GAME_VERSION='2026.12.29-perf-1';
+  const GAME_VERSION='2026.12.29-mem-1';
   SYS.version=GAME_VERSION;
   function hotUpdateCheck(){ if(location.protocol==='file:')return;
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
@@ -3206,8 +3226,14 @@
   if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
   window.addEventListener('beforeunload',()=>{ try{if(state==='playing')saveNow();}catch(e){} });
 
-  window.onload = () => { resize(); purgePristineDefaultHeroes(); state='menu'; hasActiveHero=false; document.body.classList.add('login-mode'); fillClassPortraits(); requestAnimationFrame(loop);
+  window.onload = () => { if(new URLSearchParams(location.search).get('autotest')==='mem'){ /* 記憶體實測 */ }
+    resize(); purgePristineDefaultHeroes(); state='menu'; hasActiveHero=false; document.body.classList.add('login-mode'); fillClassPortraits(); requestAnimationFrame(loop);
     if (new URLSearchParams(location.search).has('autotest')) { newHero('三合一測試','mage','2h'); profile.level=35; profile.subClass='priest'; profile.evo.counts['雷']=45; profile.evo.adapt['雷']=2; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); document.body.classList.remove('login-mode'); profile.stage=7;profile.stageLv=33;profile.unlockedStage=20; enterMap(new URLSearchParams(location.search).get('autotest')==='village'?'citadel':'crypt'); state='playing'; player.inv=9999; player.hp=99999; if(new URLSearchParams(location.search).get('autotest')!=='village')for(let i=0;i<6;i++) castAtk();
+    if(new URLSearchParams(location.search).get('autotest')==='mem'){ for(let i=0;i<500;i++)addText({x:player.x,y:player.y,vy:-40,txt:'測試'+i,col:'#fff',sz:14,life:9,max:9});
+      for(let i=0;i<20;i++)spawnSparks(player.x,player.y,'#ffe25c',50);
+      const before={texts:texts.length,sparks:sparks.length}; const after=releaseMemory(false);
+      document.body.dataset.memTest=`beforeTexts=${before.texts} beforeSparks=${before.sparks} afterTexts=${after.texts} afterSparks=${after.sparks} tint=${after.tint} pool=${after.pool} caps=${MEM_CAPS.texts}/${MEM_CAPS.sparks}`;
+      console.log(document.body.dataset.memTest); }
     if(new URLSearchParams(location.search).get('autotest')==='chars'){ const bak=localStorage.getItem(SLOTS_KEY); localStorage.removeItem(SLOTS_KEY);
       slotIdx=0; newHero('甲騎士','knight','2h'); profile.level=10; profile.gold=1111; saveNow();
       slotIdx=1; newHero('乙法師','mage','2h'); profile.level=20; profile.gold=2222; saveNow();
