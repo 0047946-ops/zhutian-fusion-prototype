@@ -453,9 +453,9 @@
       <input id="charNameInp" class="inp" maxlength="12" value="" placeholder="輸入角色名稱（必填）" autocomplete="off" />
       <div class="class-grid" id="charClassGrid">
         <div class="class-card sel" data-c="knight"><img class="portrait" data-portrait="knight" alt="騎士外觀：紅披風重甲大劍"><div class="nm">⚔️ 騎士</div><div class="ds">紅披風重甲・雙手大劍/劍盾</div></div>
-        <div class="class-card" data-c="archer"><img class="portrait" data-portrait="archer" alt="弓手外觀：兜帽皮甲長弓"><div class="nm">🏹 弓手</div><div class="ds">兜帽皮甲・翠綠長弓</div></div>
+        <div class="class-card" data-c="archer"><img class="portrait" data-portrait="archer" alt="弓手外觀：兜帽皮甲長弓"><div class="nm">🏹 弓手</div><div class="ds">兜帽皮甲・翠綠長弓<br>遠程物理・毒箭暴擊閃避</div></div>
         <div class="class-card" data-c="mage"><img class="portrait" data-portrait="mage" alt="法師外觀：紫袍兜帽奧術法杖"><div class="nm">🔮 法師</div><div class="ds">紫袍兜帽・奧術法杖</div></div>
-        <div class="class-card" data-c="priest"><img class="portrait" data-portrait="priest" alt="祭司外觀：金甲聖袍釘錘"><div class="nm">✨ 祭司</div><div class="ds">金甲聖袍・聖光釘錘</div></div>
+        <div class="class-card" data-c="priest"><img class="portrait" data-portrait="priest" alt="祭司外觀：金甲聖袍釘錘"><div class="nm">✨ 祭司</div><div class="ds">金甲聖袍・聖光釘錘<br>能打能扛能補・聖光治療</div></div>
       </div>
       <div id="charStanceRow" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
         <button type="button" class="btn-dark act" data-st="2h" id="st2hBtn">⚔️ 雙手大劍 (+22% 傷)</button>
@@ -1163,9 +1163,9 @@
     mf=Math.min(120,mf);goldFind=Math.min(80,goldFind);xpGain=Math.min(50,xpGain);pickup=Math.min(180,pickup);potion=Math.min(100,potion);cdr=Math.min(.35,cdr);evade=Math.min(.35,evade);resist=Math.min(resistCap,resist);
     if (profile.classId === 'knight') {
       if (profile.stance === '2h') dmgMult += 0.22; else { shield += 600; dmgRed = 0.30; atkSpd += 0.18; }
-    } else if (profile.classId === 'archer') { spd += 52; crit += 15; split += 1; atkSpd += 0.15; }
+    } else if (profile.classId === 'archer') { spd += 62; crit += 12; split += 1; atkSpd += 0.22; evade += 0.05; } // 弓手：移速+25%・攻速高・閃避5%・遠程物理
     else if (profile.classId === 'mage') { dmgMult += 0.20; chain += 2; }
-    else if (profile.classId === 'priest') { shield += 350; hp += 320; leech += 4; }
+    else if (profile.classId === 'priest') { shield += 220; hp += 180; regen += 5; maxMp += 30; mpRegen += 4; } // 祭司：血量最高・能扛能補，治療靠聖光不靠吸血
     if (profile.level >= 35 && profile.subClass && profile.subClass !== profile.classId) {
       if (profile.subClass==='knight') { shield += 300; dmgRed = Math.max(dmgRed, 0.12); }
       else if (profile.subClass==='archer') { spd += 26; crit += 7; }
@@ -1289,6 +1289,8 @@
       talents: ['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}
     };
     profile.equipped.weapon.name = '粗鍛·' + (cid==='knight' ? (stance==='1h'?'劍盾':'大劍') : CLASSES[cid].weapon);
+    profile.equipped.offhand.name = '粗鍛·' + ({knight:'盾牌',archer:'箭袋',mage:'法器',priest:'聖典盾'}[cid]||'副手');
+    const _bw=profile.bag.find(x=>x.slot==='weapon'); if(_bw)_bw.name='備用·'+CLASSES[cid].weapon;
     nextId=Math.max(nextId,100); hasActiveHero=true; saveNow(); return true;
   }
 
@@ -1546,15 +1548,15 @@
       const n = 1 + s.split + evo.splitAdd;
       for (let i=0;i<n;i++) {
         const a = player.angle + (i - (n-1)/2) * 0.14;
-        arrows.push({ x:player.x, y:player.y-34, vx:Math.cos(a)*760, vy:Math.sin(a)*760, a, dmg:Math.round(dmgBase*(crit?s.critMult:1)), crit, p:3, hit:new Set(), life:1.0, col:'#58e37c' });
+        arrows.push({ x:player.x, y:player.y-34, vx:Math.cos(a)*760, vy:Math.sin(a)*760, a, dmg:Math.round(dmgBase*(n>1?0.62:1)*(crit?s.critMult:1)), crit, p:3, hit:new Set(), life:1.0, col:'#58e37c', poison:true }); // 分裂箭每支62%，毒箭命中上毒
       }
       Snd.slash();
     } else if (cid === 'priest') {
       const tx = t ? t.x : player.x + Math.cos(player.angle)*180, ty = t ? t.y : player.y + Math.sin(player.angle)*120;
       beams.push({ x:tx, y:ty, r:112+evo.rangeAdd, life:0.38, max:0.38 });
-      const hl = Math.round(s.maxHp * 0.05); player.hp = Math.min(s.maxHp, player.hp + hl);
+      const hl = Math.round(s.maxHp * 0.025); player.hp = Math.min(s.maxHp, player.hp + hl); // 聖光柱小補，智慧補血治療才是大補
       texts.push({ x:player.x, y:player.y-92, vy:-44, txt:`+${hl}`, col:'#ffe394', sz:13, life:0.7, max:0.7 });
-      enemies.forEach(e => { if (Math.hypot(e.x-tx, e.y-ty) < 120+evo.rangeAdd + e.r) dmgEnemy(e, Math.round(dmgBase*(crit?s.critMult:1)), crit); });
+      enemies.forEach(e => { if (Math.hypot(e.x-tx, e.y-ty) < 120+evo.rangeAdd + e.r) dmgEnemy(e, Math.round(dmgBase*0.85*(crit?s.critMult:1)), crit); });
       Snd.shield();
     } else {
       slashes.push({ x:player.x+Math.cos(player.angle)*26, y:player.y-34+Math.sin(player.angle)*14, a:player.angle, r:cid==='mage'?102:136, dir:player.swingDir, col:cid==='mage'?'#c97aff':(profile.stance==='1h'?'#ffe27a':'#5caeff'), life:0.24, max:0.24 });
@@ -1590,7 +1592,7 @@
       const n = 12 + s.split * 2;
       for (let i=0;i<n;i++) {
         const a = player.angle + (i/n)*Math.PI*2;
-        arrows.push({ x:player.x, y:player.y-34, vx:Math.cos(a)*820, vy:Math.sin(a)*820, a, dmg:Math.round(dmgBase*1.2), crit:Math.random()<s.critC, p:4, hit:new Set(), life:0.9, col:'#5effb8' });
+        arrows.push({ x:player.x, y:player.y-34, vx:Math.cos(a)*820, vy:Math.sin(a)*820, a, dmg:Math.round(dmgBase*1.2), crit:Math.random()<s.critC, p:4, hit:new Set(), life:0.9, col:'#5effb8', poison:true });
       }
       Snd.slash(); toast('🎯 萬箭齊發！', '#58e37c');
     } else if (cid === 'mage') {
@@ -1772,6 +1774,7 @@
       e.flash = Math.max(0, e.flash-dt); e.atkCd = Math.max(0, e.atkCd-dt); e.buffTimer = Math.max(0, e.buffTimer-dt);
       if(e.buffs)Object.keys(e.buffs).forEach(k=>e.buffs[k]=Math.max(0,e.buffs[k]-dt));
       if(e.buffs&&e.buffs.regen>0)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*0.012*dt); // 再生增益
+      if(e.poisonT>0){ e.poisonT-=dt; e._poisonTick=(e._poisonTick||0)+dt; if(e._poisonTick>=0.5){ e._poisonTick=0; const pd=Math.max(1,Math.round((e.poisonDps||0)*0.5)); e.hp-=pd; texts.push({x:e.x+14,y:e.y-e.sz*0.5,vy:-34,txt:`☠️${pd}`,col:'#69db7c',sz:11,life:.55,max:.55}); if(e.hp<=0)onKill(e); } } // 弓手毒箭持續毒傷
       // 怪物增益技能：法師群體增益（攻/防/速/盾/治療/再生輪替）
       if (e.rank === 'mage') {
         e.buffCd -= dt;
@@ -1824,7 +1827,7 @@
 
     for (let i=arrows.length-1; i>=0; i--) {
       const a = arrows[i]; a.x+=a.vx*dt; a.y+=a.vy*dt; a.life-=dt;
-      for (const e of enemies) { if (!a.hit.has(e) && Math.hypot(e.x-a.x,(e.y-32)-a.y)<e.r+18) { a.hit.add(e); a.p--; dmgEnemy(e, a.dmg, a.crit); if (a.p<=0) a.life=0; } }
+      for (const e of enemies) { if (!a.hit.has(e) && Math.hypot(e.x-a.x,(e.y-32)-a.y)<e.r+18) { a.hit.add(e); a.p--; dmgEnemy(e, a.dmg, a.crit); if(a.poison&&e.hp>0){ e.poisonT=3; e.poisonDps=Math.max(e.poisonDps||0,a.dmg*0.18); } if (a.p<=0) a.life=0; } }
       if (a.life<=0) arrows.splice(i,1);
     }
     for (let i=loots.length-1; i>=0; i--) {
@@ -2617,6 +2620,7 @@
       const arr=readSlots(); arr[2]=null; writeSlots(arr); const afterDel=readSlots().map(x=>x?x.name:'空').join(',');
       state='menu'; document.body.classList.add('login-mode'); openCharSelect(); document.body.dataset.charTest=`slots=${full} fifth=${fifth} a0=${a0} a1=${a1} afterDel=${afterDel} rows=${document.querySelectorAll('#slotsBody .wp-item').length}`;
       console.log(document.body.dataset.charTest); if(bak)localStorage.setItem(SLOTS_KEY,bak); else localStorage.removeItem(SLOTS_KEY); }
+    if(new URLSearchParams(location.search).get('autotest')==='classcheck'){ const out={}; ['knight','archer','mage','priest'].forEach(c=>{ profile.classId=c; profile.level=1; profile.subClass=null; profile.stance='2h'; const eq=profile.equipped; profile.equipped={}; const st=getStats(); out[c]=`dmg${st.rawDmg}/hp${st.maxHp}/sh${st.maxShield}/mp${st.maxMp}/spd${Math.round(st.spd)}/atk${st.atkSpd.toFixed(2)}/crit${st.critPct}/evade${(st.evade*100).toFixed(1)}/split${st.split}/chain${st.chain}/regen${st.regen}/type${st.dmgType}`; profile.equipped=eq; }); profile.classId='archer'; enterMap('crypt'); state='playing'; enemies=[]; spawnEnemy('minion',player.x+220,player.y); const tgt=enemies[0]; player.angle=0; player.atkCd=0; castAtk(); const arrowsN=arrows.length, arrowDmg=arrows[0]?.dmg; for(let k=0;k<40;k++)update(1/30); document.body.dataset.classTest=Object.entries(out).map(([k,v])=>k+':'+v).join(' ')+` archerArrows=${arrowsN} arrowDmg=${arrowDmg} poisonT=${(tgt.poisonT||0).toFixed(1)} poisonDps=${Math.round(tgt.poisonDps||0)} tgtHp=${Math.round(tgt.hp)}/${tgt.maxHp}`; console.log(document.body.dataset.classTest); }
     if(new URLSearchParams(location.search).get('autotest')==='xpint'){ profile.level=90; profile.xp=99.99; delete profile.xpPoints; profile.saveVer=8; ensureProfile(); const before=profile.xpPoints; profile.party={size:4,levelGap:0}; profile.xpPotions=1; document.getElementById('btnXpPotion').click(); const xb=xpBonusBreakdown({xpGain:80}); const mf=mfBreakdown({mf:200}); const added=addXpPoints(xpPctToPoints(0.03*xb.mult)); document.body.dataset.xpTest=`before=${before} after=${profile.xpPoints} level=${profile.level} xp=${profile.xp} bonus=${xb.gear}/${xb.party}/${xb.potion}/${xb.total} mf=${mf.player}/${mf.party}/${mf.total} dropBonus=${mf.dropChanceBonus} added=${added.points}`; console.log(document.body.dataset.xpTest); updateHud(); }
     if(new URLSearchParams(location.search).get('autotest')==='talent'){ profile.level=40;profile.talentPts=20;profile.gold=2000;profile.bag=normalizeStacks([...profile.bag,makeGem('memory',2,2,'memSkill')]); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='gems'){ profile.diff='hell';profile.stage=17;profile.stageLv=83;profile.souls=9;profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.map(t=>makeGem(t.cat,t.cat==='core'||t.cat==='drill'?1:2,t.id==='str'?3:2,t.id))]); GEM_TYPE_LIST.forEach(t=>recordCodex(t.cat,t.id,2,1)); profile.equipped.weapon.sockets=3; synthesizeGem('attr',2,'str'); socketGem('aura',2,'weapon',true,'auPower'); socketGem('summon',2,'weapon',false,'sumHoly'); useDrill('armor','drillDivine'); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); announce('🏆 區域王擊敗！','公告自動消失・不用按確定・保持橫版',{}); }
