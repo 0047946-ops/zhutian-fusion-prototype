@@ -1189,7 +1189,7 @@
     mage:     { label:'增益法師', hp:1.4, dmg:1.1, xp:1.6, sz:112, col:'#c97aff' },
     elite:    { label:'精英王', hp:6.0, dmg:1.9, xp:3.0, sz:136, col:'#ffe25c' },
     miniBoss: { label:'小王', hp:14.0,  dmg:2.6,  xp:5.0,  sz:162, col:'#ff8844' },
-    zoneBoss: { label:'區王', hp:34.0, dmg:3.9,  xp:8.0, sz:196, col:'#ff4d4d' },
+    zoneBoss: { label:'區王', hp:24.0, dmg:2.8,  xp:8.0, sz:196, col:'#ff4d4d' },
     majorBoss:{ label:'大王', hp:52.0, dmg:4.6,  xp:12.0, sz:224, col:'#ff2ec4' },
     dayBoss:  { label:'日王', hp:32.0, dmg:3.6,  xp:10.0, sz:210, col:'#ffd042' },
     weekBoss: { label:'週王', hp:42.0, dmg:4.0,  xp:14.0, sz:228, col:'#ffa94d' },
@@ -1492,7 +1492,7 @@
     const baseXp = LADDER_RANKS.includes(rank) ? causalBasePct(rank,profile.level||1) : regularXpPct(rank,profile.level||1,mapMidLv);
     // 王階等級縮放（Zhang 2026-12-29 抓包13級攻400打區王太容易：舊區王Lv15血9577約7秒死、打人125約5%血）
     // 精英以上非因果王血傷隨怪等級成長，後期王不被玩家攻速(0.34秒一擊)DPS碾過；因果王已有階梯倍率不疊
-    const bossLvScale = (BOSS_RANKS.includes(rank) && !LADDER_RANKS.includes(rank)) ? { hp:1+mapMidLv*0.028, dmg:1+mapMidLv*0.014 } : { hp:1, dmg:1 };
+    const bossLvScale = (BOSS_RANKS.includes(rank) && !LADDER_RANKS.includes(rank)) ? { hp:1+mapMidLv*0.018, dmg:1+mapMidLv*0.010 } : { hp:1, dmg:1 }; // 實打校準：四職業自動單吃區王全滅，血傷下修至吃力可過（2026-12-29）
     return {
       factor: el.hpF, dmgFactor: el.dmgF, ratio: el.ratio,
       hp: Math.round(baseHp * r.hp * el.hpF * bossLvScale.hp),
@@ -1776,7 +1776,7 @@
   // A案：降攻/降三防/降屬性傷害/破盾/血過半回血一次，debuff 8 tick，精神越高自動淨化率越高
   const A_PLAN={minion:{atk:.10,def:.15,elem:.15,pierce:.15,heal:.10},brute:{atk:.10,def:.15,elem:.15,pierce:.15,heal:.10},mage:{atk:.10,def:.15,elem:.15,pierce:.15,heal:.10},
     elite:{atk:.15,def:.20,elem:.20,pierce:.25,heal:.15},miniBoss:{atk:.18,def:.24,elem:.24,pierce:.30,heal:.18},
-    zoneBoss:{atk:.20,def:.26,elem:.26,pierce:.32,heal:.20},majorBoss:{atk:.22,def:.28,elem:.28,pierce:.35,heal:.22},
+    zoneBoss:{atk:.20,def:.26,elem:.26,pierce:.32,heal:.12},majorBoss:{atk:.22,def:.28,elem:.28,pierce:.35,heal:.22},
     dayBoss:{atk:.20,def:.26,elem:.26,pierce:.32,heal:.20},weekBoss:{atk:.21,def:.27,elem:.27,pierce:.34,heal:.21},
     monthBoss:{atk:.22,def:.28,elem:.28,pierce:.35,heal:.22},yearBoss:{atk:.24,def:.30,elem:.30,pierce:.38,heal:.24}};
   function aPlanFor(e){ const b=A_PLAN[e.rank]||A_PLAN.minion; if(e.variant&&e.rank!=='elite')return A_PLAN.elite; return b; }
@@ -2023,7 +2023,7 @@
     } else if (cid === 'priest') {
       const tx = t ? t.x : player.x + Math.cos(player.angle)*180, ty = t ? t.y : player.y + Math.sin(player.angle)*120;
       beams.push({ x:tx, y:ty, r:112+evo.rangeAdd, life:0.38, max:0.38 });
-      let _hitN=0; enemies.forEach(e => { if (Math.hypot(e.x-tx, e.y-ty) < 120+evo.rangeAdd + e.r){ _hitN++; dmgEnemy(e, Math.round(dmgBase*0.85*(crit?s.critMult:1)), crit); } });
+      let _hitN=0; enemies.forEach(e => { if (Math.hypot(e.x-tx, e.y-ty) < 140+evo.rangeAdd + e.r){ _hitN++; dmgEnemy(e, Math.round(dmgBase*1.0*(crit?s.critMult:1)), crit); } }); // 祭司普攻100%（實打DPS只有騎士四成，2026-12-29 上修）
       if(_hitN){ const hl = Math.round(s.maxHp * 0.006); player.hp = Math.min(s.maxHp, player.hp + hl); // 聖光柱命中小補0.6%（舊2.5%/下=7.4%/秒，區王打不死祭司，2026-12-29 下修）
         addText({ x:player.x, y:player.y-92, vy:-44, txt:`+${hl}`, col:'#ffe394', sz:13, life:0.7, max:0.7 }); }
       Snd.shield();
@@ -2154,7 +2154,7 @@
       // 緊急順序：祭司治療 -> 護盾 -> 無視自動冷卻喝藥（藥水保底）
       castPriestHeal(s,true);
       if(player.hp/s.maxHp*100<=25&&s.maxShield>0&&player.sh<s.maxShield*0.25&&player.shCd<=0){player.shCd=6;player.sh=s.maxShield;floatHeal('🛡️緊急護盾','#9ce3ff');Snd.shield();}
-      if(player.hp/s.maxHp*100<=35||(player.hp+player.sh)<=nextHit*1.15)drinkHpPotion(s,'emergency');
+      if((player.hp/s.maxHp*100<=35||(player.hp+player.sh)<=nextHit*1.15)&&player.manualPotCd<=0)drinkHpPotion(s,'emergency'); // 緊急喝藥仍受2.5秒間隔，避免瞬間喝光20瓶
       else player.healState='緊急治療拉回';
       return true;
     }
@@ -2203,7 +2203,7 @@
     if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const at=nearest(player.x,player.y,1400); const lt=nearestLoot(760,s);
       if(lt){ const ld=Math.hypot(lt.x-player.x,lt.y-player.y); if(ld>24){mx=(lt.x-player.x)/ld;my=(lt.y-player.y)/ld;}
         if(at&&Math.hypot(at.x-player.x,at.y-player.y)<215){ castAtk(); autoCastBasic(at); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
-      else if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); if(ad>170){mx=(at.x-player.x)/ad;my=(at.y-player.y)/ad;} else { castAtk(); autoCastBasic(at); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } } }
+      else if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); const keep=profile.classId==='priest'?130:profile.classId==='knight'?150:170; if(ad>keep){mx=(at.x-player.x)/ad;my=(at.y-player.y)/ad;} else { castAtk(); autoCastBasic(at); if(player.ultCd<=0&&(enemies.length>=3||BOSS_RANKS.includes(at.rank)))castUlt(); } } }
     { const tx=joy.on?joy.dx:0,ty=joy.on?joy.dy:0,k=1-Math.exp(-22*dt); joy.sx+=(tx-joy.sx)*k; joy.sy+=(ty-joy.sy)*k; if(joy.on){mx+=joy.sx-joy.dx;my+=joy.sy-joy.dy;} }
     const ml = Math.sqrt(mx*mx+my*my); if (ml > 1) { mx/=ml; my/=ml; }
     if (player.dashT > 0) { player.dashT -= dt; player.x += player.dx*660*dt; player.y += player.dy*560*dt; gainBehavior('agi',dt*7); }
@@ -2250,7 +2250,7 @@
     } else {
       ip.classList.add('hidden');
       spawnT -= dt;
-      if (spawnT <= 0 && enemies.length < getDensity().cap) {
+      if (spawnT <= 0 && enemies.length < getDensity().cap && !enemies.some(e=>e.hp>0&&['zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(e.rank)&&Math.hypot(e.x-player.x,e.y-player.y)<900)) { // 區王戰暫停環境刷怪，單吃吃力但公平
         spawnT = getDensity().spawn;
         const a = Math.random()*Math.PI*2;
         const rr = Math.random(), eco=worldEco();
@@ -3308,9 +3308,9 @@
     priest:{passive:'核心被動・生命回響：傷害累積轉治療，溢出變護盾',skills:[
       {id:'p1',ico:'✨',name:'神聖新星',cd:5,mult:1.4,aoe:190,heal:.03,desc:'範圍140%+回血3%'},
       {id:'p2',ico:'💚',name:'治療波',cd:10,mult:0,aoe:0,heal:.14,desc:'回復14%生命'},
-      {id:'p3',ico:'⚖️',name:'審判之光',cd:7,mult:2.4,aoe:120,desc:'審判240%聖光'},
+      {id:'p3',ico:'⚖️',name:'審判之光',cd:7,mult:2.8,aoe:120,desc:'審判280%聖光'},
       {id:'p4',ico:'🕊️',name:'淨化領域',cd:12,mult:.8,aoe:240,heal:.05,cleanse:1,desc:'淨化降益+回血5%'},
-      {id:'p5',ico:'🔨',name:'懲戒重錘',cd:4,mult:1.9,aoe:110,desc:'近戰190%聖痕'},
+      {id:'p5',ico:'🔨',name:'懲戒重錘',cd:4,mult:2.2,aoe:110,desc:'近戰220%聖痕'},
       {id:'p6',ico:'👼',name:'聖泉結界',cd:15,mult:0,aoe:0,heal:.10,buff:1,desc:'回血10%+護盾結界'}]}};
   function skillEnabled(sk){ const s=sysEnsure(); return s.skillOn[sk.id]!==false; }
   function castBasic(idx,source){ const s=sysEnsure(),cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,sk=cls.skills[idx]; if(!sk||state!=='playing')return false;
@@ -3724,7 +3724,7 @@
   // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
   // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
   // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-audit-1';
+  const GAME_VERSION='2026.12.29-bossfight-1';
   SYS.version=GAME_VERSION;
   function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
   function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
@@ -3981,6 +3981,25 @@
       document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); openSysPanel();
       document.body.dataset.auditTest=Object.entries(R).map(([k,v])=>k+'='+v).join(' ');
       console.log(document.body.dataset.auditTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='bossfight'){
+      const R={};
+      ['knight','archer','mage','priest'].forEach(c=>{
+        profile.classId=c; profile.level=13; profile.subClass=null; profile.diff='normal'; profile.auto=true;
+        profile.heal={on:true,pct:50,potUses:0,healUses:0,emergency:0}; profile.monPressure=0;
+        profile.stage=3; profile.unlockedStage=3; enterMap('crypt'); profile.stageLv=15; state='playing'; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden'));
+        const st=getStats(); player.hp=st.maxHp; player.sh=st.maxShield; player.mp=st.maxMp;
+        player.hpPot=20; player.mpPot=20; player.hpPotCd=0; player.manualPotCd=0; player.healCd=0; player.ultCd=0; player.atkCd=0; player.inv=0; player.debuffs={}; player.aDebuff=null;
+        enemies=[]; loots=[]; spawnEnemy('zoneBoss',player.x+160,player.y);
+        const boss=enemies[enemies.length-1]; const bossHp0=boss.maxHp,bossDmg0=boss.dmg;
+        let t=0,minHp=100; const curve=[];
+        for(let k=0;k<3600;k++){ update(1/30); t+=1/30;
+          minHp=Math.min(minHp,player.hp/getStats().maxHp*100);
+          if(k%300===299)curve.push(Math.round(boss.hp/bossHp0*100)+'%@'+Math.round(t)+'s/en'+enemies.filter(e=>e.hp>0).length); if(boss.hp<=0||player.hp<=0||state==='dead')break; }
+        const st2=getStats();
+        R[c]=`${boss.hp<=0?'勝':'敗/未殺'} ${t.toFixed(1)}秒 血${Math.max(0,Math.round(player.hp/st2.maxHp*100))}% 最低${Math.round(minHp)}% 紅水用${20-player.hpPot} 王血${bossHp0} 王傷${bossDmg0} 王剩${Math.max(0,Math.round(boss.hp/bossHp0*100))}% 曲線${curve.join(',')}`;
+      });
+      document.body.dataset.bossFightTest=Object.entries(R).map(([k,v])=>k+'='+v).join(' | ');
+      console.log(document.body.dataset.bossFightTest); }
     const _panel=(new URLSearchParams(location.search).get('autotest')||'');
     if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
       if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
