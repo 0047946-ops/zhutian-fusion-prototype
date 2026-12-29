@@ -546,6 +546,25 @@
     .modal-box.tri #npcBody{ max-height:260px!important; }
     .modal-box.tri .tri-col>.bag-grid{ flex:none; max-height:260px; }
   }
+
+  /* === 三欄/單欄重疊根治（Zhang截圖：單欄三區互相疊字） ===
+     根因：單欄時 grid 列高被容器壓縮，欄位內容溢出疊到下一欄。
+     三欄：列高鎖定容器、各欄內部捲動；單欄：列高=max-content、整體捲動，物理上不可能重疊。 */
+  .modal-box.tri{ overflow:hidden; }
+  .modal-box.tri .tri-grid{ grid-template-rows:minmax(0,1fr); align-content:stretch; }
+  .modal-box.tri .tri-col{ min-height:0; max-height:none!important; overflow:hidden; }
+  .modal-box.tri #triModal .tri-col:nth-child(2), #triModal .tri-col:nth-child(2){ overflow-y:auto; }
+  .modal-box.tri #npcBody{ flex:1 1 auto; min-height:0; max-height:none; }
+  #poeModal #gemBox{ flex:1 1 auto; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
+  #poeModal .tri-col:nth-child(2){ overflow-y:auto; }
+  @media (max-width:860px){
+    .modal-box.tri .tri-grid{ grid-template-columns:1fr!important; grid-template-rows:none; grid-auto-rows:max-content; align-content:start; }
+    .modal-box.tri .tri-col{ height:auto; max-height:none!important; overflow:visible!important; }
+    #triModal .tri-col:nth-child(2), #poeModal .tri-col:nth-child(2){ overflow:visible!important; }
+    .modal-box.tri #npcBody{ flex:none; max-height:260px!important; }
+    .modal-box.tri .tri-col>.bag-grid{ flex:none; height:260px; max-height:260px; }
+    #poeModal #gemBox{ flex:none; max-height:300px; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -3894,7 +3913,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-bagscroll-1';
+  const GAME_VERSION='2026.12.29-panel-overlap-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4246,12 +4265,29 @@
       player.inv=9999;
       document.body.dataset.mapSizeTest=rows.join(' | ');
       console.log(document.body.dataset.mapSizeTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='paneloverlap'){
+      const ov=(a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
+        return Math.max(0,Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top))>2&&Math.max(0,Math.min(x.right,y.right)-Math.max(x.left,y.left))>2;};
+      const check=(modalId)=>{ document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden'));
+        if(modalId==='triModal'){renderTri();} else {renderPoe();}
+        const m=document.getElementById(modalId); m.classList.remove('hidden');
+        const cols=[...m.querySelectorAll('.tri-col')]; let bad=0;
+        for(let i=0;i<cols.length;i++)for(let j=i+1;j<cols.length;j++)if(ov(cols[i],cols[j]))bad++;
+        const g=m.querySelector('.tri-grid');
+        return `${modalId}:cols${cols.length}/overlap${bad}/gridScroll${g.scrollHeight}>${g.clientHeight}/colH${cols.map(c=>Math.round(c.getBoundingClientRect().height)).join(',')}`; };
+      const r1=check('triModal'), r2=check('poeModal');
+      document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden'));
+      renderTri(); document.getElementById('triModal').classList.remove('hidden');
+      document.body.dataset.panelOverlapTest=`vw${innerWidth}x${innerHeight} ${r1} ${r2}`;
+      console.log(document.body.dataset.panelOverlapTest); }
     const _panel=(new URLSearchParams(location.search).get('autotest')||'');
     if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
       if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
       else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
       else if(k==='sys'){openSysPanel();}
+      else if(k==='map'){renderMapModal();document.getElementById('mapModal').classList.remove('hidden');}
+      else if(k==='rift'){renderRift();document.getElementById('riftModal').classList.remove('hidden');}
       else if(k==='menu'){document.body.classList.add('menu-open');document.getElementById('bcBar').classList.add('open');}
       else openIconPanel(k);
       document.body.dataset.panelTest=k+':'+(document.getElementById('iconBody')?.textContent||'').slice(0,80); }
