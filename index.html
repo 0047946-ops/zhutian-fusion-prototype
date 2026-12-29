@@ -757,9 +757,10 @@
     <button type="button" class="menu-btn" id="btnOpenTri">👤 人物/裝備</button>
     <button type="button" class="menu-btn" id="btnOpenPoE">💎 寶石/天賦</button>
     <button type="button" class="menu-btn" id="btnOpenMap">🌀 地圖/難度</button>
+    <button type="button" class="menu-btn" id="btnOpenSlots" style="border-color:#69db7c;color:#b2f2bb;font-weight:900">🔄 回人物選擇</button>
     <button type="button" class="menu-btn" id="btnOpenShop" style="border-color:#339af0;color:#a5d8ff">🛒 商城 🔷</button>
     <button type="button" class="menu-btn" id="btnOpenRift">🗼 練功塔</button><button type="button" class="menu-btn" id="btnHome">🏠 回城</button><button type="button" class="menu-btn" id="btnParty">👁 組隊房間</button><button type="button" class="menu-btn" id="btnFull">⛶ 全螢幕</button>
-    <button type="button" class="menu-btn" id="btnAuto">🤖 自動練功：關</button><button type="button" class="menu-btn" id="btnHeal">💚 智慧補血：50%</button><button type="button" class="menu-btn" id="btnXpPotion">✨ 經驗藥水：0</button><button type="button" class="menu-btn" id="btnOpenSlots">👤 人物選擇</button>
+    <button type="button" class="menu-btn" id="btnAuto">🤖 自動練功：關</button><button type="button" class="menu-btn" id="btnHeal">💚 智慧補血：50%</button><button type="button" class="menu-btn" id="btnXpPotion">✨ 經驗藥水：0</button>
     <button type="button" class="menu-btn" id="btnMute">🔊</button>
   </div>
 
@@ -3180,15 +3181,15 @@
       }
       box.appendChild(r);
     });
-    box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { Snd.init(); pendingDeleteSlot=-1; if(state==='playing'&&+b.dataset.l!==slotIdx) saveNow(); loadSlot(+b.dataset.l); document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('titleModal').classList.add('hidden'); document.body.classList.remove('login-mode'); enterMap(profile.map); state='playing'; toast(`👤 ${profile.name} 進入遊戲`); });
+    box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { Snd.init(); pendingDeleteSlot=-1; if(state==='playing'&&hasActiveHero&&+b.dataset.l===slotIdx){ document.getElementById('slotsModal').classList.add('hidden'); toast(`👤 繼續遊玩 ${profile.name}`); return; } if(state==='playing'&&hasActiveHero) saveNow(true); loadSlot(+b.dataset.l); document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('titleModal').classList.add('hidden'); document.body.classList.remove('login-mode'); enterMap(profile.map); state='playing'; toast(`👤 ${profile.name} 進入遊戲`); });
     box.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const i=+b.dataset.d;
       if(pendingDeleteSlot!==i){ pendingDeleteSlot=i; renderSlots(); toast('再按一次「確定刪除？」才會刪除人物','#ff8787'); return; }
       pendingDeleteSlot=-1; const a=readSlots(); const nm=a[i]?.name||''; a[i]=null; writeSlots(a);
       if(i===slotIdx && hasActiveHero){ state='menu'; hasActiveHero=false; enemies=[]; loots=[]; document.body.classList.add('login-mode'); }
       renderSlots(); toast(`🗑️ 已刪除人物 ${nm}`,'#ff8787'); });
-    box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { pendingDeleteSlot=-1; if(state==='playing'&&hasActiveHero) saveNow(); slotIdx=+b.dataset.n; document.getElementById('charNameInp').value=''; fillClassPortraits(); document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('charModal').classList.remove('hidden'); /* 不自動 focus：避免輸入法立刻彈出佔半屏；玩家點名字欄才打字，或點隨機名字免打字 */ });
+    box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { pendingDeleteSlot=-1; if(state==='playing'&&hasActiveHero) saveNow(true); slotIdx=+b.dataset.n; document.getElementById('charNameInp').value=''; fillClassPortraits(); document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('charModal').classList.remove('hidden'); /* 不自動 focus：避免輸入法立刻彈出佔半屏；玩家點名字欄才打字，或點隨機名字免打字 */ });
   }
-  function openCharSelect(){ pendingDeleteSlot=-1; renderSlots(); document.getElementById('slotsModal').classList.remove('hidden'); }
+  function openCharSelect(){ pendingDeleteSlot=-1; renderSlots(); document.getElementById('btnSlotsClose').textContent=(state==='playing'&&hasActiveHero)?'返回遊戲':'返回'; document.getElementById('slotsModal').classList.remove('hidden'); }
 
   // ---- Input Wiring ----
   document.getElementById('btnTitleNew').onclick = () => { Snd.init(); document.getElementById('titleModal').classList.add('hidden'); openCharSelect(); };
@@ -3277,7 +3278,7 @@
   document.getElementById('btnMapClose').onclick = () => document.getElementById('mapModal').classList.add('hidden');
   document.getElementById('btnOpenRift').onclick = () => { Snd.init(); renderRift(); document.getElementById('riftModal').classList.remove('hidden'); };
   document.getElementById('btnRiftClose').onclick = () => document.getElementById('riftModal').classList.add('hidden');
-  document.getElementById('btnOpenSlots').onclick = () => { if(hasActiveHero) saveNow(); openCharSelect(); };
+  document.getElementById('btnOpenSlots').onclick = () => { if(hasActiveHero) saveNow(true); openCharSelect(); };
   document.getElementById('btnMute').onclick = () => { Snd.muted=!Snd.muted; document.getElementById('btnMute').textContent = Snd.muted?'🔇':'🔊'; };
   document.getElementById('btnSwapStance').onclick = () => { profile.stance = profile.stance==='2h'?'1h':'2h'; Snd.shield(); toast(profile.stance==='1h'?'🛡️ 單手劍盾':'⚔️ 雙手大劍'); saveNow(); updateHud(); };
   document.getElementById('btnReviveHere').onclick = () => { document.getElementById('deadModal').classList.add('hidden'); const s=getStats(); player.hp=s.maxHp; player.sh=s.maxShield; player.inv=Math.max(player.inv||0,s.reviveGuard||0); state='playing'; };
@@ -4066,6 +4067,7 @@
         +row(`💚 <b>智慧補血門檻</b><br><span style="color:var(--dim)">血量低於門檻自動治療/喝藥，20%緊急保命</span>`,`<button type="button" class="btn-dark" id="setHeal">${profile.heal.on?profile.heal.pct+'%':'關閉'}</button>`)
         +row(`🔊 <b>音效</b>`,`<button type="button" class="btn-dark" id="setMute">${Snd.muted?'靜音':'開啟'}</button>`)
         +row(`⛶ <b>全螢幕橫版</b>`,`<button type="button" class="btn-dark" id="setFull">切換</button>`)
+        +row(`🔄 <b>回到人物選擇</b><br><span style="color:var(--dim)">先自動存檔目前人物，再切換 4 個人物欄（存檔分開、不串檔）</span>`,`<button type="button" class="btn-dark" id="setCharSelect" style="border-color:#69db7c;color:#b2f2bb;font-weight:900">回人物選擇</button>`)
         +row(`🔄 <b>熱更新版本</b><br><span style="color:var(--dim)">${typeof GAME_VERSION!=='undefined'?GAME_VERSION:''}・每30秒背景檢查新版，安全時機自動套用</span>`,'');
     } else if(kind==='pet'){ title='🦊 寵物 / 召喚';
       const defs=summonDefs();
@@ -4086,6 +4088,7 @@
     const sh=document.getElementById('setHeal'); if(sh)sh.onclick=()=>{ensureProfile();const seq=[40,50,60,70,0];const cur=profile.heal.on?profile.heal.pct:0;const nx=seq[(seq.indexOf(cur)+1)%seq.length];profile.heal.on=nx>0;if(nx)profile.heal.pct=nx;saveNow();updateHud();openIconPanel('settings');};
     const sm=document.getElementById('setMute'); if(sm)sm.onclick=()=>{Snd.muted=!Snd.muted;document.getElementById('btnMute').textContent=Snd.muted?'🔇':'🔊';openIconPanel('settings');};
     const sf=document.getElementById('setFull'); if(sf)sf.onclick=()=>document.getElementById('btnFull').click();
+    const sc=document.getElementById('setCharSelect'); if(sc)sc.onclick=()=>{ if(hasActiveHero)saveNow(true); m.classList.add('hidden'); if(typeof closeMenu==='function')closeMenu(); openCharSelect(); };
     const pt=document.getElementById('petToggle'); if(pt)pt.onclick=()=>{s.petOn=!s.petOn;toast(s.petOn?'🦊 小靈寵出戰':'🦊 小靈寵休息','#9ce3ff');saveNow();openIconPanel('pet');};
     const wu=document.getElementById('wingUp'); if(wu)wu.onclick=()=>{if((s.wing||0)>=3)return;if(profile.blueDiamonds<40){toast('🪽 翅膀升階需40藍鑽','#ff8787');return;}profile.blueDiamonds-=40;s.wing=(s.wing||0)+1;toast(`🪽 翅膀${s.wing}階：移速+${s.wing*2}%`,'#ffd042');saveNow();updateHud();openIconPanel('wing');};
   }
@@ -4149,7 +4152,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-ios-full-2';
+  const GAME_VERSION='2026.12.29-charselect-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4243,6 +4246,21 @@
       const arr=readSlots(); arr[2]=null; writeSlots(arr); const afterDel=readSlots().map(x=>x?x.name:'空').join(',');
       state='menu'; document.body.classList.add('login-mode'); openCharSelect(); document.body.dataset.charTest=`slots=${full} fifth=${fifth} a0=${a0} a1=${a1} afterDel=${afterDel} rows=${document.querySelectorAll('#slotsBody .wp-item').length}`;
       console.log(document.body.dataset.charTest); if(bak)localStorage.setItem(SLOTS_KEY,bak); else localStorage.removeItem(SLOTS_KEY); }
+    if(new URLSearchParams(location.search).get('autotest')==='charselect'){ const bak=localStorage.getItem(SLOTS_KEY);
+      profile.name='甲騎士'; profile.classId='knight'; profile.level=13; profile.gold=12345; slotIdx=0; hasActiveHero=true; state='playing'; saveNow(true);
+      const arr=readSlots(); arr[1]=JSON.parse(JSON.stringify(arr[0])); arr[1].name='乙祭司'; arr[1].classId='priest'; arr[1].level=9; arr[1].gold=777; writeSlots(arr);
+      document.body.classList.add('menu-open'); document.getElementById('bcBar').classList.add('open');
+      const menuBtns=[...document.querySelectorAll('#bcBar .menu-btn:not(.hidden)')]; const menuIdx=menuBtns.findIndex(b=>b.id==='btnOpenSlots'); const menuLabel=document.getElementById('btnOpenSlots').textContent.trim();
+      document.getElementById('btnOpenSlots').click(); const slotsOpen=!document.getElementById('slotsModal').classList.contains('hidden'); const closeLabel=document.getElementById('btnSlotsClose').textContent;
+      document.querySelector('[data-l="1"]').click(); const afterSwitch=profile.name+'/'+profile.level+'/'+profile.gold+'/'+slotIdx;
+      profile.gold=888; openIconPanel('settings'); const setBtn=!!document.getElementById('setCharSelect');
+      document.getElementById('setCharSelect').click(); const slotsOpen2=!document.getElementById('slotsModal').classList.contains('hidden');
+      document.querySelector('[data-l="0"]').click(); const back=profile.name+'/'+profile.level+'/'+profile.gold+'/'+slotIdx;
+      const slot1Gold=readSlots()[1].gold;
+      document.getElementById('btnOpenSlots').click(); profile.gold=13579; document.querySelector('[data-l="0"]').click(); const sameGold=profile.gold; const slotsClosed=document.getElementById('slotsModal').classList.contains('hidden');
+      document.body.dataset.charSelectTest=`menuIdx=${menuIdx}/${menuBtns.length} label=${menuLabel} slotsOpen=${slotsOpen} closeLabel=${closeLabel} afterSwitch=${afterSwitch} setBtn=${setBtn} slotsOpen2=${slotsOpen2} back=${back} slot1Gold=${slot1Gold} sameGold=${sameGold} slotsClosed=${slotsClosed} state=${state}`;
+      console.log(document.body.dataset.charSelectTest); openCharSelect();
+      if(bak)localStorage.setItem(SLOTS_KEY,bak); else localStorage.removeItem(SLOTS_KEY); }
     if(new URLSearchParams(location.search).get('autotest')==='classcheck'){ const out={}; ['knight','archer','mage','priest'].forEach(c=>{ profile.classId=c; profile.level=1; profile.subClass=null; profile.stance='2h'; const eq=profile.equipped; profile.equipped={}; const st=getStats(); out[c]=`dmg${st.rawDmg}/hp${st.maxHp}/sh${st.maxShield}/mp${st.maxMp}/spd${Math.round(st.spd)}/atk${st.atkSpd.toFixed(2)}/crit${st.critPct}/evade${(st.evade*100).toFixed(1)}/split${st.split}/chain${st.chain}/regen${st.regen}/type${st.dmgType}`; profile.equipped=eq; }); profile.classId='archer'; enterMap('crypt'); state='playing'; enemies=[]; spawnEnemy('minion',player.x+220,player.y); const tgt=enemies[0]; player.angle=0; player.atkCd=0; castAtk(); const arrowsN=arrows.length, arrowDmg=arrows[0]?.dmg; for(let k=0;k<40;k++)update(1/30); document.body.dataset.classTest=Object.entries(out).map(([k,v])=>k+':'+v).join(' ')+` archerArrows=${arrowsN} arrowDmg=${arrowDmg} poisonT=${(tgt.poisonT||0).toFixed(1)} poisonDps=${Math.round(tgt.poisonDps||0)} tgtHp=${Math.round(tgt.hp)}/${tgt.maxHp}`; console.log(document.body.dataset.classTest); }
     if(new URLSearchParams(location.search).get('autotest')==='xpint'){ profile.level=90; profile.xp=99.99; delete profile.xpPoints; profile.saveVer=8; ensureProfile(); const before=profile.xpPoints; profile.party={size:4,levelGap:0}; profile.xpPotions=1; document.getElementById('btnXpPotion').click(); const xb=xpBonusBreakdown({xpGain:80}); const mf=mfBreakdown({mf:200}); const added=addXpPoints(xpPctToPoints(0.03*xb.mult)); document.body.dataset.xpTest=`before=${before} after=${profile.xpPoints} level=${profile.level} xp=${profile.xp} bonus=${xb.gear}/${xb.party}/${xb.potion}/${xb.total} mf=${mf.player}/${mf.party}/${mf.total} dropBonus=${mf.dropChanceBonus} added=${added.points}`; console.log(document.body.dataset.xpTest); updateHud(); }
     if(new URLSearchParams(location.search).get('autotest')==='shop'){ profile.gold=5000; profile.blueDiamonds=100; profile.dailyBlueDay=''; dailyBlueCheck(); const afterDaily=profile.blueDiamonds; buyShop('memStone'); buyShop('xpPot'); buyShop('auraBlue'); renderShop(); document.getElementById('shopModal').classList.remove('hidden'); document.body.dataset.shopTest=`daily=${afterDaily} blue=${profile.blueDiamonds} gold=${profile.gold} xpPotions=${profile.xpPotions} mem=${profile.bag.some(x=>x.gemCat==='memory')} aura=${!!profile.shopOwned.auraBlue}`; console.log(document.body.dataset.shopTest); }
