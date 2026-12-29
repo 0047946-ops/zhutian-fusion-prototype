@@ -236,6 +236,13 @@
   .class-card .ico { font-size: 20px; }
   .class-card .nm { font-weight: 900; color: var(--gold-bright); margin-top: 2px; }
   .class-card .ds { font-size: 9px; color: var(--dim); margin-top: 2px; }
+  .class-card .portrait { width:100%; height:92px; object-fit:contain; display:block; filter:drop-shadow(0 6px 8px rgba(0,0,0,.65)); }
+  .class-card[data-c="mage"] { border-color:#6d4a9e; background:linear-gradient(180deg,rgba(74,42,110,.38),rgba(20,16,28,.9)); }
+  .class-card[data-c="mage"].sel { border-color:#c97aff; box-shadow:0 0 0 2px rgba(201,122,255,.45),0 0 18px rgba(150,80,255,.35); }
+  .slot-portrait { width:54px; height:58px; object-fit:contain; flex:0 0 54px; filter:drop-shadow(0 4px 6px rgba(0,0,0,.65)); }
+  .slot-empty-ico { width:54px; height:58px; flex:0 0 54px; display:flex; align-items:center; justify-content:center; font-size:28px; color:#6f6252; border:1px dashed #554638; border-radius:8px; }
+  body.login-mode .tl-hud, body.login-mode .tr-hud, body.login-mode .joy-zone, body.login-mode .br-skills,
+  body.login-mode .bc-bar, body.login-mode #btnMenuToggle, body.login-mode #interactPill, body.login-mode .boss-hud { display:none !important; }
   .inp {
     width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #6b5740;
     background: #120f14; color: #fff; font-size: 13px; font-weight: 700; margin-bottom: 6px;
@@ -352,7 +359,7 @@
   }
 </style>
 </head>
-<body>
+<body class="login-mode">
 <div id="app">
   <canvas id="gameCanvas"></canvas>
 
@@ -443,18 +450,18 @@
   <div class="modal-bg hidden" id="charModal">
     <div class="modal-box">
       <div class="modal-head"><h2>建立角色</h2><button type="button" class="btn-dark" id="btnCharBack">返回</button></div>
-      <input id="charNameInp" class="inp" maxlength="12" value="暮色行者" placeholder="輸入角色名稱" />
+      <input id="charNameInp" class="inp" maxlength="12" value="" placeholder="輸入角色名稱（必填）" autocomplete="off" />
       <div class="class-grid" id="charClassGrid">
-        <div class="class-card sel" data-c="knight"><div class="ico">⚔️</div><div class="nm">騎士</div><div class="ds">雙手大劍/劍盾・旋風斬</div></div>
-        <div class="class-card" data-c="archer"><div class="ico">🏹</div><div class="nm">弓手</div><div class="ds">穿透翠箭・萬箭齊發</div></div>
-        <div class="class-card" data-c="mage"><div class="ico">🔮</div><div class="nm">法師</div><div class="ds">奧術連鎖・雷暴新星</div></div>
-        <div class="class-card" data-c="priest"><div class="ico">✨</div><div class="nm">祭司</div><div class="ds">聖光審判・神聖制裁</div></div>
+        <div class="class-card sel" data-c="knight"><img class="portrait" data-portrait="knight" alt="騎士外觀：紅披風重甲大劍"><div class="nm">⚔️ 騎士</div><div class="ds">紅披風重甲・雙手大劍/劍盾</div></div>
+        <div class="class-card" data-c="archer"><img class="portrait" data-portrait="archer" alt="弓手外觀：兜帽皮甲長弓"><div class="nm">🏹 弓手</div><div class="ds">兜帽皮甲・翠綠長弓</div></div>
+        <div class="class-card" data-c="mage"><img class="portrait" data-portrait="mage" alt="法師外觀：紫袍兜帽奧術法杖"><div class="nm">🔮 法師</div><div class="ds">紫袍兜帽・奧術法杖</div></div>
+        <div class="class-card" data-c="priest"><img class="portrait" data-portrait="priest" alt="祭司外觀：金甲聖袍釘錘"><div class="nm">✨ 祭司</div><div class="ds">金甲聖袍・聖光釘錘</div></div>
       </div>
       <div id="charStanceRow" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
         <button type="button" class="btn-dark act" data-st="2h" id="st2hBtn">⚔️ 雙手大劍 (+22% 傷)</button>
         <button type="button" class="btn-dark" data-st="1h" id="st1hBtn">🛡️ 單手劍盾 (+600盾/-30%傷)</button>
       </div>
-      <button type="button" class="btn-gold" id="btnCreateGo">進入命令要塞</button>
+      <button type="button" class="btn-gold" id="btnCreateGo">創建人物並進入遊戲</button>
     </div>
   </div>
 
@@ -654,6 +661,10 @@
     mage:   { name:'法師', ico:'🔮', pIco:'🔮', pLbl:'奧術電', uIco:'🌩️', uLbl:'雷暴星', weapon:'法杖', element:'雷' },
     priest: { name:'祭司', ico:'✨', pIco:'✨', pLbl:'聖光柱', uIco:'✝️', uLbl:'神制裁', weapon:'釘錘', element:'聖光' }
   };
+  const CLASS_PORTRAIT = { knight:'hero', archer:'archer', mage:'mage', priest:'priest' };
+  const CLASS_LOOK = { knight:'紅披風重甲大劍', archer:'兜帽皮甲翠綠長弓', mage:'紫袍兜帽奧術法杖', priest:'金甲聖袍聖光釘錘' };
+  function classPortraitSrc(cid){ return ASSET_URIS[CLASS_PORTRAIT[cid]||'hero'] || ''; }
+  function fillClassPortraits(){ document.querySelectorAll('[data-portrait]').forEach(img=>{ img.src=classPortraitSrc(img.dataset.portrait); }); }
   const SUB_COMBOS = { knight:{archer:'疾風騎士',mage:'雷霆聖騎',priest:'聖殿騎士'}, archer:{knight:'重裝獵手',mage:'魔箭手',priest:'聖光遊俠'}, mage:{knight:'戰鬥法師',archer:'元素射手',priest:'神諭法師'}, priest:{knight:'懲戒騎士',archer:'審判射手',mage:'聖焰祭司'} };
   const DENSITIES = [ {id:'low',name:'初密度',cap:7,spawn:3.4,xp:0.9}, {id:'mid',name:'中密度',cap:11,spawn:2.6,xp:1.0}, {id:'high',name:'高密度',cap:16,spawn:1.7,xp:1.18} ];
   function getDensity(){ return DENSITIES.find(d=>d.id===profile.density)||DENSITIES[1]; }
@@ -1058,10 +1069,10 @@
   }
 
   let nextId = 1, slotIdx = 0, npcTab = 'shop', selectedBagIdx = -1, state = 'menu';
-  let pendingClass = 'knight', pendingStance = '2h', activeRiftTier = 0;
+  let pendingClass = 'knight', pendingStance = '2h', activeRiftTier = 0, hasActiveHero = false;
 
   let profile = {
-    name:'暮色行者', classId:'knight', stance:'2h', level:1, xp:0, xpNext:100, xpPoints:0, xpNextPoints:1000000, xpPotions:0, xpBoost:null, party:{size:1,levelGap:0},
+    name:'', classId:'knight', stance:'2h', level:1, xp:0, xpNext:100, xpPoints:0, xpNextPoints:1000000, xpPotions:0, xpBoost:null, party:{size:1,levelGap:0},
     diff:'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map:'citadel', gold:600, souls:4, shards:6, talentPts:1, attrPts:0, attrsAlloc:blankAttrs(), attrGrow:blankAttrs(), behavior:blankAttrs(),
     equipped:{}, bag:[], stash:[],
     gems:{ chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
@@ -1247,16 +1258,29 @@
   function readSlots() { try { const a = JSON.parse(localStorage.getItem(SLOTS_KEY)||'[]'); return Array.from({length:CHAR_SLOTS},(_,i)=>a[i]||null); } catch { return [null,null,null,null]; } }
   function writeSlots(a){ localStorage.setItem(SLOTS_KEY, JSON.stringify(Array.from({length:CHAR_SLOTS},(_,i)=>a[i]||null))); }
   function saveNow() {
+    if (!hasActiveHero) return; // 登入/選角階段不寫存檔，避免自動產生預設人物
     try { const a = readSlots(); a[slotIdx] = { ...profile, nextId, at: Date.now() }; writeSlots(a); } catch {}
+  }
+  function isPristineDefaultHero(d){
+    return !!d && d.name==='暮色行者' && (d.classId||'knight')==='knight' && (d.level||1)===1 &&
+      (d.gold??600)===600 && (d.map||'citadel')==='citadel' && !(d.clearedStages||[]).length &&
+      (d.unlockedStage||1)===1 && !d.subClass;
+  }
+  function purgePristineDefaultHeroes(){
+    const a=readSlots(); let changed=false;
+    for(let i=0;i<a.length;i++) if(isPristineDefaultHero(a[i])){ a[i]=null; changed=true; }
+    if(changed) writeSlots(a);
+    return changed;
   }
   function loadSlot(i) {
     const a = readSlots(); if (!a[i]) return false;
-    slotIdx = i; profile = JSON.parse(JSON.stringify(a[i])); delete profile.nextId; delete profile.at; ensureProfile(); nextId = Math.max(20, a[i].nextId || 20); return true;
+    slotIdx = i; profile = JSON.parse(JSON.stringify(a[i])); delete profile.nextId; delete profile.at; ensureProfile(); nextId = Math.max(20, a[i].nextId || 20); hasActiveHero = true; return true;
   }
   function newHero(name, cid, stance) {
+    if (!(name||'').trim()) return false; // 創角名必填，不預填、不自動取名
     { const a0=readSlots(); if(a0[slotIdx]){ const emp=a0.findIndex(x=>!x); if(emp<0) return false; slotIdx=emp; } }
     profile = {
-      name: (name||'').trim() || '暮色行者', classId: cid, stance: stance||'2h',
+      name: (name||'').trim(), classId: cid, stance: stance||'2h',
       level: 1, xp: 0, xpNext: 100, xpPoints:0, xpNextPoints:1000000, xpPotions:0, xpBoost:null, party:{size:1,levelGap:0}, diff: 'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map: 'citadel',
       gold: 600, souls: 4, shards: 6, talentPts: 1, attrPts:0, attrsAlloc:blankAttrs(), attrGrow:blankAttrs(), behavior:blankAttrs(),
       equipped: { weapon:makeItem('weapon',0,1), offhand:makeItem('offhand',0,1), helm:makeItem('helm',0,1), armor:makeItem('armor',0,1), gloves:makeItem('gloves',0,1), belt:makeItem('belt',0,1), boots:makeItem('boots',0,1), amulet:makeItem('amulet',1,1), ring1:makeItem('ring1',1,1), ring2:makeItem('ring2',0,1), earring1:makeItem('earring1',0,1), earring2:makeItem('earring2',0,1) }, stage:1, stageLv:3, unlockedStage:1, clearedStages:[], worldline:{}, towerBest:{},
@@ -1265,7 +1289,7 @@
       talents: ['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}
     };
     profile.equipped.weapon.name = '粗鍛·' + (cid==='knight' ? (stance==='1h'?'劍盾':'大劍') : CLASSES[cid].weapon);
-    nextId=Math.max(nextId,100); saveNow(); return true;
+    nextId=Math.max(nextId,100); hasActiveHero=true; saveNow(); return true;
   }
 
   // ---- World & Combat Entities ----
@@ -2361,34 +2385,34 @@
       if (d) {
         const last=d.at?new Date(d.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
         const sub=d.subClass?`／副${CLASSES[d.subClass]?.name||''}`:'';
-        r.innerHTML = `<div><strong>${icons[d.classId]||'👤'} 人物欄 ${i+1}：${d.name}${d.reincarnation?'（'+d.reincarnation+'轉）':''}（Lv.${d.level||1} ${CLASSES[d.classId||'knight'].name}${sub}）</strong><div style="font-size:10.5px;color:var(--dim)">${getMap(d.map).name}・${getDiff(d.diff).name}・💰${(d.gold||0).toLocaleString()}${last?'・上次 '+last:''}${state==='playing'&&i===slotIdx?'・目前人物':''}</div></div>
+        r.innerHTML = `<img class="slot-portrait" src="${classPortraitSrc(d.classId||'knight')}" alt="${CLASSES[d.classId||'knight'].name}外觀：${CLASS_LOOK[d.classId||'knight']}"><div style="flex:1"><strong>${icons[d.classId]||'👤'} 人物欄 ${i+1}：${d.name}${d.reincarnation?'（'+d.reincarnation+'轉）':''}（Lv.${d.level||1} ${CLASSES[d.classId||'knight'].name}${sub}）</strong><div style="font-size:10.5px;color:var(--dim)">${CLASS_LOOK[d.classId||'knight']}・${getMap(d.map).name}・${getDiff(d.diff).name}・💰${(d.gold||0).toLocaleString()}${last?'・上次 '+last:''}${state==='playing'&&i===slotIdx?'・目前人物':''}</div></div>
           <div style="display:flex;gap:4px;"><button type="button" class="btn-dark" data-l="${i}">進入遊戲</button><button type="button" class="btn-dark danger" data-d="${i}">${pendingDeleteSlot===i?'確定刪除？':'刪除'}</button></div>`;
       } else {
-        r.innerHTML = `<div><strong>人物欄 ${i+1}：空欄位</strong><div style="font-size:10.5px;color:var(--dim)">建立新人物</div></div><button type="button" class="btn-dark" data-n="${i}">＋ 創建人物</button>`;
+        r.innerHTML = `<div class="slot-empty-ico">＋</div><div style="flex:1"><strong>人物欄 ${i+1}：空欄位</strong><div style="font-size:10.5px;color:var(--dim)">尚未創建人物，點右邊創建</div></div><button type="button" class="btn-dark" data-n="${i}">＋ 創建人物</button>`;
       }
       box.appendChild(r);
     });
-    box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { Snd.init(); pendingDeleteSlot=-1; if(state==='playing'&&+b.dataset.l!==slotIdx) saveNow(); loadSlot(+b.dataset.l); document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('titleModal').classList.add('hidden'); enterMap(profile.map); state='playing'; toast(`👤 ${profile.name} 進入遊戲`); });
+    box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { Snd.init(); pendingDeleteSlot=-1; if(state==='playing'&&+b.dataset.l!==slotIdx) saveNow(); loadSlot(+b.dataset.l); document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('titleModal').classList.add('hidden'); document.body.classList.remove('login-mode'); enterMap(profile.map); state='playing'; toast(`👤 ${profile.name} 進入遊戲`); });
     box.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const i=+b.dataset.d;
       if(pendingDeleteSlot!==i){ pendingDeleteSlot=i; renderSlots(); toast('再按一次「確定刪除？」才會刪除人物','#ff8787'); return; }
       pendingDeleteSlot=-1; const a=readSlots(); const nm=a[i]?.name||''; a[i]=null; writeSlots(a);
-      if(state==='playing'&&i===slotIdx){ state='menu'; }
+      if(i===slotIdx && hasActiveHero){ state='menu'; hasActiveHero=false; enemies=[]; loots=[]; document.body.classList.add('login-mode'); }
       renderSlots(); toast(`🗑️ 已刪除人物 ${nm}`,'#ff8787'); });
-    box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { pendingDeleteSlot=-1; if(state==='playing') saveNow(); slotIdx=+b.dataset.n; document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('charModal').classList.remove('hidden'); });
+    box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { pendingDeleteSlot=-1; if(state==='playing'&&hasActiveHero) saveNow(); slotIdx=+b.dataset.n; document.getElementById('charNameInp').value=''; fillClassPortraits(); document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('charModal').classList.remove('hidden'); setTimeout(()=>document.getElementById('charNameInp').focus(),50); });
   }
   function openCharSelect(){ pendingDeleteSlot=-1; renderSlots(); document.getElementById('slotsModal').classList.remove('hidden'); }
 
   // ---- Input Wiring ----
   document.getElementById('btnTitleNew').onclick = () => { Snd.init(); document.getElementById('titleModal').classList.add('hidden'); openCharSelect(); };
   document.getElementById('btnCharBack').onclick = () => { document.getElementById('charModal').classList.add('hidden'); openCharSelect(); };
-  document.getElementById('btnSlotsClose').onclick = () => { document.getElementById('slotsModal').classList.add('hidden'); if (state==='menu') document.getElementById('titleModal').classList.remove('hidden'); };
+  document.getElementById('btnSlotsClose').onclick = () => { document.getElementById('slotsModal').classList.add('hidden'); if (state!=='playing') { document.body.classList.add('login-mode'); document.getElementById('titleModal').classList.remove('hidden'); } };
   document.querySelectorAll('#charClassGrid .class-card').forEach(c => c.onclick = () => {
     pendingClass = c.dataset.c; document.querySelectorAll('#charClassGrid .class-card').forEach(x=>x.classList.toggle('sel',x.dataset.c===pendingClass));
     document.getElementById('charStanceRow').classList.toggle('hidden', pendingClass!=='knight');
   });
   document.getElementById('st2hBtn').onclick = () => { pendingStance='2h'; };
   document.getElementById('st1hBtn').onclick = () => { pendingStance='1h'; };
-  document.getElementById('btnCreateGo').onclick = () => { Snd.init(); if(!newHero(document.getElementById('charNameInp').value, pendingClass, pendingStance)){ toast('4 個人物欄已滿，請先刪除人物','#ff8787'); return; } document.getElementById('charModal').classList.add('hidden'); enterMap('citadel'); state='playing'; Snd.shield(); };
+  document.getElementById('btnCreateGo').onclick = () => { Snd.init(); const nm=document.getElementById('charNameInp').value.trim(); if(!nm){ toast('請先輸入角色名稱','#ff8787'); document.getElementById('charNameInp').focus(); return; } if(!newHero(nm, pendingClass, pendingStance)){ toast('4 個人物欄已滿，請先刪除人物','#ff8787'); return; } document.getElementById('charModal').classList.add('hidden'); document.body.classList.remove('login-mode'); enterMap('citadel'); state='playing'; Snd.shield(); toast(`👤 ${profile.name}（${CLASSES[profile.classId].name}）進入遊戲`); };
 
   document.getElementById('btnOpenTri').onclick = () => { Snd.init(); renderTri(); document.getElementById('triModal').classList.remove('hidden'); };
   document.getElementById('btnTriClose').onclick = () => document.getElementById('triModal').classList.add('hidden');
@@ -2409,7 +2433,7 @@
   document.getElementById('btnMapClose').onclick = () => document.getElementById('mapModal').classList.add('hidden');
   document.getElementById('btnOpenRift').onclick = () => { Snd.init(); renderRift(); document.getElementById('riftModal').classList.remove('hidden'); };
   document.getElementById('btnRiftClose').onclick = () => document.getElementById('riftModal').classList.add('hidden');
-  document.getElementById('btnOpenSlots').onclick = () => { saveNow(); openCharSelect(); };
+  document.getElementById('btnOpenSlots').onclick = () => { if(hasActiveHero) saveNow(); openCharSelect(); };
   document.getElementById('btnMute').onclick = () => { Snd.muted=!Snd.muted; document.getElementById('btnMute').textContent = Snd.muted?'🔇':'🔊'; };
   document.getElementById('btnSwapStance').onclick = () => { profile.stance = profile.stance==='2h'?'1h':'2h'; Snd.shield(); toast(profile.stance==='1h'?'🛡️ 單手劍盾':'⚔️ 雙手大劍'); saveNow(); updateHud(); };
   document.getElementById('btnReviveHere').onclick = () => { document.getElementById('deadModal').classList.add('hidden'); const s=getStats(); player.hp=s.maxHp; player.sh=s.maxShield; player.inv=Math.max(player.inv||0,s.reviveGuard||0); state='playing'; };
@@ -2453,8 +2477,16 @@
   }
   window.addEventListener('resize', resize);
 
+  function drawLoginBackdrop(){
+    ctx.save(); ctx.setTransform(Math.min(window.devicePixelRatio||1,2),0,0,Math.min(window.devicePixelRatio||1,2),0,0);
+    const bg=sprites.bg_village;
+    if(bg&&bg.complete&&bg.naturalWidth){ const sc=Math.max(vw/bg.naturalWidth,vh/bg.naturalHeight),w=bg.naturalWidth*sc,h=bg.naturalHeight*sc; ctx.drawImage(bg,(vw-w)/2,(vh-h)/2,w,h); }
+    else { ctx.fillStyle='#0b0a12'; ctx.fillRect(0,0,vw,vh); }
+    ctx.fillStyle='rgba(5,4,10,.58)'; ctx.fillRect(0,0,vw,vh); ctx.restore();
+  }
   function loop(ts) {
     const dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016); lastT = ts;
+    if(state!=='playing'){ drawLoginBackdrop(); requestAnimationFrame(loop); return; } // 登入/選角/創角背後不跑遊戲
     update(dt); render(); requestAnimationFrame(loop);
   }
 
@@ -2573,8 +2605,8 @@
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) lockLandscape(); });
   window.addEventListener('orientationchange',()=>{ setTimeout(()=>{ resize(); lockLandscape(); },120); });
 
-  window.onload = () => { resize(); if (!loadSlot(0)) newHero('暮色行者','knight','2h'); enterMap('citadel'); requestAnimationFrame(loop);
-    if (new URLSearchParams(location.search).has('autotest')) { newHero('三合一測試','mage','2h'); profile.level=35; profile.subClass='priest'; profile.evo.counts['雷']=45; profile.evo.adapt['雷']=2; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); profile.stage=7;profile.stageLv=33;profile.unlockedStage=20; enterMap(new URLSearchParams(location.search).get('autotest')==='village'?'citadel':'crypt'); state='playing'; player.inv=9999; player.hp=99999; if(new URLSearchParams(location.search).get('autotest')!=='village')for(let i=0;i<6;i++) castAtk();
+  window.onload = () => { resize(); purgePristineDefaultHeroes(); state='menu'; hasActiveHero=false; document.body.classList.add('login-mode'); fillClassPortraits(); requestAnimationFrame(loop);
+    if (new URLSearchParams(location.search).has('autotest')) { newHero('三合一測試','mage','2h'); profile.level=35; profile.subClass='priest'; profile.evo.counts['雷']=45; profile.evo.adapt['雷']=2; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); document.body.classList.remove('login-mode'); profile.stage=7;profile.stageLv=33;profile.unlockedStage=20; enterMap(new URLSearchParams(location.search).get('autotest')==='village'?'citadel':'crypt'); state='playing'; player.inv=9999; player.hp=99999; if(new URLSearchParams(location.search).get('autotest')!=='village')for(let i=0;i<6;i++) castAtk();
     if(new URLSearchParams(location.search).get('autotest')==='chars'){ const bak=localStorage.getItem(SLOTS_KEY); localStorage.removeItem(SLOTS_KEY);
       slotIdx=0; newHero('甲騎士','knight','2h'); profile.level=10; profile.gold=1111; saveNow();
       slotIdx=1; newHero('乙法師','mage','2h'); profile.level=20; profile.gold=2222; saveNow();
@@ -2583,7 +2615,7 @@
       loadSlot(0); const a0=profile.name+'/'+profile.level+'/'+profile.gold; profile.gold=9999; saveNow();
       loadSlot(1); const a1=profile.name+'/'+profile.level+'/'+profile.gold;
       const arr=readSlots(); arr[2]=null; writeSlots(arr); const afterDel=readSlots().map(x=>x?x.name:'空').join(',');
-      openCharSelect(); document.body.dataset.charTest=`slots=${full} fifth=${fifth} a0=${a0} a1=${a1} afterDel=${afterDel} rows=${document.querySelectorAll('#slotsBody .wp-item').length}`;
+      state='menu'; document.body.classList.add('login-mode'); openCharSelect(); document.body.dataset.charTest=`slots=${full} fifth=${fifth} a0=${a0} a1=${a1} afterDel=${afterDel} rows=${document.querySelectorAll('#slotsBody .wp-item').length}`;
       console.log(document.body.dataset.charTest); if(bak)localStorage.setItem(SLOTS_KEY,bak); else localStorage.removeItem(SLOTS_KEY); }
     if(new URLSearchParams(location.search).get('autotest')==='xpint'){ profile.level=90; profile.xp=99.99; delete profile.xpPoints; profile.saveVer=8; ensureProfile(); const before=profile.xpPoints; profile.party={size:4,levelGap:0}; profile.xpPotions=1; document.getElementById('btnXpPotion').click(); const xb=xpBonusBreakdown({xpGain:80}); const mf=mfBreakdown({mf:200}); const added=addXpPoints(xpPctToPoints(0.03*xb.mult)); document.body.dataset.xpTest=`before=${before} after=${profile.xpPoints} level=${profile.level} xp=${profile.xp} bonus=${xb.gear}/${xb.party}/${xb.potion}/${xb.total} mf=${mf.player}/${mf.party}/${mf.total} dropBonus=${mf.dropChanceBonus} added=${added.points}`; console.log(document.body.dataset.xpTest); updateHud(); }
     if(new URLSearchParams(location.search).get('autotest')==='talent'){ profile.level=40;profile.talentPts=20;profile.gold=2000;profile.bag=normalizeStacks([...profile.bag,makeGem('memory',2,2,'memSkill')]); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); }
