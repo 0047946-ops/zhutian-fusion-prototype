@@ -385,6 +385,27 @@
     #charModal .class-card { padding:5px 3px; }
     #charModal .class-card .portrait { height:54px; }
     #charModal .class-card .ds { display:none; }
+    /* 乾淨介面：左上只留血魔+金幣/藍鑽/經驗，其餘資訊收進選單/系統總覽 */
+    #uiNameChip,#uiSoulChip,#uiElasticChip,#uiHealChip,#uiEvoChip,#uiCausalChip { display:none !important; }
+    .tl-hud { max-width:210px; }
+    /* 圖示列縮小定位：左列避開搖桿、右列避開技能鈕、上列避開小地圖與選單鈕 */
+    #iconRowL { left:6px !important; top:118px !important; gap:4px !important; }
+    #iconRowR { right:6px !important; top:128px !important; gap:4px !important; }
+    #iconRowB { right:48px !important; top:84px !important; bottom:auto !important; gap:4px !important; }
+    #iconRowL button,#iconRowR button,#iconRowB button { width:34px !important; height:34px !important; font-size:15px !important; border-radius:8px !important; padding:0 !important; line-height:1.05 !important; }
+    #iconRowL button div,#iconRowR button div,#iconRowB button div { font-size:7px !important; }
+    /* 6技能列貼底中央縮小；選單開啟時浮在技能列上方，不重疊 */
+    #skillBar6 { bottom:8px !important; gap:4px !important; z-index:15 !important; }
+    #skillBar6 button { width:38px !important; height:38px !important; font-size:15px !important; padding:0 !important; line-height:1.05 !important; }
+    .bc-bar { bottom:54px !important; z-index:19 !important; max-width:min(640px,74vw) !important; }
+    /* 右下技能鈕縮小全進畫面 */
+    .br-skills { bottom:8px !important; right:6px !important; gap:4px !important; }
+    .sk-btn.main { width:48px !important; height:48px !important; font-size:17px !important; }
+    .sk-btn.sub { width:37px !important; height:37px !important; font-size:14px !important; }
+    .sk-btn.pot { width:31px !important; height:31px !important; font-size:12px !important; }
+    .joy-zone { bottom:10px !important; left:10px !important; width:70px !important; height:70px !important; }
+    .joy-ring { width:68px !important; height:68px !important; }
+    .toast-wrap { top:52px !important; }
   }
 </style>
 </head>
@@ -2187,6 +2208,7 @@
       drawBgCropped(bg); // 單張完整場景可視裁切，去鏡像平鋪
       drawSceneDensity(m);
     }
+    if(window.__drawWalls)window.__drawWalls();
     fps.forEach(f => { ctx.fillStyle = `rgba(0,0,0,${(f.life/f.max)*0.45})`; ctx.beginPath(); ctx.ellipse(f.x, f.y, 9, 4, 0, 0, Math.PI*2); ctx.fill(); });
 
     decals.forEach(dc=>{const a=Math.max(0,dc.life/dc.max)*0.42;ctx.save();ctx.translate(dc.x,dc.y);ctx.scale(1,0.46);ctx.fillStyle=`rgba(8,6,10,${a*0.9})`;ctx.beginPath();ctx.arc(0,0,dc.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle=dc.col+(a*1.1)+')';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,dc.r*0.86,0,Math.PI*2);ctx.stroke();ctx.restore();});
@@ -3157,13 +3179,13 @@
   SYS.walls=[];
   function genWalls(){ SYS.walls=[]; if(getMap(profile.map).isSafe)return;
     const shapes=['L','U','迴廊','迷宮','長廊']; SYS.wallShape=shapes[Math.floor(Math.random()*shapes.length)];
-    const n=7+Math.floor(Math.random()*5);
-    for(let i=0;i<n;i++){ const horiz=Math.random()<.5, len=180+Math.random()*340;
+    const n=6+Math.floor(Math.random()*4);
+    for(let i=0;i<n;i++){ const horiz=Math.random()<.5, len=130+Math.random()*150;
       const x=BOUNDS.x1+180+Math.random()*(BOUNDS.x2-BOUNDS.x1-360), y=BOUNDS.y1+140+Math.random()*(BOUNDS.y2-BOUNDS.y1-280);
       if(Math.hypot(x-player.x,y-player.y)<260)continue;
-      SYS.walls.push({x,y,w:horiz?len:34,h:horiz?34:len}); }
+      SYS.walls.push({x,y,w:horiz?len:26,h:horiz?26:len}); }
     // L/U 形補一段垂直牆
-    if(SYS.walls[0]){const w=SYS.walls[0]; SYS.walls.push({x:w.x+w.w/2,y:w.y+w.h/2+90,w:34,h:180});} }
+    if(SYS.walls[0]){const w=SYS.walls[0]; SYS.walls.push({x:w.x+w.w/2,y:w.y+w.h/2+62,w:26,h:124});} }
   function resolveWalls(o,r){ SYS.walls.forEach(w=>{ const cx=Math.max(w.x-w.w/2,Math.min(w.x+w.w/2,o.x));
       const cy=Math.max(w.y-w.h/2,Math.min(w.y+w.h/2,o.y)); const dx=o.x-cx,dy=o.y-cy,d=Math.hypot(dx,dy);
       if(d<r){ if(d>0.01){o.x=cx+dx/d*r;o.y=cy+dy/d*r;}
@@ -3191,6 +3213,14 @@
         addText({x:t.x,y:t.y-70,vy:-36,txt:`${sm.ico}${sm.name}`,col:'#c5f6fa',sz:11,life:.6,max:.6}); } });
   },250);
   // ---- 繪製牆體/光球/召喚 + 碰撞（掛 render）----
+  window.__drawWalls=function(){ (SYS.walls||[]).forEach(w=>{ const horiz=w.w>=w.h, len=horiz?w.w:w.h, seg=42;
+      ctx.fillStyle='rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(w.x,w.y+(horiz?14:len/2),horiz?len/2:20,horiz?9:12,0,0,7); ctx.fill();
+      for(let d=-len/2;d<len/2-4;d+=seg){ const sl=Math.min(seg-3,len/2-d), cx=horiz?w.x+d+sl/2:w.x, cy=horiz?w.y:w.y+d+sl/2;
+        const bw=horiz?sl:30, bh=horiz?30:sl;
+        const g=ctx.createLinearGradient(cx,cy-bh/2,cx,cy+bh/2); g.addColorStop(0,'#5d564c'); g.addColorStop(.55,'#403b34'); g.addColorStop(1,'#2b2721');
+        ctx.fillStyle=g; ctx.beginPath(); ctx.roundRect(cx-bw/2,cy-bh/2,bw,bh,4); ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,.10)'; ctx.fillRect(cx-bw/2+3,cy-bh/2+2,bw-6,3);
+        ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=1; ctx.beginPath(); ctx.roundRect(cx-bw/2,cy-bh/2,bw,bh,4); ctx.stroke(); } }); };
   const _renderOrig2=render;
   render=function(){ if(state==='playing'&&player.x&&!getMap(profile.map).isSafe){
       resolveWalls(player,26); enemies.forEach(e=>resolveWalls(e,Math.max(24,e.r||30)));
@@ -3200,11 +3230,7 @@
     _renderOrig2();
     if(!player.x||document.body.classList.contains('login-mode'))return;
     ctx.save(); ctx.translate(ox,oy); ctx.scale(scale,scale);
-    SYS.walls.forEach(w=>{ ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(w.x-w.w/2+6,w.y-w.h/2+10,w.w,w.h);
-      const g=ctx.createLinearGradient(w.x,w.y-w.h/2,w.x,w.y+w.h/2); g.addColorStop(0,'#6b6257'); g.addColorStop(1,'#3a352e');
-      ctx.fillStyle=g; ctx.fillRect(w.x-w.w/2,w.y-w.h/2,w.w,w.h);
-      ctx.strokeStyle='#c99e4e'; ctx.lineWidth=2; ctx.strokeRect(w.x-w.w/2,w.y-w.h/2,w.w,w.h);
-      ctx.fillStyle='rgba(255,255,255,.08)'; for(let x=w.x-w.w/2+18;x<w.x+w.w/2-10;x+=44)ctx.fillRect(x,w.y-w.h/2+6,26,4); });
+    // 牆體已改在主 render 背景層繪製（__drawWalls），不在人物上層
     (SYS.orbs||[]).forEach(o=>{ const col={dmg:'#ff6b6b',cdr:'#4dabf7',boom:'#ffa94d',gold:'#ffd43b'}[o.kind];
       ctx.save(); ctx.globalCompositeOperation='lighter'; const g=ctx.createRadialGradient(o.x,o.y,2,o.x,o.y,46);
       g.addColorStop(0,col); g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(o.x,o.y,46,0,7); ctx.fill(); ctx.restore();
@@ -3230,7 +3256,7 @@
     if(id==='kills'){profile.gold+=800;profile.blueDiamonds+=5;}
     if(id==='boss')profile.blueDiamonds+=10;
     if(id==='gems')profile.xpPotions=(profile.xpPotions||0)+1;
-    toast(`📋 每日任務完成：${t.reward}`,'#69db7c'); saveNow(); updateHud(); openSysPanel(); }
+    toast(`📋 每日任務完成：${t.reward}`,'#69db7c'); saveNow(); updateHud(); if(!document.getElementById('iconModal')||document.getElementById('iconModal').classList.contains('hidden'))openSysPanel(); }
   const HOUSE=[{id:'bed',ico:'🛏️',name:'臥房',desc:'生命+1%/級（封頂5%）'},{id:'forge',ico:'🔨',name:'鍛造間',desc:'傷害+1%/級（封頂5%）'},
     {id:'garden',ico:'🌱',name:'藥草園',desc:'MF+2/級（封頂10）'},{id:'shrine',ico:'⛩️',name:'演化神龕',desc:'經驗+2%/級（封頂10%）'}];
   function upgradeHouse(id){ const s=sysEnsure(),lv=s.house[id]||0;
@@ -3261,30 +3287,71 @@
       const r=_socketGemOrig(cat,tier,slot,divine,typeId,color);
       s.daily.gems=(s.daily.gems||0)+1; return r; }; }
   // ---- 10. 介面圖示列：左天賦技能 / 右人物寵物翅膀商城 / 下任務信件設定 ----
+
+  // ---- 圖示真面板：任務/信件/設定/寵物/翅膀（內容可操作，不是只有提示字）----
+  function openIconPanel(kind){ const s=sysEnsure(); let m=document.getElementById('iconModal');
+    if(!m){ m=document.createElement('div'); m.id='iconModal'; m.className='modal-bg hidden';
+      m.innerHTML=`<div class="modal-box" style="max-width:520px;max-height:92vh;overflow:auto"><div class="modal-head"><h2 id="iconTitle"></h2><button type="button" class="btn-dark" id="iconClose">關閉</button></div><div id="iconBody" style="font-size:13px;line-height:1.7"></div></div>`;
+      document.body.appendChild(m); m.querySelector('#iconClose').onclick=()=>m.classList.add('hidden'); }
+    const today=new Date().toISOString().slice(0,10);
+    if(s.daily.day!==today)s.daily={day:today,kills:0,boss:0,gems:0,claimed:{}};
+    const row=(a,b)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0;background:rgba(255,255,255,.03)"><div>${a}</div><div>${b}</div></div>`;
+    let title='',html='';
+    if(kind==='task'){ title='📖 每日任務';
+      html=DAILY_TASKS.map(t=>{const cur=Math.min(s.daily[t.id]||0,t.goal),done=cur>=t.goal,claimed=s.daily.claimed[t.id];
+        return row(`${claimed?'✅':done?'🎁':'📋'} <b>${t.name}</b><br><span style="color:var(--dim)">進度 ${cur}/${t.goal}・獎勵 ${t.reward}</span>`,
+          `<button type="button" class="btn-dark" data-task="${t.id}" ${claimed||!done?'disabled style="opacity:.45"':''}>${claimed?'已領取':done?'領取':'未完成'}</button>`);}).join('')
+        +`<div style="color:var(--dim)">任務每日重置，進度打怪/打王/合成寶石自動累積。</div>`;
+    } else if(kind==='mail'){ title='✉️ 信件';
+      const claimed=s.mailDay===today;
+      html=row(`🎁 <b>每日信件獎勵</b><br><span style="color:var(--dim)">金幣+500・藍鑽+5（每日一次）</span>`,
+          `<button type="button" class="btn-dark" id="mailClaim" ${claimed?'disabled style="opacity:.45"':''}>${claimed?'已領取':'領取'}</button>`)
+        +row(`⚔️ <b>歡迎來到暮色深淵</b><br><span style="color:var(--dim)">20張練功地圖(1-5)…(96-100)，打區域王解鎖下一張；五難度全通解鎖。</span>`,'')
+        +row(`🔄 <b>熱更新</b><br><span style="color:var(--dim)">目前版本 ${typeof GAME_VERSION!=='undefined'?GAME_VERSION:''}，有新版會跳提示，免停服、存檔保留。</span>`,'');
+    } else if(kind==='settings'){ title='⚙️ 設定'; ensureProfile();
+      html=row(`🤖 <b>自動練功</b><br><span style="color:var(--dim)">自動找怪/撿拾/放技能，手動移動可接管</span>`,`<button type="button" class="btn-dark" id="setAuto">${profile.auto?'開':'關'}</button>`)
+        +row(`💚 <b>智慧補血門檻</b><br><span style="color:var(--dim)">血量低於門檻自動治療/喝藥，20%緊急保命</span>`,`<button type="button" class="btn-dark" id="setHeal">${profile.heal.on?profile.heal.pct+'%':'關閉'}</button>`)
+        +row(`🔊 <b>音效</b>`,`<button type="button" class="btn-dark" id="setMute">${Snd.muted?'靜音':'開啟'}</button>`)
+        +row(`⛶ <b>全螢幕橫版</b>`,`<button type="button" class="btn-dark" id="setFull">切換</button>`)
+        +row(`🔄 <b>熱更新版本</b><br><span style="color:var(--dim)">${typeof GAME_VERSION!=='undefined'?GAME_VERSION:''}・每60秒背景檢查新版</span>`,'');
+    } else if(kind==='pet'){ title='🦊 寵物 / 召喚';
+      const defs=summonDefs();
+      html=row(`🦊 <b>小靈寵</b><br><span style="color:var(--dim)">獨立實體跟隨，自動攻擊最近敵人</span>`,`<button type="button" class="btn-dark" id="petToggle">${s.petOn?'出戰中':'休息中'}</button>`)
+        +`<div>目前召喚（最多4隻）：${defs.map(d=>d.ico+d.name).join('、')||'無'}</div><div style="color:var(--dim)">鑲嵌召喚寶石可增加骷髏/石像/元素精靈等召喚實體，魅力提高召喚戰力。</div>`;
+    } else if(kind==='wing'){ title='🪽 翅膀';
+      const lv=s.wing||0;
+      html=row(`🪽 <b>光翼 ${lv} 階</b><br><span style="color:var(--dim)">移速+${lv*2}%（滿階3・+6%）・藍鑽升階不課金</span>`,
+          `<button type="button" class="btn-dark" id="wingUp" ${lv>=3?'disabled style="opacity:.45"':''}>${lv>=3?'已滿階':'升階 40🔷'}</button>`)
+        +`<div>持有藍鑽：🔷 ${profile.blueDiamonds}（打怪/王/每日信件取得）</div>`;
+    }
+    document.getElementById('iconTitle').textContent=title;
+    document.getElementById('iconBody').innerHTML=html;
+    m.classList.remove('hidden');
+    m.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>{claimDaily(b.dataset.task);openIconPanel('task');});
+    const mc=document.getElementById('mailClaim'); if(mc)mc.onclick=()=>{s.mailDay=today;profile.gold+=500;profile.blueDiamonds+=5;toast('✉️ 信件：金幣+500・藍鑽+5','#69db7c');saveNow();updateHud();openIconPanel('mail');};
+    const sa=document.getElementById('setAuto'); if(sa)sa.onclick=()=>{profile.auto=!profile.auto;if(typeof syncAutoBtn==='function')syncAutoBtn();saveNow();openIconPanel('settings');};
+    const sh=document.getElementById('setHeal'); if(sh)sh.onclick=()=>{ensureProfile();const seq=[40,50,60,70,0];const cur=profile.heal.on?profile.heal.pct:0;const nx=seq[(seq.indexOf(cur)+1)%seq.length];profile.heal.on=nx>0;if(nx)profile.heal.pct=nx;saveNow();updateHud();openIconPanel('settings');};
+    const sm=document.getElementById('setMute'); if(sm)sm.onclick=()=>{Snd.muted=!Snd.muted;document.getElementById('btnMute').textContent=Snd.muted?'🔇':'🔊';openIconPanel('settings');};
+    const sf=document.getElementById('setFull'); if(sf)sf.onclick=()=>document.getElementById('btnFull').click();
+    const pt=document.getElementById('petToggle'); if(pt)pt.onclick=()=>{s.petOn=!s.petOn;toast(s.petOn?'🦊 小靈寵出戰':'🦊 小靈寵休息','#9ce3ff');saveNow();openIconPanel('pet');};
+    const wu=document.getElementById('wingUp'); if(wu)wu.onclick=()=>{if((s.wing||0)>=3)return;if(profile.blueDiamonds<40){toast('🪽 翅膀升階需40藍鑽','#ff8787');return;}profile.blueDiamonds-=40;s.wing=(s.wing||0)+1;toast(`🪽 翅膀${s.wing}階：移速+${s.wing*2}%`,'#ffd042');saveNow();updateHud();openIconPanel('wing');};
+  }
   function buildIconRow(){ if(document.getElementById('iconRowR'))return;
     const mk=(id,css,items)=>{ const d=document.createElement('div'); d.id=id; d.style.cssText=css;
       d.innerHTML=items.map(([ico,label,fn])=>`<button type="button" data-icon="${fn}" title="${label}" style="width:42px;height:42px;border-radius:10px;border:1.5px solid #5a4932;background:rgba(15,13,18,.9);color:#ece6da;font-size:18px;cursor:pointer">${ico}<div style="font-size:8px">${label}</div></button>`).join('');
       document.getElementById('app').appendChild(d); return d; };
     mk('iconRowL','position:absolute;left:8px;top:190px;z-index:16;display:flex;flex-direction:column;gap:5px',
-      [['🌳','天賦','sys'],['⚔️','技能','sys'],['💎','寶石','poe']]);
+      [['🌳','天賦','poe'],['⚔️','技能','sys'],['💎','寶石','poe']]);
     mk('iconRowR','position:absolute;right:8px;top:190px;z-index:16;display:flex;flex-direction:column;gap:5px',
       [['👤','人物','tri'],['🦊','寵物','pet'],['🪽','翅膀','wing'],['🛒','商城','shop']]);
     mk('iconRowB','position:absolute;right:8px;bottom:215px;z-index:16;display:flex;gap:5px',
-      [['📖','任務','sys'],['✉️','信件','mail'],['⚙️','設定','settings']]);
+      [['📖','任務','task'],['✉️','信件','mail'],['⚙️','設定','settings']]);
     document.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{ const s=sysEnsure(),k=b.dataset.icon;
       if(k==='sys')openSysPanel();
       else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
       else if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
-      else if(k==='pet'){s.petOn=!s.petOn;toast(s.petOn?'🦊 小靈寵出戰（召喚實體跟隨攻擊）':'🦊 小靈寵休息','#9ce3ff');saveNow();}
-      else if(k==='wing'){ if((s.wing||0)>=3){toast('🪽 翅膀已滿階（移速+6%）','#ffe394');}
-        else if(profile.blueDiamonds<40){toast('🪽 翅膀升階需40藍鑽（打怪/王/每日取得，不課金）','#ff8787');}
-        else {profile.blueDiamonds-=40;s.wing=(s.wing||0)+1;toast(`🪽 翅膀${s.wing}階：移速+${s.wing*2}%・外觀光翼`,'#ffd042');saveNow();updateHud();} }
-      else if(k==='mail'){ const today=new Date().toISOString().slice(0,10);
-        if(s.mailDay===today)toast('✉️ 今日信件獎勵已領（明日再來）','#9ce3ff');
-        else {s.mailDay=today;profile.gold+=500;profile.blueDiamonds+=5;toast('✉️ 信件：金幣+500・藍鑽+5','#69db7c');saveNow();updateHud();} }
-      else if(k==='settings'){ profile.auto=!profile.auto; if(typeof syncAutoBtn==='function')syncAutoBtn();
-        toast(`⚙️ 設定：自動練功${profile.auto?'開':'關'}・智慧補血${profile.heal?.pct||50}%（選單可調）・熱更新${GAME_VERSION}`,'#9ce3ff'); saveNow(); } });
+      else if(k==='pet'||k==='wing'||k==='mail'||k==='settings'||k==='task'){openIconPanel(k);} });
     const sync=()=>{ const hide=document.body.classList.contains('login-mode');
       ['iconRowL','iconRowR','iconRowB'].forEach(id=>{const el=document.getElementById(id); if(el)el.style.display=hide?'none':'flex';}); };
     setInterval(sync,600); sync(); }
@@ -3324,7 +3391,7 @@
       s.birth={mode:'open',preset:SYS.birthPreset,bonus:p}; }
     saveNow(); return ok; };
   // ---- 熱更新免停服：版本檢查提示，不中斷遊戲，存檔保留 ----
-  const GAME_VERSION='2026.12.29-perf-all-2';
+  const GAME_VERSION='2026.12.29-panels-1';
   SYS.version=GAME_VERSION;
   function hotUpdateCheck(){ if(location.protocol==='file:')return;
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
@@ -3469,6 +3536,15 @@
       const sur=settleTransfer(blankPools(),'dayBoss','surrender',false).pools;
       document.body.dataset.causalTest=`${reg} | ${diff} | 平日${plain} 週日${sun} 年末${monEnd} | ${afterDay} ${afterWeek} ${afterMonth} ${str} | 投降日陰${sur.dayBoss.yin} | 基礎日王Lv10=${causalBasePct('dayBoss',10)}%週Lv20=${causalBasePct('weekBoss',20)}%週Lv21=${causalBasePct('weekBoss',21)}%月Lv35=${causalBasePct('monthBoss',35)}%年Lv51=${causalBasePct('yearBoss',51)}%年Lv90=${causalBasePct('yearBoss',90)}%`;
       console.log(document.body.dataset.causalTest); }
+    const _panel=(new URLSearchParams(location.search).get('autotest')||'');
+    if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
+      if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
+      else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
+      else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
+      else if(k==='sys'){openSysPanel();}
+      else if(k==='menu'){document.getElementById('bcBar').classList.add('open');}
+      else openIconPanel(k);
+      document.body.dataset.panelTest=k+':'+(document.getElementById('iconBody')?.textContent||'').slice(0,80); }
     updateHud(); } };
 })();
 </script>
