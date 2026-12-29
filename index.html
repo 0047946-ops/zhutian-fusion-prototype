@@ -1659,7 +1659,7 @@
       if (profile.stance === '2h') dmgMult += 0.22; else { shield += 600; dmgRed = 0.30; atkSpd += 0.18; }
     } else if (profile.classId === 'archer') { spd += 62; crit += 12; split += 1; atkSpd += 0.22; evade += 0.05; } // 弓手：移速+25%・攻速高・閃避5%・遠程物理
     else if (profile.classId === 'mage') { dmgMult += 0.20; chain += 2; }
-    else if (profile.classId === 'priest') { shield += 220; hp += 180; regen += 5; maxMp += 30; mpRegen += 4; } // 祭司：血量最高・能扛能補，治療靠聖光不靠吸血
+    else if (profile.classId === 'priest') { shield += 150; hp += 150; regen += 3; maxMp += 30; mpRegen += 4; } // 祭司：血量最高・能扛能補，治療靠聖光不靠吸血
     if (profile.level >= 35 && profile.subClass && profile.subClass !== profile.classId) {
       if (profile.subClass==='knight') { shield += 300; dmgRed = Math.max(dmgRed, 0.12); }
       else if (profile.subClass==='archer') { spd += 26; crit += 7; }
@@ -2286,7 +2286,7 @@
       const tx = t ? t.x : player.x + Math.cos(player.angle)*180, ty = t ? t.y : player.y + Math.sin(player.angle)*120;
       beams.push({ x:tx, y:ty, r:112+evo.rangeAdd, life:0.38, max:0.38 });
       let _hitN=0; enemies.forEach(e => { if (Math.hypot(e.x-tx, e.y-ty) < 140+evo.rangeAdd + e.r){ _hitN++; dmgEnemy(e, Math.round(dmgBase*1.0*(crit?s.critMult:1)), crit); } }); // 祭司普攻100%（實打DPS只有騎士四成，2026-12-29 上修）
-      if(_hitN){ const hl = Math.round(s.maxHp * 0.006); player.hp = Math.min(s.maxHp, player.hp + hl); // 聖光柱命中小補0.6%（舊2.5%/下=7.4%/秒，區王打不死祭司，2026-12-29 下修）
+      if(_hitN){ const hl = Math.round(s.maxHp * 0.0035); player.hp = Math.min(s.maxHp, player.hp + hl); // 聖光柱命中小補0.35%（2026-12-30 實打區王祭司血量太穩再下修，續航7.8→約5.0%/秒）
         addText({ x:player.x, y:player.y-92, vy:-44, txt:`+${hl}`, col:'#ffe394', sz:13, life:0.7, max:0.7 }); }
       Snd.shield();
     } else {
@@ -2332,8 +2332,8 @@
       enemies.forEach(e => { if (Math.hypot(e.x-player.x, e.y-player.y) < 300+evo.rangeAdd) { bolts.push({x1:player.x,y1:player.y-40,x2:e.x,y2:e.y-36,col:'#d499ff',life:0.3,max:0.3}); dmgEnemy(e, Math.round(dmgBase*1.5), Math.random()<s.critC); } });
       Snd.slash(); toast('🌩️ 雷暴新星！', '#c97aff');
     } else if (cid === 'priest') {
-      player.ultCd = 8;
-      const hl = Math.round(s.maxHp*0.12); player.hp = Math.min(s.maxHp, player.hp + hl); player.sh = Math.min(s.maxShield, player.sh + Math.round(s.maxShield*0.25)); // 大招回血12%冷卻8秒（舊25%/3.5秒太強）
+      player.ultCd = 10;
+      const hl = Math.round(s.maxHp*0.09); player.hp = Math.min(s.maxHp, player.hp + hl); player.sh = Math.min(s.maxShield, player.sh + Math.round(s.maxShield*0.18)); // 大招回血9%冷卻10秒（2026-12-30 區王平衡下修）
       [...enemies].sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y)).slice(0,3).forEach(t => {
         beams.push({ x:t.x, y:t.y, r:145, life:0.5, max:0.5 });
         enemies.forEach(e => { if (Math.hypot(e.x-t.x, e.y-t.y) < 150+evo.rangeAdd) dmgEnemy(e, Math.round(dmgBase*1.4), Math.random()<s.critC); });
@@ -2394,8 +2394,8 @@
     if((!main&&!sub)||player.healCd>0)return false;
     const cost=Math.round((main?18:22)*s.manaMult);
     if(player.mp<cost){ if(player.mpPotCd<=0)drinkMpPotion(s,'smart'); return false; }
-    player.mp-=cost; player.healCd=main?8:11;
-    const pct=main?(emergency?0.16:0.12):(emergency?0.10:0.07); // 祭司治療12%冷卻8秒（舊18%/6秒，2026-12-29 下修）
+    player.mp-=cost; player.healCd=main?10:12;
+    const pct=main?(emergency?0.13:0.09):(emergency?0.09:0.06); // 祭司治療9%冷卻10秒（2026-12-30 實打區王續航下修）
     const before=player.hp; player.hp=Math.min(s.maxHp,player.hp+Math.round(s.maxHp*pct));
     player.sh=Math.min(s.maxShield,player.sh+Math.round(s.maxShield*(main?0.12:0.07)));
     healCfg().healUses++; gainBehavior('spi',1.8); gainBehavior('cha',.5);
@@ -3642,12 +3642,12 @@
       {id:'m5',ico:'🌀',name:'奧術衝擊',cd:3,mult:1.5,aoe:120,desc:'近身衝擊150%擊退'},
       {id:'m6',ico:'🌩️',name:'雷暴領域',cd:14,mult:1.8,aoe:320,desc:'領域180%'}]},
     priest:{passive:'核心被動・生命回響：傷害累積轉治療，溢出變護盾',skills:[
-      {id:'p1',ico:'✨',name:'神聖新星',cd:5,mult:1.4,aoe:190,heal:.03,desc:'範圍140%+回血3%'},
-      {id:'p2',ico:'💚',name:'治療波',cd:10,mult:0,aoe:0,heal:.14,desc:'回復14%生命'},
+      {id:'p1',ico:'✨',name:'神聖新星',cd:5,mult:1.4,aoe:190,heal:.02,desc:'範圍140%+回血2%'},
+      {id:'p2',ico:'💚',name:'治療波',cd:12,mult:0,aoe:0,heal:.10,desc:'回復10%生命'},
       {id:'p3',ico:'⚖️',name:'審判之光',cd:7,mult:2.8,aoe:120,desc:'審判280%聖光'},
-      {id:'p4',ico:'🕊️',name:'淨化領域',cd:12,mult:.8,aoe:240,heal:.05,cleanse:1,desc:'淨化降益+回血5%'},
+      {id:'p4',ico:'🕊️',name:'淨化領域',cd:12,mult:.8,aoe:240,heal:.035,cleanse:1,desc:'淨化降益+回血3.5%'},
       {id:'p5',ico:'🔨',name:'懲戒重錘',cd:4,mult:2.2,aoe:110,desc:'近戰220%聖痕'},
-      {id:'p6',ico:'👼',name:'聖泉結界',cd:15,mult:0,aoe:0,heal:.10,buff:1,desc:'回血10%+護盾結界'}]}};
+      {id:'p6',ico:'👼',name:'聖泉結界',cd:16,mult:0,aoe:0,heal:.07,buff:1,desc:'回血7%+護盾結界'}]}};
   function skillEnabled(sk){ const s=sysEnsure(); return s.skillOn[sk.id]!==false; }
   // 冷卻自癒：skillCd 存 performance.now() 絕對時間，存檔跨重載後 now 歸零，舊時間戳變數百秒假冷卻（實測582秒）。
   // 合法剩餘冷卻不可能超過技能本身 cd，超過即視為過期清除，舊存檔自動恢復。
@@ -4247,7 +4247,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-cdfix-bag1000-1';
+  const GAME_VERSION='2026.12.30-priestboss-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4579,7 +4579,7 @@
       openSysPanel(); const _mb=document.querySelector('#sysModal .modal-box'); if(_mb)_mb.scrollTop=330;
       const txt=document.getElementById('sysModal').textContent;
       const st=getStats();
-      // 祭司續航模擬：普攻命中回0.6%/0.34秒 + 大招12%/8秒 + 智慧治療12%/8秒 + 六技能治療
+      // 祭司續航模擬：普攻命中回0.35%/0.34秒 + 大招9%/10秒 + 智慧治療9%/10秒 + 六技能治療
       const sustain=0.6/0.34+12/8+12/8+(3/5+14/10+5/12+10/15);
       const sustainOld=2.5/0.34+25/3.5+18/6+(5/5+22/8+8/12+15/15);
       enemies=[]; spawnEnemy('zoneBoss',player.x+200,player.y); const boss=enemies[enemies.length-1];
@@ -4604,7 +4604,7 @@
       ['knight','archer','mage','priest'].forEach(c=>{ profile.classId=c; profile.level=13; profile.subClass=null;
         const st=getStats(); R[c]=`dmg${st.rawDmg}/hp${st.maxHp}/sh${st.maxShield}/pow${st.power}`; });
       profile.classId='priest';
-      R.priestSustain=(0.6/0.34+12/8+12/8+(3/5+14/10+5/12+10/15)).toFixed(1)+'%/s';
+      R.priestSustain=(0.35/0.34+9/10+9/10+(2/5+10/12+3.5/12+7/16)).toFixed(1)+'%/s';
       document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); openSysPanel();
       document.body.dataset.auditTest=Object.entries(R).map(([k,v])=>k+'='+v).join(' ');
       console.log(document.body.dataset.auditTest); }
