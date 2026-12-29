@@ -714,6 +714,28 @@
     #triModal[data-tab="bag"] .bag-slot{ min-height:44px; }
     #triModal[data-tab="bag"] #cmpBox{ font-size:10.5px; padding:6px; }
   }
+
+  /* === 城鎮NPC分頁重疊根治（Zhang 2026-12-29 截圖：NPC/人物/背包三區疊字）===
+     根因：npc分頁沒有專屬版面，<=860px時三欄被塞進 grid-template-rows:minmax(0,1fr) auto
+     的壓縮列，內容溢出互相重疊。改：左=NPC服務、右=背包、人物欄隱藏、比對在下。 */
+  #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:minmax(300px,1fr) 1.15fr!important;
+    grid-template-areas:"npc bag" "cmp cmp"; grid-template-rows:minmax(0,1fr) auto; overflow:hidden!important; }
+  #triModal[data-tab="npc"] #triColChar{ display:none!important; }
+  #triModal[data-tab="npc"] #triColNpc, #triModal[data-tab="npc"] #triColBag{ min-height:0; overflow:hidden!important; }
+  #triModal[data-tab="npc"] #npcBody{ flex:1 1 auto; min-height:0; max-height:none!important;
+    overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+  #triModal[data-tab="npc"] .bag-grid{ flex:1 1 auto; min-height:0; max-height:none; height:auto;
+    overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+  #triModal[data-tab="npc"] #cmpBox{ max-height:118px; }
+  @media (max-width:860px){
+    #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:minmax(238px,.95fr) 1.05fr!important;
+      grid-template-areas:"npc bag" "cmp cmp"; grid-template-rows:minmax(0,1fr) auto; }
+    #triModal[data-tab="npc"] .bag-grid{ grid-template-columns:repeat(4,1fr); }
+  }
+  @media (max-width:560px){
+    #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:1fr!important;
+      grid-template-areas:"npc" "bag" "cmp"; grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -3298,10 +3320,25 @@
   document.getElementById('btnOpenTri').onclick = () => { Snd.init(); openTriTab('char'); };
   document.getElementById('btnTriClose').onclick = () => document.getElementById('triModal').classList.add('hidden');
   document.querySelectorAll('#npcTabs .npc-tab').forEach(b => b.onclick = () => { npcTab=b.dataset.npc; renderTri(); });
-  document.getElementById('btnSellJunk').onclick = () => {
-    let earned=0, cnt=0, gemBack=0; const sold=[]; profile.bag = profile.bag.filter(it => { if (it.kind!=='gem' && ['white','green','blue'].includes(it.rarity)) { earned+=getRar(it.rarity).sell; cnt++; sold.push(it); return false; } return true; });
-    sold.forEach(it=>{ gemBack+=returnSocketedGems(it); });
-    if (cnt) { profile.gold+=earned; Snd.loot(); toast(`售出 ${cnt} 件，+${earned} 金幣${gemBack?'・'+gemBack+' 顆鑲嵌寶石已自動卸下回背包':''}`); saveNow(); renderTri(); } else toast('沒有白/綠/藍裝');
+  document.getElementById('btnSellJunk').onclick = (ev) => {
+    const btn=ev.currentTarget;
+    const junk=profile.bag.filter(it=>it.kind!=='gem'&&['white','green','blue'].includes(it.rarity));
+    if(!junk.length){ btn.dataset.confirm=''; btn.textContent='賣白/綠/藍'; return toast('沒有白/綠/藍裝'); }
+    const gemNames=junk.flatMap(it=>socketedGemsOf(it).map(g=>{normalizeGemColor(g);return gemColorLabel(g)+gemType(g.gemCat,g.gemType).name+' T'+g.tier;}));
+    if(gemNames.length&&!btn.dataset.confirm){ btn.dataset.confirm='1';
+      btn.textContent='⚠️ 再按一次賣（'+gemNames.length+'顆寶石自動卸下）';
+      toast('⚠️ 將賣出 '+junk.length+' 件白/綠/藍裝，其中鑲嵌 '+gemNames.length+' 顆寶石（'+gemNames.join('、')+'）：寶石會自動卸下回背包，不會跟著賣掉。再按一次確認。','#ffd43b');
+      clearTimeout(btn._cfT); btn._cfT=setTimeout(()=>{btn.dataset.confirm='';btn.textContent='賣白/綠/藍';},8000); return; }
+    btn.dataset.confirm=''; btn.textContent='賣白/綠/藍';
+    let earned=0, gemBack=0; const sold=junk;
+    profile.bag=profile.bag.filter(it=>!sold.includes(it));
+    sold.forEach(it=>{ earned+=getRar(it.rarity).sell; gemBack+=returnSocketedGems(it); });
+    profile.gold+=earned; selectedBagIdx=-1; Snd.loot();
+    profile.lastGemReturn={count:gemBack,names:gemNames,items:sold.length,gold:earned,at:Date.now()};
+    saveNow(); renderTri();
+    const cmp=document.getElementById('cmpBox');
+    if(cmp)cmp.innerHTML='<b style="color:#ffe25c">🧾 賣白/綠/藍收據</b>：售出 '+sold.length+' 件，+'+earned+' 金幣'+(gemBack?'；<b style="color:#69db7c">'+gemBack+' 顆鑲嵌寶石已自動卸下回背包</b>（'+gemNames.join('、')+'），沒有跟著賣掉。':'；本次沒有鑲嵌寶石。');
+    toast(`售出 ${sold.length} 件，+${earned} 金幣${gemBack?'・'+gemBack+' 顆鑲嵌寶石已自動卸下回背包':''}`,'#ffe25c');
   };
   document.getElementById('btnOpenPoE').onclick = () => { Snd.init(); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); };
   document.getElementById('btnPoeClose').onclick = () => document.getElementById('poeModal').classList.add('hidden');
@@ -4189,7 +4226,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-bagcompare-1';
+  const GAME_VERSION='2026.12.29-npcpanel-sellgem-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4558,6 +4595,26 @@
       const cr2=document.getElementById('cmpBox').getBoundingClientRect();
       document.body.dataset.bagCompareTest=`sideBySide=${sideBySide} cmp=${Math.round(cr.left)},${Math.round(cr.top)}-${Math.round(cr.right)},${Math.round(cr.bottom)} bag=${Math.round(br.left)},${Math.round(br.top)}-${Math.round(br.right)},${Math.round(br.bottom)} cmpVisible=${cmpVisible} bagScrollable=${bagScrollable} bagScrollH=${bg.scrollHeight}/${bg.clientHeight} scrolled=${scrolled} keptAfterClick=${kept} cmpStillLeft=${cr2.right<=br.left+2} cols=${cmp.querySelectorAll('.cmp-col').length} vw=${innerWidth}x${innerHeight}`;
       console.log(document.body.dataset.bagCompareTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='npcpanel'){
+      const junk=makeItem('boots',1,1); junk.rarity='white'; junk.sockets=2;
+      junk.socketed=[{gemCat:'attr',gemType:'str',tier:2,gemColor:'blue',rarity:'blue'},{gemCat:'support',gemType:'sChain',tier:1,gemColor:'white',rarity:'white'}];
+      const keep=makeItem('weapon',3,4); keep.rarity='yellow';
+      profile.bag=normalizeStacks([junk,keep,...Array.from({length:40},(_,i)=>makeItem(['armor','helm','gloves'][i%3],1,5))]);
+      const gemsBefore=profile.bag.filter(x=>x.kind==='gem').reduce((a,x)=>a+(x.count||1),0);
+      openTriTab('npc');
+      const ov=(a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
+        return Math.max(0,Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top))>2&&Math.max(0,Math.min(x.right,y.right)-Math.max(x.left,y.left))>2;};
+      const npc=document.getElementById('triColNpc'),bag=document.getElementById('triColBag'),
+        chr=document.getElementById('triColChar'),cmp=document.getElementById('cmpBox');
+      const overlap=[ov(npc,bag),ov(npc,cmp),ov(bag,cmp)].filter(Boolean).length;
+      const charHidden=getComputedStyle(chr).display==='none';
+      const btn=document.getElementById('btnSellJunk'); btn.click();
+      const warned=btn.dataset.confirm==='1'&&profile.bag.includes(junk);
+      btn.click();
+      const gemsAfter=profile.bag.filter(x=>x.kind==='gem').reduce((a,x)=>a+(x.count||1),0);
+      const receipt=document.getElementById('cmpBox').textContent;
+      document.body.dataset.npcPanelTest=`tab=${document.getElementById('triModal').dataset.tab} overlap=${overlap} charHidden=${charHidden} npc=${Math.round(npc.getBoundingClientRect().width)}x${Math.round(npc.getBoundingClientRect().height)} bag=${Math.round(bag.getBoundingClientRect().width)}x${Math.round(bag.getBoundingClientRect().height)} warnedFirst=${warned} junkSold=${!profile.bag.includes(junk)} gemsBefore=${gemsBefore} gemsAfter=${gemsAfter} gemBack=${profile.lastGemReturn?.count} receipt=${receipt.slice(0,80)} vw=${innerWidth}x${innerHeight}`;
+      console.log(document.body.dataset.npcPanelTest); }
     if(new URLSearchParams(location.search).get('autotest')==='mapshape'){
       const rows=[];
       ['L','corridor','loop','U','maze','open'].forEach(id=>{
