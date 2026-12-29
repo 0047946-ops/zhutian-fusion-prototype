@@ -683,7 +683,7 @@
   function mapBaseLv(n){ return ((n||mapNo())-1)*5+1; }
   function mapTopLv(n){ return (n||mapNo())*5; }
   function rollMonLv(rank){ if(profile.inTower) return profile.stageLv||profile.level||1; const base=mapBaseLv(); const r=Math.random();
-    if(rank==='zoneBoss'||rank==='majorBoss') return base+4;
+    if(['zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(rank)) return base+4;
     if(rank==='miniBoss') return base+(r<0.5?3:4);
     if(rank==='elite') return base+(r<0.34?2:r<0.67?3:4);
     if(rank==='brute'||rank==='mage') return base+(r<0.2?0:r<0.45?1:r<0.7?2:r<0.88?3:4);
@@ -696,7 +696,7 @@
       profile.unlockedStage=Math.max(1,Math.min(20,Math.ceil(profile.unlockedStage/5)));
       profile.clearedStages=[...new Set(profile.clearedStages.map(x=>Math.ceil(x/5)))].filter(x=>x>=1&&x<=20); }
     profile.stage=Math.max(1,Math.min(20,profile.stage)); profile.unlockedStage=Math.max(1,Math.min(20,profile.unlockedStage));
-    if(!profile.inTower) profile.stageLv=mapBaseLv(profile.stage)+2; else profile.stageLv=profile.stageLv||profile.level||1; profile.worldline=profile.worldline||{}; profile.towerBest=profile.towerBest||{};
+    if(!profile.inTower) profile.stageLv=mapBaseLv(profile.stage)+2; else profile.stageLv=profile.stageLv||profile.level||1; profile.worldline=profile.worldline||{}; profile.towerBest=profile.towerBest||{}; profile.bossLadder=profile.bossLadder||{};
     profile.equipped=profile.equipped||{}; if(profile.equipped.ring&&!profile.equipped.ring1){profile.equipped.ring1=profile.equipped.ring; delete profile.equipped.ring;}
     (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); profile.bag=normalizeStacks(profile.bag||[]); profile.stash=normalizeStacks(profile.stash||[]); profile.gemProf=profile.gemProf||{}; profile.gemProfType=profile.gemProfType||{}; profile.gemCodex=profile.gemCodex||{}; profile.bagFilter=profile.bagFilter||'all'; normalizeTalents(); ensureAttrs(); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(it=>{normalizeItemAttrs(it);normalizeItemSockets(it);}); profile.saveVer=7; [...(profile.bag||[]),...(profile.stash||[])].forEach(it=>{if(it.kind==='gem')recordCodex(it.gemCat,it.gemType||gemType(it.gemCat)?.id,it.tier,0);}); Object.values(profile.equipped||{}).forEach(it=>(it?.socketed||[]).forEach(g=>{const OLD={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi'};if(g.gemCat==='ability'&&OLD[g.gemType])g.gemType=OLD[g.gemType];g.gemType=g.gemType||gemType(g.gemCat)?.id;g.name=gemType(g.gemCat,g.gemType).name;recordCodex(g.gemCat,g.gemType,g.tier,0);})); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(normalizeItemSockets); if(profile.bag.length>BAG_CAP){profile.stash.push(...profile.bag.splice(BAG_CAP));} }
   const MAPS = [
@@ -863,8 +863,28 @@
     elite:    { label:'精英王', hp:4.2, dmg:1.6, xp:3.0, sz:136, col:'#ffe25c' },
     miniBoss: { label:'小王', hp:8.0,  dmg:1.9,  xp:5.0,  sz:162, col:'#ff8844' },
     zoneBoss: { label:'區王', hp:15.0, dmg:2.3,  xp:8.0, sz:196, col:'#ff4d4d' },
-    majorBoss:{ label:'大王', hp:24.0, dmg:2.7,  xp:12.0, sz:224, col:'#ff2ec4' }
+    majorBoss:{ label:'大王', hp:24.0, dmg:2.7,  xp:12.0, sz:224, col:'#ff2ec4' },
+    dayBoss:  { label:'日王', hp:20.0, dmg:2.5,  xp:10.0, sz:210, col:'#ffd042' },
+    weekBoss: { label:'週王', hp:28.0, dmg:2.8,  xp:14.0, sz:228, col:'#ffa94d' },
+    monthBoss:{ label:'月王', hp:38.0, dmg:3.1,  xp:20.0, sz:248, col:'#b197fc' },
+    yearBoss: { label:'年王', hp:55.0, dmg:3.5,  xp:32.0, sz:272, col:'#ff2ec4' }
   };
+  const BOSS_RANKS=['elite','miniBoss','zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'];
+  const LADDER_RANKS=['dayBoss','weekBoss','monthBoss','yearBoss'];
+  // 王階梯：日→週→月→年勝敗累積，贏下次增強、輸下次減弱（浮動區間，判定標準=勝敗累積）
+  function periodKey(rank){ const d=new Date(); const y=d.getFullYear(),mo=d.getMonth()+1,da=d.getDate();
+    if(rank==='dayBoss')return `${y}-${mo}-${da}`;
+    if(rank==='weekBoss'){ const t=new Date(Date.UTC(y,d.getMonth(),da)); const day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); const ys=new Date(Date.UTC(t.getUTCFullYear(),0,1)); return `${t.getUTCFullYear()}-W${Math.ceil(((t-ys)/86400000+1)/7)}`; }
+    if(rank==='monthBoss')return `${y}-${mo}`; return `${y}`; }
+  function ladderState(rank){ ensureProfile(); profile.bossLadder=profile.bossLadder||{};
+    return profile.bossLadder[rank]=profile.bossLadder[rank]||{win:0,loss:0,lv:0,lastPeriod:'',lastResult:''}; }
+  function ladderScale(rank){ if(!LADDER_RANKS.includes(rank))return 1; const st=ladderState(rank);
+    const idx=LADDER_RANKS.indexOf(rank); let carry=0;
+    for(let i=0;i<idx;i++){ const p=ladderState(LADDER_RANKS[i]); carry+=(p.win-p.loss)*0.015; }
+    return Math.max(0.7,Math.min(1.8,1+st.lv*0.06+carry)); }
+  function ladderAvailable(rank){ const st=ladderState(rank); if(st.lastPeriod===periodKey(rank))return false;
+    const idx=LADDER_RANKS.indexOf(rank); if(idx===0)return true;
+    return ladderState(LADDER_RANKS[idx-1]).win>=1; }
 
   let nextId = 1, slotIdx = 0, npcTab = 'shop', selectedBagIdx = -1, state = 'menu';
   let pendingClass = 'knight', pendingStance = '2h', activeRiftTier = 0;
@@ -998,7 +1018,7 @@
     const rawDmg = Math.max(10, Math.round(dmg * dmgMult * (dmgType==='magic'?magicMult:physMult)));
     const maxHp = Math.max(100, Math.round(hp));
     const maxShield = Math.max(0, Math.round(shield));
-    const power = Math.round(rawDmg * 1.3 + maxHp * 0.18 + maxShield * 0.22 + resist*8 + summonPow*900 + mf*2);
+    const power = Math.round(rawDmg * 1.3 + maxHp * 0.18 + maxShield * 0.22 + resist*8 + summonPow*900 + mf*2 + (physDef+magicDef)*900 + dmgRed*700 + evade*500 + crit*6 + (atkSpd-1)*300); // 戰力含武器裝備盾牌飾品六維行為成長的攻防血盾
     return { attrs:A, attrBreakdown:attrBd, attrPts:profile.attrPts||0, rawDmg, maxHp, maxShield, critC: Math.min(0.95, (crit)/100), critPct: Math.round(Math.min(95, crit)), critMult: 1.75+critDmgBonus, maxMp:Math.round(maxMp),resist,resistCap,thorns,killHeal,killMana,barrier,regen,mpRegen,mf,goldFind,xpGain,pickup,potion,potionCd,cdr,evade,area,duration,execute,summonPow,chainChance,splitChance,reviveGuard,potionCarry, leech, chain, split, atkSpd, spd, dmgRed, manaMult, power, physMult, magicMult, dmgType, physDef, magicDef };
   }
 
@@ -1015,19 +1035,28 @@
   // 血量彈性 0.72–1.55（ratio^0.35）、傷害彈性 0.80–1.35（ratio^0.22，較溫和不秒人）；
   // 強者仍清得快（血只跟上部分）、弱者有喘息但越級基礎血傷與越級壓制仍在，不抹平等級差。
   const DIFF_EXPECT = { normal:1, hard:1.35, nightmare:1.8, hell:2.4, chaos:3.2 };
-  function elasticFor(power, monLv, diffId) {
+  let lastElasticRange = [1,1];
+  function elasticFor(power, monLv, diffId, roll) {
     const lv = Math.max(1, monLv || 1);
     const expectPow = (170 + 52 * lv) * (DIFF_EXPECT[diffId] || 1);
     const ratio = Math.max(0.1, (power || 0) / expectPow);
-    const hpF = Math.min(1.55, Math.max(0.72, Math.pow(ratio, 0.35)));
-    const dmgF = Math.min(1.35, Math.max(0.80, Math.pow(ratio, 0.22)));
-    return { ratio, expectPow: Math.round(expectPow), hpF, dmgF };
+    const baseHpF = Math.min(1.55, Math.max(0.72, Math.pow(ratio, 0.35)));
+    const baseDmgF = Math.min(1.35, Math.max(0.80, Math.pow(ratio, 0.22)));
+    // 浮動區間（Zhang定案）：成長行為/裝備洞數/六維越多元，浮動寬度越大；每隻怪生成時在區間內浮動
+    const beh = profile.behavior ? Object.values(profile.behavior).reduce((a,b)=>a+(b||0),0) : 0;
+    const sockets = Object.values(profile.equipped||{}).reduce((a,it)=>a+((it&&it.socketed)?it.socketed.length:0),0);
+    const width = Math.min(0.14, 0.04 + beh/6000 + sockets*0.004);
+    const r = (roll===undefined ? Math.random()*2-1 : Math.max(-1,Math.min(1,roll)));
+    const hpF = Math.min(1.65, Math.max(0.65, baseHpF*(1+r*width)));
+    const dmgF = Math.min(1.42, Math.max(0.74, baseDmgF*(1+r*width*0.6)));
+    return { ratio, expectPow: Math.round(expectPow), hpF, dmgF, baseHpF, baseDmgF, width,
+             hpRange:[baseHpF*(1-width), baseHpF*(1+width)] };
   }
   function calcElastic(rank = 'minion', monLv = 0) {
     const d = getDiff(profile.diff), s = getStats(), m = getMap(profile.map);
     const mapMidLv = m.isSafe ? 1 : (monLv || profile.stageLv || 1);
     const el = elasticFor(s.power, mapMidLv, profile.diff);
-    lastElastic = el.hpF;
+    lastElastic = el.hpF; lastElasticRange = el.hpRange;
     const r = RANK_CFG[rank] || RANK_CFG.minion;
     const baseHp = (220 + mapMidLv * 24) * d.hpM;
     const baseDmg = (18 + mapMidLv * 2.2) * d.dmgM;
@@ -1185,17 +1214,42 @@
     const before=profile.evo.adapt[el]||0; profile.evo.adapt[el]=Math.max(0,before-2); profile.evo.counts[el]=profile.evo.adapt[el]*20;
     toast(`🧬 【${nm}】進化為${branch==='power'?'威力':'流轉'}分支！突破怪物抗${el} Lv.${before}→${profile.evo.adapt[el]}`,'#8dffb0');
     saveNow(); renderPoe(); updateHud(); }
+  const MON_ELEMENTS=['火','冰','雷','毒','風','水','土','光','暗'];
   function spawnEnemy(rank, x, y) {
     const m = getMap(profile.map); if (m.isSafe) return;
     const monLv = rollMonLv(rank); const sc = calcElastic(rank, monLv), cfg = RANK_CFG[rank];
-    const nm = rank==='mage' ? m.m.mage : m.m[rank==='miniBoss'?'mini':rank==='zoneBoss'?'zone':rank==='majorBoss'?'major':rank] || m.m.minion;
+    const nm = LADDER_RANKS.includes(rank) ? (m.m.major||m.m.zone||m.m.minion)
+      : rank==='mage' ? m.m.mage : m.m[rank==='miniBoss'?'mini':rank==='zoneBoss'?'zone':rank==='majorBoss'?'major':rank] || m.m.minion;
+    const ls = ladderScale(rank);
+    // 物理/魔法/屬性防禦：依階級與彈性浮動，強者怪防更高、弱者怪防更低
+    const defBase = {minion:.02,brute:.08,mage:.03,elite:.10,miniBoss:.14,zoneBoss:.18,majorBoss:.22,dayBoss:.20,weekBoss:.23,monthBoss:.26,yearBoss:.30}[rank]||.02;
+    const physDef = Math.min(.55, defBase*sc.factor*(rank==='mage'?0.6:1.15));
+    const magicDef = Math.min(.55, defBase*sc.factor*(rank==='mage'?1.3:0.85));
+    const element = MON_ELEMENTS[(mapNo()+monLv+(rank==='mage'?2:0))%MON_ELEMENTS.length];
+    const elemResist = Math.min(.50, defBase*0.8*sc.factor + adaptLevel(element)*0.03);
+    const dmgType = rank==='mage' ? 'magic' : (BOSS_RANKS.includes(rank) ? 'mixed' : 'phys');
     enemies.push({
       rank, name: nm, buffName: m.m.mageBuff, x: Math.max(BOUNDS.x1, Math.min(BOUNDS.x2, x)), y: Math.max(BOUNDS.y1, Math.min(BOUNDS.y2, y)),
-      hp: sc.hp, maxHp: sc.hp, dmg: sc.dmg, xp: Math.round(sc.xp*getDensity().xp), monLv,
+      hp: Math.round(sc.hp*ls), maxHp: Math.round(sc.hp*ls), dmg: Math.round(sc.dmg*ls), xp: Math.round(sc.xp*getDensity().xp), monLv,
+      physDef, magicDef, elemResist, element, dmgType, elasticF: sc.factor,
+      buffs:{atk:0,def:0,spd:0,shield:0,regen:0}, buffKind:'', debuffCd: 4+Math.random()*3, selfBuffCd: 6+Math.random()*4,
       adaptEl: dominantElement(), adaptLv: adaptLevel(dominantElement()), spd: rank==='brute'?58:rank==='mage'?60:72,
       r: cfg.sz * 0.28, sz: cfg.sz, col: cfg.col, atkCd: 0.8, buffCd: 3.5, buffTimer: 0, flash: 0, phase: Math.random()*6, right: false
     });
   }
+  // 怪物增益技能：攻擊/防禦/速度/護盾/回血/再生，怪物法師群體、精英以上自我
+  const MON_BUFFS=[{id:'atk',name:'攻擊增益',ico:'⚔️'},{id:'def',name:'防禦增益',ico:'🛡️'},{id:'spd',name:'速度增益',ico:'💨'},{id:'shield',name:'護盾增益',ico:'🔵'},{id:'heal',name:'治療增益',ico:'💚'},{id:'regen',name:'再生增益',ico:'🌿'}];
+  function applyMonBuff(e,kind){ const b=MON_BUFFS.find(x=>x.id===kind)||MON_BUFFS[0]; e.buffKind=b.name; e.buffTimer=5;
+    if(kind==='heal') e.hp=Math.min(e.maxHp,e.hp+Math.round(e.maxHp*0.12));
+    else if(kind==='shield') e.buffs.shield=5;
+    else e.buffs[kind]=5; return b; }
+  // 怪物降益技能：降攻/降防/降抗/緩速/中毒/吸魔，對玩家生效有時限
+  const MON_DEBUFFS=[{id:'atkDown',name:'降攻',ico:'⬇️⚔️',dur:6},{id:'defDown',name:'破防',ico:'⬇️🛡️',dur:6},{id:'resDown',name:'降抗',ico:'⬇️✨',dur:6},{id:'slow',name:'緩速',ico:'🐌',dur:4},{id:'poison',name:'中毒',ico:'☠️',dur:5},{id:'manaDrain',name:'吸魔',ico:'🌀',dur:1}];
+  function applyPlayerDebuff(kind,src){ player.debuffs=player.debuffs||{}; const d=MON_DEBUFFS.find(x=>x.id===kind)||MON_DEBUFFS[0];
+    if(kind==='manaDrain') player.mp=Math.max(0,(player.mp||0)-40);
+    else player.debuffs[kind]=Math.max(player.debuffs[kind]||0,d.dur);
+    texts.push({x:player.x,y:player.y-96,vy:-36,txt:`${d.ico} ${src?src.name+'・':''}${d.name}`,col:'#ff8787',sz:12,life:0.95,max:0.95}); return d; }
+  function debuffOn(id){ return !!(player.debuffs&&player.debuffs[id]>0); }
 
   function enterMap(mapId, riftTier = 0) {
     profile.map = mapId; activeRiftTier = riftTier;
@@ -1203,7 +1257,7 @@
     player = {
       x: 1280, y: m.isSafe ? 840 : 800, angle: 0, right: true, moving: false,
       hp: s.maxHp, sh: s.maxShield, mp: 240, maxMp: 240, hpPot: 5, mpPot: 5,
-      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: 0
+      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: 0, debuffs:{}
     };
     enemies = []; loots = []; slashes = []; bolts = []; arrows = []; beams = []; novas = []; texts = []; fps = [];
     if (!m.isSafe) {
@@ -1211,6 +1265,9 @@
       spawnEnemy('brute', 1380, 620); spawnEnemy('mage', 1620, 720);
       spawnEnemy('elite', 1120, 560); spawnEnemy('miniBoss', 1540, 520);
       spawnEnemy(riftTier >= 3 ? 'majorBoss' : 'zoneBoss', 1680, 580);
+      if(!riftTier && !profile.inTower){ const lr=[...LADDER_RANKS].reverse().find(r=>ladderAvailable(r));
+        if(lr){ spawnEnemy(lr, 1900, 520); const st=ladderState(lr);
+          announce(`👑 ${RANK_CFG[lr].label}登場！`,`勝敗累積 ${st.win}勝${st.loss}敗・階梯Lv.${st.lv}（贏下次增強、輸下次減弱）・「今天你打輸，我明天弱一點」`,{}); } }
       if(!riftTier) loots.push({ x:1180, y:820, item:makeItem(null, 0), bob:0 }); // 練功塔不掉裝備
     }
     calcElastic('minion'); updateHud(); saveNow();
@@ -1225,8 +1282,12 @@
   function dmgEnemy(e, amt, crit) {
     if (!e || e.hp<=0) return;
     const adaptRed = e.adaptEl===CLASSES[profile.classId].element ? 1-(e.adaptLv||0)*0.04 : 1;
-    const red = adaptRed * (e.buffTimer > 0 && (e.buffName.includes('盾') || e.buffName.includes('壁壘') || e.buffName.includes('恩賜')) ? 0.72 : 1);
-    const over=Math.max(0,(e.monLv||profile.stageLv||1)-profile.level); const overF=Math.pow(0.93,over)*(player.buffT>0?1.25:1); const _gs=getStats(); const execF=e.hp<e.maxHp*.25?1+_gs.execute:1; const _evoElite=['elite','miniBoss','zoneBoss','majorBoss'].includes(e.rank)?Math.max(skillEvoFx('main').eliteMult,skillEvoFx('ult').eliteMult):1; const final = Math.max(1, Math.round(amt * red * overF * execF * _evoElite));
+    const _pType=(profile.classId==='mage'||profile.classId==='priest')?'magic':'phys';
+    const typedRed = 1-(_pType==='magic'?(e.magicDef||0):(e.physDef||0)); // 物理/魔法防禦減傷
+    const elemRed = CLASSES[profile.classId].element===e.element ? 1-(e.elemResist||0) : 1-(e.elemResist||0)*0.35; // 屬性防禦減傷
+    const buffRed = (e.buffs&&e.buffs.def>0)?0.82:1; const shieldRed=(e.buffs&&e.buffs.shield>0)?0.75:1;
+    const red = adaptRed * typedRed * elemRed * buffRed * shieldRed;
+    const over=Math.max(0,(e.monLv||profile.stageLv||1)-profile.level); const overF=Math.pow(0.93,over)*(player.buffT>0?1.25:1); const _gs=getStats(); const execF=e.hp<e.maxHp*.25?1+_gs.execute:1; const _evoElite=BOSS_RANKS.includes(e.rank)?Math.max(skillEvoFx('main').eliteMult,skillEvoFx('ult').eliteMult):1; const final = Math.max(1, Math.round(amt * red * overF * execF * _evoElite));
     e.hp -= final; e.flash = 0.12; spawnSparks(e.x,e.y-36,crit?'#ffe25c':'#ffb36b',crit?12:6); if(crit||e.rank==='zoneBoss'||e.rank==='majorBoss'){zoomPunch=Math.max(zoomPunch,crit?0.022:0.012); decals.push({x:e.x,y:e.y+4,r:crit?54:78,col:'rgba(255,120,60,',life:6,max:6});}
     texts.push({ x:e.x+(Math.random()-0.5)*22, y:e.y-e.sz*0.58, vy:-52, txt:crit?`暴 ${final}`:`${final}`, col:crit?'#ffe25c':'#fff', sz:crit?19:14, life:0.78, max:0.78 });
     const s = getStats();
@@ -1235,9 +1296,9 @@
   }
 
   function onKill(e) {
-    const rankMul=['zoneBoss','majorBoss'].includes(e.rank)?8:e.rank==='miniBoss'?4:e.rank==='elite'?2.5:e.rank==='brute'||e.rank==='mage'?1.5:1;
+    const rankMul=LADDER_RANKS.includes(e.rank)?12:['zoneBoss','majorBoss'].includes(e.rank)?8:e.rank==='miniBoss'?4:e.rank==='elite'?2.5:e.rank==='brute'||e.rank==='mage'?1.5:1;
     if(profile.classId==='mage')gainBehavior('int',2.2*rankMul); else if(profile.classId==='priest'){gainBehavior('spi',2.0*rankMul);gainBehavior('int',.8*rankMul);} else if(profile.classId==='archer'){gainBehavior('agi',1.8*rankMul);gainBehavior('str',.8*rankMul);} else gainBehavior('str',2.2*rankMul);
-    gainBehavior('vit',.45*rankMul); gainBehavior('agi',.35*rankMul); if(['elite','miniBoss','zoneBoss','majorBoss'].includes(e.rank))gainBehavior('cha',(e.rank==='elite'?2:6)*rankMul);
+    gainBehavior('vit',.45*rankMul); gainBehavior('agi',.35*rankMul); if(BOSS_RANKS.includes(e.rank))gainBehavior('cha',(e.rank==='elite'?2:6)*rankMul);
     const _st=getStats(); const xpGain = Math.max(1, Math.round(e.xp * xpLevelFactor((e.monLv||profile.stageLv||1) - profile.level) * (1+_st.xpGain/100))); if(_st.killHeal)player.hp=Math.min(_st.maxHp,player.hp+_st.maxHp*_st.killHeal); if(_st.killMana)player.mp=Math.min(_st.maxMp,player.mp+_st.killMana);
     profile.xp += xpGain;
     texts.push({ x:e.x+18, y:e.y-e.sz*0.58, vy:-38, txt:`+${xpGain} 經驗`, col:'#9ce3ff', sz:11, life:0.7, max:0.7 });
@@ -1246,14 +1307,14 @@
       profile.talentPts++; ensureAttrs(); profile.attrPts+=2; toast(`✦ 升級至 Lv.${profile.level}！天賦點 +1・六維自由點 +2`, '#ffe25c');
       if(!profile.inTower && profile.level > mapTopLv()) setTimeout(()=>toast('此圖怪物等級太低、經驗大幅衰減，建議往下一張練功地圖推進','#9ce3ff'),600);
     }
-    loots.push({ x:e.x, y:e.y, gold: Math.round(25 * (e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1) * (1+_st.goldFind/100)), bob:0 });
-    const dropChance = e.rank==='zoneBoss'||e.rank==='majorBoss'||e.rank==='miniBoss' ? 1.0 : e.rank==='elite'?0.85:0.32;
+    loots.push({ x:e.x, y:e.y, gold: Math.round(25 * (LADDER_RANKS.includes(e.rank)?25:e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1) * (1+_st.goldFind/100)), bob:0 });
+    const dropChance = BOSS_RANKS.includes(e.rank) ? 1.0 : e.rank==='elite'?0.85:0.32;
     if (!profile.inTower && Math.random() < dropChance) {
-      const minR = e.rank==='majorBoss'?5 : e.rank==='zoneBoss'?4 : e.rank==='miniBoss'?3 : e.rank==='elite'?2 : 0; // rollRarity 依難度閘門封頂
+      const minR = LADDER_RANKS.includes(e.rank)?5 : e.rank==='majorBoss'?5 : e.rank==='zoneBoss'?4 : e.rank==='miniBoss'?3 : e.rank==='elite'?2 : 0; // rollRarity 依難度閘門封頂
       loots.push({ x:e.x+16, y:e.y, item:makeItem(null, Math.min(6, Math.max(minR, activeRiftTier))), bob:0.5 });
     }
-    if (Math.random() < (e.rank==='zoneBoss'||e.rank==='majorBoss'?1:0.25)) {
-      loots.push({ x:e.x-14, y:e.y, soul: e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:1, bob:1.2 });
+    if (Math.random() < (BOSS_RANKS.includes(e.rank)?1:0.25)) {
+      loots.push({ x:e.x-14, y:e.y, soul: LADDER_RANKS.includes(e.rank)?8:e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:1, bob:1.2 });
     }
     if ((e.rank==='zoneBoss'||e.rank==='majorBoss') && !profile.inTower && mapNo()===20) { ensureProfile(); const _allCleared=new Set([...(profile.clearedStages||[]),20]).size>=20; if(_allCleared&&!profile.clearedDiffs.includes(profile.diff)){ profile.clearedDiffs.push(profile.diff); const ni=DIFFS.findIndex(d=>d.id===profile.diff)+1; toast(ni<DIFFS.length?`🏆 ${getDiff(profile.diff).name}通關！解鎖【${DIFFS[ni].name}】難度`:'🏆 混亂通關！', '#ffd042'); } }
     if((e.rank==='zoneBoss'||e.rank==='majorBoss') && !profile.inTower && profile.stage){ ensureProfile(); if(!profile.clearedStages.includes(profile.stage))profile.clearedStages.push(profile.stage); profile.unlockedStage=Math.max(profile.unlockedStage,Math.min(20,profile.stage+1)); const reg=profile.stage;
@@ -1261,9 +1322,11 @@
         onChoice:(idx)=>{ const pur=idx===0; profile.worldline[reg]=Math.max(-100,Math.min(100,(profile.worldline[reg]||0)+(pur?-6:6))); toast(pur?'世界線淨化':'吸收腐敗・世界線偏移',pur?'#9ce3ff':'#c97aff'); saveNow(); updateHud(); } }); }
     if(profile.inTower && (e.rank==='zoneBoss'||e.rank==='majorBoss')){ profile.towerBest[profile.towerTier]=Math.max(profile.towerBest[profile.towerTier]||0,profile.towerStage); toast('練功塔階段通關！獎勵經驗/金幣/材料（不掉裝備）','#ffe25c'); }
     if(e.rank==='miniBoss' && !profile.inTower) toast('小王擊敗！往地圖深處推，區域王在深處守門','#9ce3ff');
-    const gemChance=profile.inTower?0.16:['zoneBoss','majorBoss'].includes(e.rank)?1:e.rank==='miniBoss'?0.72:e.rank==='elite'?0.48:e.rank==='mage'?0.24:e.rank==='brute'?0.18:0.11;
+    const gemChance=profile.inTower?0.16:BOSS_RANKS.includes(e.rank)?1:e.rank==='elite'?0.48:e.rank==='mage'?0.24:e.rank==='brute'?0.18:0.11;
     if(Math.random()<gemChance){ const gem=rollGemDrop(e.rank); loots.push({x:e.x+30,y:e.y+12,gem,bob:1.6}); }
-    Object.values(profile.equipped).flatMap(it=>it?.socketed||[]).forEach(g=>gainGemProf(g.gemCat,['zoneBoss','majorBoss'].includes(e.rank)?5:1,g.gemType));
+    Object.values(profile.equipped).flatMap(it=>it?.socketed||[]).forEach(g=>gainGemProf(g.gemCat,BOSS_RANKS.includes(e.rank)?5:1,g.gemType));
+    if(LADDER_RANKS.includes(e.rank)){ const st=ladderState(e.rank); st.win++; st.lv=Math.min(10,st.lv+1); st.lastPeriod=periodKey(e.rank); st.lastResult='win';
+      announce(`👑 ${RANK_CFG[e.rank].label}擊敗！`,`累積 ${st.win}勝${st.loss}敗・階梯Lv.${st.lv}，下次更強，獎勵同步提高`,{}); }
     saveNow();
   }
 
@@ -1273,7 +1336,7 @@
     const s = getStats(), cid = profile.classId;
     player.atkCd = Math.max(0.12, 0.34 / s.atkSpd * (1-s.cdr));
     player.atkAnim = 0.26; player.atkMax = 0.26; player.swingDir = -(player.swingDir || 1);
-    const evo=skillEvoFx('main'), dmgBase=s.rawDmg*evo.mult; player.atkCd*=evo.cdMult; player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse(); gainSkillUse('main'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',.55); if(cid==='priest')gainBehavior('cha',.12);
+    const evo=skillEvoFx('main'), dmgBase=s.rawDmg*evo.mult*(debuffOn('atkDown')?0.78:1); // 怪物降攻生效 player.atkCd*=evo.cdMult; player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse(); gainSkillUse('main'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',.55); if(cid==='priest')gainBehavior('cha',.12);
     const t = nearest(player.x, player.y, 580);
     if (t) { player.angle = Math.atan2(t.y - player.y, t.x - player.x); player.right = Math.cos(player.angle) >= 0; }
     const crit = Math.random() < s.critC;
@@ -1373,7 +1436,7 @@
     const ml = Math.hypot(mx, my); if (ml > 1) { mx/=ml; my/=ml; }
     if (player.dashT > 0) { player.dashT -= dt; player.x += player.dx*660*dt; player.y += player.dy*560*dt; gainBehavior('agi',dt*7); }
     else if (ml > 0.08) {
-      player.moving = true; player.x += mx*s.spd*dt; player.y += my*(s.spd*0.85)*dt; gainBehavior('agi',dt*1.15);
+      player.moving = true; const _spd=s.spd*(debuffOn('slow')?0.62:1); player.x += mx*_spd*dt; player.y += my*(_spd*0.85)*dt; // 緩速生效 gainBehavior('agi',dt*1.15);
       player.angle = Math.atan2(my, mx); if (Math.abs(mx)>0.1) player.right = mx > 0;
       const pv = Math.floor(player.walk/Math.PI); player.walk += dt*11;
       if (Math.floor(player.walk/Math.PI) !== pv) {
@@ -1382,6 +1445,10 @@
     } else player.moving = false;
     player.x = Math.max(BOUNDS.x1, Math.min(BOUNDS.x2, player.x));
     player.y = Math.max(BOUNDS.y1, Math.min(BOUNDS.y2, player.y));
+    if(player.debuffs){ Object.keys(player.debuffs).forEach(k=>player.debuffs[k]=Math.max(0,player.debuffs[k]-dt));
+      if(player.debuffs.poison>0 && !m.isSafe){ player._poisonT=(player._poisonT||0)+dt;
+        if(player._poisonT>=1){ player._poisonT=0; const pd=Math.max(1,Math.round(s.maxHp*0.012)); player.hp=Math.max(1,player.hp-pd);
+          texts.push({x:player.x,y:player.y-74,vy:-40,txt:`☠️-${pd}`,col:'#69db7c',sz:12,life:.6,max:.6}); } } }
     if (keys.Space) castAtk();
 
     const ip = document.getElementById('interactPill');
@@ -1406,27 +1473,49 @@
     for (let i = enemies.length-1; i>=0; i--) {
       const e = enemies[i]; if (e.hp<=0) { enemies.splice(i,1); continue; }
       e.flash = Math.max(0, e.flash-dt); e.atkCd = Math.max(0, e.atkCd-dt); e.buffTimer = Math.max(0, e.buffTimer-dt);
-      // Buff-casting Monster Mage AI!
+      if(e.buffs)Object.keys(e.buffs).forEach(k=>e.buffs[k]=Math.max(0,e.buffs[k]-dt));
+      if(e.buffs&&e.buffs.regen>0)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*0.012*dt); // 再生增益
+      // 怪物增益技能：法師群體增益（攻/防/速/盾/治療/再生輪替）
       if (e.rank === 'mage') {
         e.buffCd -= dt;
         if (e.buffCd <= 0) {
-          e.buffCd = 5.5;
-          enemies.forEach(ally => { if (Math.hypot(ally.x-e.x, ally.y-e.y) < 260) { ally.buffTimer = 5.0; if (e.buffName.includes('癒合')) ally.hp = Math.min(ally.maxHp, ally.hp + Math.round(ally.maxHp*0.12)); } });
-          texts.push({ x:e.x, y:e.y-92, vy:-30, txt:`✨ ${e.buffName}`, col:'#d896ff', sz:12, life:0.95, max:0.95 });
+          e.buffCd = 5.5; e._buffIdx=((e._buffIdx||0)+1)%MON_BUFFS.length;
+          const bk=MON_BUFFS[e._buffIdx].id; let bn='';
+          enemies.forEach(ally => { if (Math.hypot(ally.x-e.x, ally.y-e.y) < 300) bn=applyMonBuff(ally,bk).name; });
+          texts.push({ x:e.x, y:e.y-92, vy:-30, txt:`✨ ${e.buffName}・${bn}`, col:'#d896ff', sz:12, life:0.95, max:0.95 });
           Snd.buff();
         }
       }
+      // 精英以上自我增益
+      if (BOSS_RANKS.includes(e.rank)) { e.selfBuffCd=(e.selfBuffCd??6)-dt;
+        if(e.selfBuffCd<=0){ e.selfBuffCd=8; e._buffIdx=((e._buffIdx||0)+1)%MON_BUFFS.length;
+          const b=applyMonBuff(e,MON_BUFFS[e._buffIdx].id);
+          texts.push({x:e.x,y:e.y-e.sz-24,vy:-30,txt:`${b.ico} ${b.name}`,col:'#ffd042',sz:12,life:0.95,max:0.95}); } }
+      // 怪物降益技能：法師/精英/王對玩家降攻破防降抗緩速中毒吸魔
+      if (e.rank==='mage'||BOSS_RANKS.includes(e.rank)) { e.debuffCd=(e.debuffCd??5)-dt;
+        const _pd=Math.hypot(player.x-e.x,player.y-e.y);
+        if(e.debuffCd<=0 && _pd<460){ e.debuffCd=BOSS_RANKS.includes(e.rank)?6.5:8;
+          e._debuffIdx=((e._debuffIdx||0)+1)%MON_DEBUFFS.length;
+          applyPlayerDebuff(MON_DEBUFFS[e._debuffIdx].id,e); } }
       const dx = player.x-e.x, dy = player.y-e.y, d = Math.hypot(dx,dy)||1; e.right = dx>=0;
-      const effSpd = e.spd * (e.buffTimer>0 ? 1.18 : 1.0);
+      const effSpd = e.spd * ((e.buffs&&e.buffs.spd>0) ? 1.30 : e.buffTimer>0 ? 1.12 : 1.0);
       if (d > e.r + 32) { e.x += (dx/d)*effSpd*dt; e.y += (dy/d)*effSpd*0.85*dt; e.phase += dt*7; }
       else if (e.atkCd<=0 && player.inv<=0) {
         e.atkCd = 1.15;
-        if(Math.random()<s.evade){gainBehavior('agi',2.5);texts.push({x:player.x,y:player.y-74,vy:-45,txt:'閃避',col:'#9ce3ff',sz:13,life:.6,max:.6});e.atkCd=1.15;continue;} const typedDef=e.rank==='mage'?s.magicDef:(e.rank==='zoneBoss'||e.rank==='majorBoss')?(s.physDef+s.magicDef)/2:s.physDef; let inc = Math.round(e.dmg * (e.buffTimer>0?1.2:1.0) * (1 - s.dmgRed) * (1-typedDef) * (1-s.resist/100) * (1+Math.max(0,(e.monLv||profile.stageLv||1)-profile.level)*0.09)); if(s.thorns)dmgEnemy(e,Math.max(1,Math.round(inc*s.thorns)),false);
+        if(Math.random()<s.evade){gainBehavior('agi',2.5);texts.push({x:player.x,y:player.y-74,vy:-45,txt:'閃避',col:'#9ce3ff',sz:13,life:.6,max:.6});e.atkCd=1.15;continue;} const _defDown=debuffOn('defDown')?0.12:0, _resDown=debuffOn('resDown')?18:0;
+        const _physDef=Math.max(0,s.physDef-_defDown), _magicDef=Math.max(0,s.magicDef-_defDown), _resist=Math.max(0,s.resist-_resDown);
+        // 物理/魔法/屬性減傷分段：物理吃物理防禦、魔法吃魔法防禦+抗性、混合各半
+        const _physPart=(1-_physDef), _magicPart=(1-_magicDef)*(1-_resist/100);
+        const typedRed=e.dmgType==='magic'?_magicPart:e.dmgType==='mixed'?(_physPart+_magicPart)/2:_physPart*(1-_resist/400);
+        let inc = Math.round(e.dmg * ((e.buffs&&e.buffs.atk>0)?1.25:e.buffTimer>0?1.12:1.0) * (1 - s.dmgRed) * typedRed * (1+Math.max(0,(e.monLv||profile.stageLv||1)-profile.level)*0.09)); if(s.thorns)dmgEnemy(e,Math.max(1,Math.round(inc*s.thorns)),false);
         gainBehavior('vit',Math.min(4,.8+inc/220)); if(player.sh>0)gainBehavior('spi',.35); if (player.sh > 0) { const ab = Math.min(player.sh, inc); player.sh -= ab; inc -= ab; }
         if (inc > 0) {
           player.hp = Math.max(0, player.hp - inc);
           texts.push({ x:player.x, y:player.y-74, vy:-45, txt:`-${inc}`, col:'#ff6b6b', sz:14, life:0.68, max:0.68 });
-          if (player.hp<=0) { state = 'dead'; document.getElementById('deadModal').classList.remove('hidden'); return; }
+          if (player.hp<=0) { const _lr=enemies.find(x=>LADDER_RANKS.includes(x.rank)&&x.hp>0);
+          if(_lr){ const st=ladderState(_lr.rank); st.loss++; st.lv=Math.max(-5,st.lv-1); st.lastPeriod=periodKey(_lr.rank); st.lastResult='loss'; saveNow();
+            toast(`👑 ${RANK_CFG[_lr.rank].label}：今天你打輸，我明天弱一點（階梯Lv.${st.lv}）`,'#ffd042'); }
+          state = 'dead'; document.getElementById('deadModal').classList.remove('hidden'); return; }
         }
       }
     }
@@ -1585,7 +1674,9 @@
         ctx.restore();
         ctx.fillStyle='rgba(0,0,0,0.8)'; ctx.fillRect(e.x-26, e.y-e.sz+2, 52, 6);
         ctx.fillStyle=e.col; ctx.fillRect(e.x-25, e.y-e.sz+3, 50*Math.max(0,e.hp/e.maxHp), 4);
-        ctx.font='800 9.5px sans-serif'; ctx.textAlign='center'; ctx.fillStyle=e.col; ctx.fillText(`${e.name} Lv.${e.monLv||''}`, e.x, e.y-e.sz-3); if(e.adaptLv>0){ ctx.font='800 9px sans-serif'; ctx.fillStyle='#c97aff'; ctx.fillText(`🧬抗${e.adaptEl} Lv.${e.adaptLv}`, e.x, e.y-e.sz-14); }
+        ctx.font='800 9.5px sans-serif'; ctx.textAlign='center'; ctx.fillStyle=e.col; ctx.fillText(`${BOSS_RANKS.includes(e.rank)?RANK_CFG[e.rank].label+'・':''}${e.name} Lv.${e.monLv||''} ${e.element||''}屬`, e.x, e.y-e.sz-3);
+        ctx.font='800 8.5px sans-serif'; ctx.fillStyle='#9ce3ff';
+        ctx.fillText(`物防${Math.round((e.physDef||0)*100)}% 魔防${Math.round((e.magicDef||0)*100)}% 屬抗${Math.round((e.elemResist||0)*100)}%${e.buffTimer>0?' ✨'+(e.buffKind||'增益'):''}`, e.x, e.y-e.sz+8); if(e.adaptLv>0){ ctx.font='800 9px sans-serif'; ctx.fillStyle='#c97aff'; ctx.fillText(`🧬抗${e.adaptEl} Lv.${e.adaptLv}`, e.x, e.y-e.sz-14); }
       } else {
         ctx.save(); ctx.translate(player.x, player.y);
         ctx.fillStyle='rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(0,6,30,9,0,0,Math.PI*2); ctx.fill();
@@ -1730,7 +1821,7 @@
     document.getElementById('uiNameChip').textContent = `${profile.name} (${cm.name})`;
     document.getElementById('uiGoldChip').textContent = `💰 ${profile.gold.toLocaleString()}`;
     document.getElementById('uiSoulChip').textContent = `💎 ${profile.souls}`;
-    document.getElementById('uiElasticChip').textContent = `${lastElastic>1.05?'遇強則強':lastElastic<0.95?'遇弱則弱':'彈性'} ${lastElastic.toFixed(2)}x`;
+    document.getElementById('uiElasticChip').textContent = `${lastElastic>1.05?'遇強則強':lastElastic<0.95?'遇弱則弱':'彈性'} ${lastElastic.toFixed(2)}x（浮動${lastElasticRange[0].toFixed(2)}-${lastElasticRange[1].toFixed(2)}）`;
     document.getElementById('uiMapTitle').textContent = m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`練功地圖(${mapBaseLv()}-${mapTopLv()})・怪Lv.${mapBaseLv()}-${mapTopLv()}混・腐敗${(profile.worldline||{})[mapNo()]||0}`);
     document.getElementById('uiDiffTitle').textContent = d.name + '・' + getDensity().name;
     ensureProfile(); const _el=dominantElement(); document.getElementById('uiEvoChip').textContent = `演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:'');
@@ -1743,7 +1834,7 @@
     sw.textContent = profile.stance==='1h' ? '🛡️ 劍盾' : '⚔️ 大劍';
     const setCd = (id, v) => { const el = document.getElementById(id); if (v>0.05) { el.classList.remove('hidden'); el.textContent = v.toFixed(1); } else el.classList.add('hidden'); };
     setCd('cdAtk', player.atkCd); setCd('cdDash', player.dashCd); setCd('cdShield', player.shCd); setCd('cdUlt', player.ultCd);
-    const boss = enemies.find(e => e.rank==='zoneBoss'||e.rank==='majorBoss');
+    const boss = enemies.find(e => LADDER_RANKS.includes(e.rank)) || enemies.find(e => e.rank==='zoneBoss'||e.rank==='majorBoss');
     const bh = document.getElementById('bossHud');
     if (boss) { bh.classList.remove('hidden'); document.getElementById('bossNameTxt').textContent = `${RANK_CFG[boss.rank].label}・${boss.name}`; const pct = Math.max(0, Math.round(boss.hp/boss.maxHp*100)); document.getElementById('bossPctTxt').textContent = pct+'%'; document.getElementById('bossFill').style.width = pct+'%'; }
     else bh.classList.add('hidden');
@@ -1780,7 +1871,7 @@
       <div class="stat-row"><span>護盾值</span><b>${s.maxShield.toLocaleString()}</b></div>
       <div class="stat-row"><span>暴擊率</span><b>${s.critPct}%</b></div>
       <div class="stat-row"><span>生命吸取</span><b>${s.leech.toFixed(1)}%</b></div>
-      <div class="stat-row"><span>減傷</span><b>${Math.round(s.dmgRed*100)}%</b></div><div class="stat-row"><span>六維</span><b>力${Math.floor(s.attrs.str)} 體${Math.floor(s.attrs.vit)} 敏${Math.floor(s.attrs.agi)} 智${Math.floor(s.attrs.int)} 精${Math.floor(s.attrs.spi)} 魅${Math.floor(s.attrs.cha)}</b></div>`;
+      <div class="stat-row"><span>物理防禦/魔法防禦</span><b>${Math.round(s.physDef*100)}% / ${Math.round(s.magicDef*100)}%</b></div><div class="stat-row"><span>全減傷/屬性抗性</span><b>${Math.round(s.dmgRed*100)}% / ${Math.round(s.resist)}</b></div><div class="stat-row"><span>王階梯</span><b>${LADDER_RANKS.map(r=>{const st=ladderState(r);return RANK_CFG[r].label+st.win+'勝'+st.loss+'敗Lv.'+st.lv;}).join('・')}</b></div><div class="stat-row"><span>六維</span><b>力${Math.floor(s.attrs.str)} 體${Math.floor(s.attrs.vit)} 敏${Math.floor(s.attrs.agi)} 智${Math.floor(s.attrs.int)} 精${Math.floor(s.attrs.spi)} 魅${Math.floor(s.attrs.cha)}</b></div>`;
 
     const bf=document.getElementById('bagFilters'); if(bf){ bf.innerHTML=''; [['all','全部'],['equip','裝備'],['gem','寶石'],...GEM_CATS.map(c=>[c.id,c.name.replace('寶石','')])].forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.className='btn-dark';b.textContent=label;b.style.opacity=(profile.bagFilter||'all')===id?'1':'.55';b.onclick=()=>{profile.bagFilter=id;selectedBagIdx=-1;saveNow();renderTri();};bf.appendChild(b);}); }
     const visible=profile.bag.map((it,i)=>({it,i})).filter(({it})=>(profile.bagFilter||'all')==='all'||(profile.bagFilter==='equip'&&it.kind!=='gem')||(profile.bagFilter==='gem'&&it.kind==='gem')||it.gemCat===profile.bagFilter);
@@ -2172,6 +2263,13 @@
     if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
     if(new URLSearchParams(location.search).get('autotest')==='map'){ renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='boss'){ const zb=enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss'); if(zb){ zb.hp=1; dmgEnemy(zb,99999999,true); } }
+    if(new URLSearchParams(location.search).get('autotest')==='ladder'){ enemies=[]; LADDER_RANKS.forEach((r,i)=>spawnEnemy(r,900+i*260,560));
+      spawnEnemy('mage',1000,760); spawnEnemy('elite',1250,760);
+      const mg=enemies.find(e=>e.rank==='mage'); enemies.forEach(a=>applyMonBuff(a,'atk')); applyMonBuff(mg,'def');
+      applyPlayerDebuff('atkDown',mg); applyPlayerDebuff('defDown',mg); applyPlayerDebuff('poison',mg);
+      const el1=elasticFor(800,35,'normal',-1), el2=elasticFor(3400,35,'normal',1);
+      document.body.dataset.ladderTest=`ranks=${enemies.map(e=>e.rank+':'+e.maxHp+'/'+e.dmg+'/物防'+Math.round(e.physDef*100)+'/魔防'+Math.round(e.magicDef*100)+'/'+e.element+e.dmgType).join(',')} buff=${mg.buffKind} debuffs=${Object.keys(player.debuffs).filter(k=>player.debuffs[k]>0).join('+')} floatWeak=${el1.hpF.toFixed(2)} floatStrong=${el2.hpF.toFixed(2)} width=${el1.width.toFixed(3)}`;
+      console.log(document.body.dataset.ladderTest); }
     if(new URLSearchParams(location.search).get('autotest')==='elastic'){ const rows=[800,1700,3400].map(p=>{const e=elasticFor(p,35,'normal');return `pow${p}:ratio${e.ratio.toFixed(2)}/hpF${e.hpF.toFixed(2)}/dmgF${e.dmgF.toFixed(2)}`;}); document.body.dataset.elasticTest=`power=${getStats().power} chip=${document.getElementById('uiElasticChip').textContent} ${rows.join(' ')} enemies=${enemies.map(e=>e.rank+':'+e.maxHp+'/'+e.dmg).join(',')}`; console.log(document.body.dataset.elasticTest); }
     updateHud(); } };
 })();
