@@ -1700,7 +1700,7 @@
     const rawDmg = Math.max(10, Math.round(dmg * dmgMult * (dmgType==='magic'?magicMult:physMult)));
     const maxHp = Math.max(100, Math.round(hp));
     const maxShield = Math.max(0, Math.round(shield));
-    const sustainPow = profile.classId==='priest' ? maxHp*0.045 : (profile.level>=35&&profile.subClass==='priest' ? maxHp*0.02 : 0); // 祭司治療續航計入戰力，區王彈性跟上
+    const sustainPow = profile.classId==='priest' ? maxHp*0.11 : (profile.level>=35&&profile.subClass==='priest' ? maxHp*0.045 : 0); // 祭司治療續航計入戰力上修（2026-12-30）：治療約5%/秒，王戰60秒等效多打掉約3條血，舊0.045低估，區王彈性跟不上祭司
     const power = Math.round(rawDmg * 1.3 + maxHp * 0.18 + maxShield * 0.22 + resist*8 + summonPow*900 + mf*2 + (physDef+magicDef)*900 + dmgRed*700 + evade*500 + crit*6 + (atkSpd-1)*300 + sustainPow); // 戰力含武器裝備盾牌飾品六維行為成長的攻防血盾與治療續航
     return { attrs:A, attrBreakdown:attrBd, attrPts:profile.attrPts||0, rawDmg, maxHp, maxShield, critC: Math.min(0.95, (crit)/100), critPct: Math.round(Math.min(95, crit)), critMult: 1.75+critDmgBonus, maxMp:Math.round(maxMp),resist,resistCap,thorns,killHeal,killMana,barrier,regen,mpRegen,mf,goldFind,xpGain,pickup,potion,potionCd,cdr,evade,area,duration,execute,summonPow,chainChance,splitChance,reviveGuard,potionCarry, leech, chain, split, atkSpd, spd, dmgRed, manaMult, power, physMult, magicMult, dmgType, physDef, magicDef };
   }
@@ -1715,7 +1715,7 @@
   // 強者仍清得快（血只跟上部分）、弱者有喘息但越級基礎血傷與越級壓制仍在，不抹平等級差。
   const DIFF_EXPECT = { normal:1, hard:1.35, nightmare:1.8, hell:2.4, chaos:3.2 };
   let lastElasticRange = [1,1];
-  function elasticFor(power, monLv, diffId, roll) {
+  function elasticFor(power, monLv, diffId, roll, rank) {
     const lv = Math.max(1, monLv || 1);
     const expectPow = (170 + 52 * lv) * (DIFF_EXPECT[diffId] || 1);
     const ratio = Math.max(0.1, (power || 0) / expectPow);
@@ -1727,8 +1727,10 @@
     const eqList = Object.values(profile.equipped||{}).filter(Boolean);
     const sockets = eqList.reduce((a,it)=>a+((it.socketed)?it.socketed.length:0),0);
     const eqScore = eqList.reduce((a,it)=>a+(it.tier||1)+({white:0,green:1,blue:2,yellow:3,purple:4,orange:5,gold:6}[it.rarity]||0),0); // 武器裝備盾牌飾品階級品質
-    const width = Math.min(0.14, 0.04 + beh/9000 + grow*0.0012 + sockets*0.003 + eqScore*0.0006);
-    const r = (roll===undefined ? Math.random()*2-1 : Math.max(-1,Math.min(1,roll)));
+    const healW = profile.classId==='priest' ? 0.035 : (profile.level>=35&&profile.subClass==='priest' ? 0.015 : 0); // 治療續航也放大浮動區間
+    const width = Math.min(0.17, 0.04 + beh/9000 + grow*0.0012 + sockets*0.003 + eqScore*0.0006 + healW);
+    let r = (roll===undefined ? Math.random()*2-1 : Math.max(-1,Math.min(1,roll)));
+    if(rank && typeof BOSS_RANKS!=='undefined' && BOSS_RANKS.includes(rank) && ratio>1.15) r=Math.max(r,0); // 遇強則強：強者打王只抽浮動區間上半，王不抽弱
     const hpF = Math.min(1.65, Math.max(0.65, baseHpF*(1+r*width)));
     const dmgF = Math.min(1.42, Math.max(0.74, baseDmgF*(1+r*width*0.6)));
     return { ratio, expectPow: Math.round(expectPow), hpF, dmgF, baseHpF, baseDmgF, width,
@@ -1737,7 +1739,7 @@
   function calcElastic(rank = 'minion', monLv = 0) {
     const d = getDiff(profile.diff), s = getStats(), m = getMap(profile.map);
     const mapMidLv = m.isSafe ? 1 : (monLv || profile.stageLv || 1);
-    const el = elasticFor(s.power, mapMidLv, profile.diff);
+    const el = elasticFor(s.power, mapMidLv, profile.diff, undefined, rank);
     lastElastic = el.hpF; lastElasticRange = el.hpRange;
     const r = RANK_CFG[rank] || RANK_CFG.minion;
     const baseHp = (220 + mapMidLv * 24) * d.hpM;
@@ -4247,7 +4249,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-priestboss-1';
+  const GAME_VERSION='2026.12.30-priestboss-2';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
