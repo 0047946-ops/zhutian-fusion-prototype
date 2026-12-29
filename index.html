@@ -654,7 +654,7 @@
   }
 
   /* === 人物/背包分頁正確（Zhang：按人物快捷鍵是背包，不對）===
-     👤人物=屬性六維+裝備12格+詳細屬性；🎒背包=裝備比較+背包100格；🏪NPC=三欄 */
+     👤人物=屬性六維+裝備12格+詳細屬性；🎒背包=裝備比較+背包1000格；🏪NPC=三欄 */
   .tri-tabs{ display:flex; gap:6px; margin:0 0 8px; flex:none; }
   .tri-tabs button{ flex:1; padding:8px 4px; border-radius:9px; border:1.5px solid #5c4b37;
     background:rgba(34,28,25,.92); color:var(--dim); font-weight:900; font-size:13px; cursor:pointer;
@@ -903,7 +903,7 @@
         </div>
         <!-- RIGHT: Inventory Bag -->
         <div class="tri-col" id="triColBag">
-          <div class="col-title"><span>背包（<span id="bagCnt">0</span>/100）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
+          <div class="col-title"><span>背包（<span id="bagCnt">0</span>/1000）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
           <div class="bag-filters" id="bagFilters"></div><div class="bag-grid" id="bagGrid"></div>
           <div style="font-size:10px;color:var(--dim);">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-gold)">金</span>・<span style="color:var(--r-orange)">橘</span></div>
         </div>
@@ -1206,7 +1206,7 @@
     { id:'crit',  name:'暴擊輔助', color:'#51cf66', desc:'暴擊機率 +', mult:1.15 },
     { id:'split', name:'分裂輔助', color:'#4dabf7', desc:'額外投射物 +', mult:1.30 }
   ];
-  const BAG_CAP = 100;
+  const BAG_CAP = 1000; // 背包1000格（2026-12-30 定案，原100格）
   const GEM_CATS = [
     {id:'attr',name:'屬性寶石',ico:'🔴',color:'#ff6b6b',w:24,gate:()=>true,desc:'力量/靈巧/智力與基礎攻防'},
     {id:'skill',name:'技能寶石',ico:'🔵',color:'#4dabf7',w:15,gate:()=>true,desc:'主動技能型態與技能傷害'},
@@ -2611,7 +2611,7 @@
       const l = loots[i]; l.bob += dt*3.5;
       const blocked = lootBlocked(l,s);
       if (blocked && (l.gem||l.item) && gTime-_bagFullToastAt>8) { _bagFullToastAt=gTime;
-        toast('⚠️ 背包已滿（100/100），裝備/寶石留在地上，回村整理再撿','#ff8787'); }
+        toast(`⚠️ 背包已滿（${BAG_CAP}/${BAG_CAP}），裝備/寶石留在地上，回村整理再撿`,'#ff8787'); }
       // 磁吸：手動=拾取範圍（寶石/天賦可擴大）；自動練功至少260，掉落物飛向玩家
       const ld0 = Math.hypot(l.x-player.x, l.y-player.y);
       const magnetR = profile.auto ? Math.max(s.pickup,260) : s.pickup;
@@ -3042,7 +3042,8 @@
     const bf=document.getElementById('bagFilters'); if(bf){ bf.innerHTML=''; [['all','全部'],['equip','裝備'],['gem','寶石'],...GEM_CATS.map(c=>[c.id,c.name.replace('寶石','')])].forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.className='btn-dark';b.textContent=label;b.style.opacity=(profile.bagFilter||'all')===id?'1':'.55';b.onclick=()=>{profile.bagFilter=id;selectedBagIdx=-1;saveNow();renderTri();};bf.appendChild(b);}); }
     const visible=profile.bag.map((it,i)=>({it,i})).filter(({it})=>(profile.bagFilter||'all')==='all'||(profile.bagFilter==='equip'&&it.kind!=='gem')||(profile.bagFilter==='gem'&&it.kind==='gem')||it.gemCat===profile.bagFilter);
     const bg = document.getElementById('bagGrid'); bg.innerHTML = '';
-    for (let vi=0;vi<BAG_CAP;vi++) {
+    const _padTo=Math.min(BAG_CAP,Math.max(40,Math.ceil((visible.length+1)/8)*8)); // 1000格不建1000空DOM，只補滿一排
+    for (let vi=0;vi<_padTo;vi++) {
       const rec=visible[vi], it=rec?.it, i=rec?.i, el = document.createElement('div');
       el.className = 'bag-slot' + (i===selectedBagIdx?' sel':'');
       if (it) {
@@ -3648,6 +3649,10 @@
       {id:'p5',ico:'🔨',name:'懲戒重錘',cd:4,mult:2.2,aoe:110,desc:'近戰220%聖痕'},
       {id:'p6',ico:'👼',name:'聖泉結界',cd:15,mult:0,aoe:0,heal:.10,buff:1,desc:'回血10%+護盾結界'}]}};
   function skillEnabled(sk){ const s=sysEnsure(); return s.skillOn[sk.id]!==false; }
+  // 冷卻自癒：skillCd 存 performance.now() 絕對時間，存檔跨重載後 now 歸零，舊時間戳變數百秒假冷卻（實測582秒）。
+  // 合法剩餘冷卻不可能超過技能本身 cd，超過即視為過期清除，舊存檔自動恢復。
+  function skillCdLeft(sk){ const s=sysEnsure(),now=performance.now()/1000,left=(s.skillCd[sk.id]||0)-now;
+    if(left>sk.cd+0.5||left<0){ delete s.skillCd[sk.id]; return 0; } return left; }
   // 書本技能快捷：中六技能列順序由玩家拖曳決定，按鍵1-6=快捷槽1-6
   function skillOrderList(){ const s=sysEnsure(),cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight;
     const ids=cls.skills.map(sk=>sk.id);
@@ -3664,7 +3669,7 @@
     return castBasic(cls.skills.indexOf(sk),source); }
   function castBasic(idx,source){ const s=sysEnsure(),cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,sk=cls.skills[idx]; if(!sk||state!=='playing')return false;
     if(!skillEnabled(sk)){ if(source!=='auto')toast(`☐ ${sk.name} 未勾選，不能釋放（點下面📖書本打勾）`,'#ff8787'); return false; }
-    const now=performance.now()/1000; if((s.skillCd[sk.id]||0)>now)return false;
+    const now=performance.now()/1000; if(skillCdLeft(sk)>0)return false;
     const st=getStats(); s.skillCd[sk.id]=now+sk.cd*(1-Math.min(.5,st.cdr||0));
     s.skillLv[sk.id]=(s.skillLv[sk.id]||0)+1; evoGain('beh',1.2);
     const link=gemLinkFx(); const mult=sk.mult*(1+Math.min(.5,(s.skillLv[sk.id]-1)*.002))*link.mult;
@@ -3684,7 +3689,7 @@
     const hpPct=player.hp/Math.max(1,st.maxHp),d=Math.hypot(target.x-player.x,target.y-player.y);
     const ordered=skillOrderList();
     for(let n=0;n<6;n++){ const i=((SYS.autoSkillIdx||0)+n)%6,sk=ordered[i];
-      if(!skillEnabled(sk)||(s.skillCd[sk.id]||0)>now)continue; // 沒打勾自動也不能釋放
+      if(!skillEnabled(sk)||skillCdLeft(sk)>0)continue; // 沒打勾自動也不能釋放
       if(sk.heal&&!sk.mult&&hpPct>0.72)continue; if(sk.buff&&!sk.mult&&(player.buffT||0)>2)continue;
       if(sk.dash&&d<150)continue; if(sk.mult>0&&d>560)continue;
       if(castBasic(cls.skills.indexOf(sk),'auto')){ SYS.autoSkillIdx=(i+1)%6; SYS.autoSkillNext=now+0.45; return true; } }
@@ -3845,10 +3850,10 @@
       document.getElementById('app').appendChild(bar); }
     const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,s=sysEnsure(),now=performance.now()/1000;
     const ordered=skillOrderList();
-    const _sig=profile.classId+'|'+ordered.map(sk=>sk.id+(skillEnabled(sk)?1:0)+':'+Math.ceil(Math.max(0,(s.skillCd[sk.id]||0)-now))).join(',');
+    const _sig=profile.classId+'|'+ordered.map(sk=>sk.id+(skillEnabled(sk)?1:0)+':'+Math.ceil(skillCdLeft(sk))).join(',');
     if(bar._sig!==_sig){ bar._sig=_sig;
       bar.innerHTML=`<button type="button" class="book-btn" data-book="1" title="📖 技能快捷：拖曳技能到快捷槽1-6・勾選才能釋放">📖<div>技能快捷</div></button>`
-      +ordered.map((sk,slot)=>{const cd=Math.max(0,(s.skillCd[sk.id]||0)-now),on=skillEnabled(sk),i=cls.skills.indexOf(sk);
+      +ordered.map((sk,slot)=>{const cd=skillCdLeft(sk),on=skillEnabled(sk),i=cls.skills.indexOf(sk);
       return `<button type="button" data-basic="${i}" title="快捷${slot+1}：${sk.name} ${sk.desc}${on?'':'（未勾選不能釋放）'}" style="border:1px solid ${!on?'#7a3b3b':cd>0?'#555':'#69db7c'};cursor:pointer;opacity:${!on?.4:cd>0?.45:1};filter:${on?'none':'grayscale(1)'}">${on?'☑':'☐'}${sk.ico}${sk.name.slice(0,2)}<div>${!on?'未勾選':cd>0?'冷卻'+cd.toFixed(0):'快捷'+(slot+1)}</div></button>`;}).join(''); }
     if(!bar._bound){ bar._bound=true; bar.addEventListener('pointerdown',e=>{
       if(e.target.closest('[data-book]')){ e.preventDefault(); openSkillBook(); return; }
@@ -4242,7 +4247,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-knightwalk-3';
+  const GAME_VERSION='2026.12.30-cdfix-bag1000-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4480,6 +4485,16 @@
       s.skillOn={k1:false,k2:true}; openSysPanel(); renderSkillBar(); document.querySelector('[data-skill-on="k1"]')?.scrollIntoView({block:'center'});
       document.body.dataset.skillCheckTest=`manualOff=${manualOff} cdOff=${cdOff} manualOn=${manualOn} autoOff=${autoOff} autoOn=${autoOn} savedK1=${saved?.sys?.skillOn?.k1} savedK2=${saved?.sys?.skillOn?.k2} adapt=${adaptRows.join(',')} minion1000=${JSON.stringify(counts)} bossLabel=${adaptLabel(enemies[0])}`;
       console.log(document.body.dataset.skillCheckTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='cdfix'){ profile.classId='priest'; enterMap('crypt'); state='playing'; enemies=[]; spawnEnemy('elite',player.x+180,player.y); enemies[0].hp=enemies[0].maxHp=999999;
+      const s=sysEnsure(),now=performance.now()/1000; s.skillOn={}; s.skillOrder=null;
+      s.skillCd={p1:now+582,p2:now+485,p3:now+581}; // 重現舊存檔跨重載假冷卻
+      const lefts=BASIC_SKILLS.priest.skills.map(sk=>skillCdLeft(sk).toFixed(1)).join(',');
+      const castAfter=castBasic(0); renderSkillBar();
+      const barTxt=document.getElementById('skillBar6').textContent.replace(/\s+/g,'');
+      const bagBefore=profile.bag.length; let added=0; for(let i=0;i<150;i++){ if(addToBag(makeItem('armor',1,1)))added++; }
+      renderTri(); const bagCells=document.querySelectorAll('#bagGrid .bag-slot').length, bagCnt=document.getElementById('bagCnt').textContent;
+      document.body.dataset.cdFixTest=`lefts=${lefts} castAfter=${castAfter} barHas582=${barTxt.includes('582')} bagCap=${BAG_CAP} bagBefore=${bagBefore} added150=${added} bagCnt=${bagCnt} bagCells=${bagCells}`;
+      console.log(document.body.dataset.cdFixTest); }
     if(new URLSearchParams(location.search).get('autotest')==='bookskill'){ profile.classId='knight'; enterMap('crypt'); state='playing';
       const s=sysEnsure(); s.skillCd={}; s.skillOn={}; s.skillOrder=null; renderSkillBar();
       const bookBtn=!!document.querySelector('[data-book]');
