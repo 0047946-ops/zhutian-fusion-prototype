@@ -156,8 +156,8 @@
   .sk-btn.mp-pot { border-color: #3c82c7; }
   .sk-btn .lbl { font-size: 8.5px; font-weight: 800; color: var(--gold-bright); line-height: 1; margin-top: 1px; }
   .sk-btn .cnt {
-    position: absolute; bottom: -2px; right: -2px; background: #141012; border: 1px solid var(--border-gold);
-    border-radius: 99px; font-size: 9px; font-weight: 800; padding: 1px 4px;
+    position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); background: #141012; border: 1px solid var(--border-gold);
+    border-radius: 99px; font-size: 8px; font-weight: 800; padding: 1px 3px; white-space: nowrap;
   }
   .cd-ov {
     position: absolute; inset: 0; border-radius: 50%; background: rgba(0,0,0,0.68);
@@ -2167,7 +2167,7 @@
     const m = getMap(mapId), s = getStats();
     player = {
       x: 1280, y: m.isSafe ? 840 : 800, angle: 0, right: true, moving: false,
-      hp: s.maxHp, sh: s.maxShield, mp: s.maxMp, maxMp: s.maxMp, hpPot: Math.min(100+(s.potionCarry||0), player.hpPot??100), mpPot: Math.min(100+(s.potionCarry||0), player.mpPot??100),
+      hp: s.maxHp, sh: s.maxShield, mp: s.maxMp, maxMp: s.maxMp, hpPot: Math.min(potionCap(s), player.hpPot??100), mpPot: Math.min(potionCap(s), player.mpPot??100),
       walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: 0, debuffs:{}, hpPotCd:0, mpPotCd:0, manualPotCd:0, healCd:0, recentDmg:0, lastHitDmg:0, healState:'待命', healThreshold:50
     };
     enemies = []; loots = []; slashes = []; bolts = []; arrows = []; beams = []; novas = []; texts = []; fps = [];
@@ -2357,7 +2357,7 @@
 
   // 智慧補血：手動門檻為中心依戰況浮動（40%-70%）；祭司治療優先、護盾次之、藥水保底；緊急保命無視自動冷卻
   function healCfg(){ ensureProfile(); return profile.heal; }
-  function potionCap(s){ return 100+Math.max(0,s.potionCarry||0); }
+  function potionCap(s){ return 1000+Math.max(0,(s&&s.potionCarry)||0); }
   function potionHealAmt(s){ const mastery=Math.min(10,Math.floor(healCfg().potUses/20)); return Math.round(s.maxHp*0.45*(1+(s.potion+mastery)/100)); }
   function predictedNextHit(s){
     let mx=player.lastHitDmg||0;
@@ -3000,8 +3000,8 @@
     setText(elById('uiMapTitle'),m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`練功地圖(${mapBaseLv()}-${mapTopLv()})・怪Lv.${mapBaseLv()}-${mapTopLv()}混・腐敗${(profile.worldline||{})[mapNo()]||0}`));
     setText(elById('uiDiffTitle'),d.name + '・' + getDensity().name);
     ensureProfile(); const _el=dominantElement(); setText(elById('uiEvoChip'),`演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:''));
-    setText(elById('uiHpPot'),player.hpPot); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCap(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
-    setText(elById('uiMpPot'),player.mpPot);
+    setText(elById('uiHpPot'),`${player.hpPot}/${potionCap(s)}`); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCap(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
+    setText(elById('uiMpPot'),`${player.mpPot}/${potionCap(s)}`); const _mpB=elById('btnMpPot'); if(_mpB)_mpB.title=`藍水 ${player.mpPot}/${potionCap(s)}・冷卻 ${(player.mpPotCd||0).toFixed(1)}s`;
     setText(elById('atkIco'),cm.pIco); setText(elById('atkLbl'),cm.pLbl);
     setText(elById('ultIco'),cm.uIco); setText(elById('ultLbl'),cm.uLbl);
     const sw = elById('btnSwapStance');
@@ -3311,7 +3311,7 @@
 
   const SHOP_ITEMS=[
     {id:'xpPot',ico:'✨',name:'經驗藥水×1',desc:'經驗+30%／30分鐘（封頂規則不變）',cur:'gold',price:500},
-    {id:'potPack',ico:'🧪',name:'紅藍藥水補滿',desc:'紅水藍水各補到上限100瓶',cur:'gold',price:400},
+    {id:'potPack',ico:'🧪',name:'紅藍藥水補滿',desc:'紅水藍水各補到上限1000瓶',cur:'gold',price:400},
     {id:'memStone',ico:'🧠',name:'記憶石×1',desc:'重置天賦／技能分支（便利）',cur:'blue',price:30},
     {id:'drill',ico:'🕳️',name:'打洞器×1',desc:'裝備擴洞（上限不變）',cur:'blue',price:25},
     {id:'xpPack',ico:'✨',name:'經驗藥水×3',desc:'經驗+30%／30分鐘×3（便利）',cur:'blue',price:20},
@@ -4257,7 +4257,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-debuff-1';
+  const GAME_VERSION='2026.12.30-pot1000-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
