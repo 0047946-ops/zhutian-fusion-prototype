@@ -1179,11 +1179,10 @@
   const XP_STAGE_BASE=[1.50,0.50,0.15,0.03]; // 1-20 / 21-50 / 51-80 / 81-100 同級小怪 %
   const XP_RANK_MULT={minion:1,brute:2.5,mage:2.5,miniBoss:8,elite:15,majorBoss:40,zoneBoss:25/1.5}; // Zhang 2026-12-29 定案：區王 1-20級=25%（原150%），後段同比例 8.33/2.5/0.5%
   function xpStageIdx(lv){ return lv<=20?0:lv<=50?1:lv<=80?2:3; }
-  function xpLevelFactor(diff){ // 等級差修正：±5 內100%；怪高6+每級+4%封頂+30%；怪低6+每級-15%、差12歸零
-    if(Math.abs(diff)<=5) return 1;
+  function xpLevelFactor(diff){ // 等級差修正（2026-12-29 軟上限修復）：怪低2級起衰減，(1-5)圖約7-8級軟上限、10級620殺/級；怪高6+每級+4%封頂+30%
     if(diff>5) return 1+Math.min(0.30,(diff-5)*0.04);
-    if(diff<=-12) return 0;
-    return Math.max(0,1-(Math.abs(diff)-5)*0.15);
+    if(diff>=-1) return 1;
+    return ({'-2':0.65,'-3':0.40,'-4':0.22,'-5':0.10,'-6':0.04,'-7':0.015})[diff]||0;
   }
   function regularXpPct(rank,playerLv,monLv){
     const base=XP_STAGE_BASE[xpStageIdx(playerLv)]*(XP_RANK_MULT[rank]??1);
@@ -3485,7 +3484,7 @@
   // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
   // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
   // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-menu-click-1';
+  const GAME_VERSION='2026.12.29-xp-softcap-1';
   SYS.version=GAME_VERSION;
   function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
   function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
@@ -3625,7 +3624,7 @@
     if(new URLSearchParams(location.search).get('autotest')==='elastic'){ const rows=[800,1700,3400].map(p=>{const e=elasticFor(p,35,'normal');return `pow${p}:ratio${e.ratio.toFixed(2)}/hpF${e.hpF.toFixed(2)}/dmgF${e.dmgF.toFixed(2)}`;}); document.body.dataset.elasticTest=`power=${getStats().power} chip=${document.getElementById('uiElasticChip').textContent} ${rows.join(' ')} enemies=${enemies.map(e=>e.rank+':'+e.maxHp+'/'+e.dmg).join(',')}`; console.log(document.body.dataset.elasticTest); }
     if(new URLSearchParams(location.search).get('autotest')==='causal'){
       const reg=[1,20,21,50,51,80,81,100].map(lv=>`Lv${lv}小怪${regularXpPct('minion',lv,lv)}%/區王${regularXpPct('zoneBoss',lv,lv)}%`).join(' ');
-      const diff=[-12,-11,-6,-5,0,5,6,14].map(d=>`差${d}:${xpLevelFactor(d).toFixed(2)}`).join(' ');
+      const diff=[-8,-7,-6,-5,-4,-3,-2,-1,0,5,6,14].map(d=>`差${d}:${xpLevelFactor(d).toFixed(2)}`).join(' ');
       const sun=chainForDate(new Date(2026,11,27),60).join('>'), monEnd=chainForDate(new Date(2026,11,31),60).join('>'), plain=chainForDate(new Date(2026,11,29),60).join('>');
       let pools=blankPools(); pools=settleTransfer(pools,'dayBoss','win',true).pools;
       const afterDay=`週池陽${pools.weekBoss.yang}`;
