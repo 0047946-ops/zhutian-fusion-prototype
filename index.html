@@ -634,6 +634,34 @@
     #skillBar6{ left:calc(50% - 96px)!important; }
     #skillBar6 button{ width:48px!important; min-width:48px!important; }
   }
+
+  /* === 人物/背包分頁正確（Zhang：按人物快捷鍵是背包，不對）===
+     👤人物=屬性六維+裝備12格+詳細屬性；🎒背包=裝備比較+背包100格；🏪NPC=三欄 */
+  .tri-tabs{ display:flex; gap:6px; margin:0 0 8px; flex:none; }
+  .tri-tabs button{ flex:1; padding:8px 4px; border-radius:9px; border:1.5px solid #5c4b37;
+    background:rgba(34,28,25,.92); color:var(--dim); font-weight:900; font-size:13px; cursor:pointer;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  .tri-tabs button.act{ border-color:#ffd56b; color:#ffe394; background:rgba(74,56,28,.95); }
+  #triModal[data-tab="char"] .tri-grid{ grid-template-columns:1fr!important; }
+  #triModal[data-tab="char"] #triColNpc, #triModal[data-tab="char"] #triColBag,
+  #triModal[data-tab="char"] #cmpBox{ display:none!important; }
+  #triModal[data-tab="bag"] .tri-grid{ grid-template-columns:1fr 1.15fr!important; }
+  #triModal[data-tab="bag"] #triColNpc{ display:none!important; }
+  @media (max-width:860px){
+    #triModal[data-tab="bag"] .tri-grid{ grid-template-columns:1fr!important; }
+  }
+
+  /* 人物分頁：六維左、裝備12格右、詳細屬性下（AnimA人物欄組織） */
+  #triModal[data-tab="char"] #triColChar{ display:grid; grid-template-columns:1fr 1.15fr;
+    grid-template-areas:"title title" "attrs equip" "stats stats"; gap:8px; align-content:start; }
+  #triModal[data-tab="char"] #triColChar .col-title{ grid-area:title; }
+  #triModal[data-tab="char"] #attrPanel{ grid-area:attrs; margin:0!important; }
+  #triModal[data-tab="char"] #equipGrid{ grid-area:equip; grid-template-columns:repeat(3,1fr); align-content:start; }
+  #triModal[data-tab="char"] #statsGrid{ grid-area:stats; }
+  @media (max-width:640px){
+    #triModal[data-tab="char"] #triColChar{ grid-template-columns:1fr;
+      grid-template-areas:"title" "attrs" "equip" "stats"; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -696,7 +724,7 @@
   <div id="menuBackdrop"></div>
   <div class="bc-bar" id="bcBar">
     <button type="button" class="menu-btn stance-btn hidden" id="btnSwapStance">⚔️ 雙手劍</button>
-    <button type="button" class="menu-btn" id="btnOpenTri">🎒 裝備/六維</button>
+    <button type="button" class="menu-btn" id="btnOpenTri">👤 人物/裝備</button>
     <button type="button" class="menu-btn" id="btnOpenPoE">💎 寶石/天賦</button>
     <button type="button" class="menu-btn" id="btnOpenMap">🌀 地圖/難度</button>
     <button type="button" class="menu-btn" id="btnOpenShop" style="border-color:#339af0;color:#a5d8ff">🛒 商城 🔷</button>
@@ -758,12 +786,17 @@
   <div class="modal-bg hidden" id="triModal">
     <div class="modal-box tri">
       <div class="modal-head">
-        <h2>命令要塞 · 三欄式暗黑系統</h2>
+        <h2 id="triTitle">👤 人物屬性・裝備</h2>
         <button type="button" class="btn-dark" id="btnTriClose">關閉</button>
+      </div>
+      <div class="tri-tabs" id="triTabs">
+        <button type="button" data-tri-tab="char" class="act">👤 人物屬性</button>
+        <button type="button" data-tri-tab="bag">🎒 背包</button>
+        <button type="button" data-tri-tab="npc">🏪 城鎮NPC</button>
       </div>
       <div class="tri-grid">
         <!-- LEFT: NPC Services -->
-        <div class="tri-col">
+        <div class="tri-col" id="triColNpc">
           <div class="col-title"><span>城鎮 NPC 功能</span><span id="npcGoldTxt">💰 0</span></div>
           <div class="npc-tabs" id="npcTabs">
             <button type="button" class="npc-tab act" data-npc="shop">交易</button>
@@ -775,14 +808,14 @@
           <div id="npcBody" style="display:flex;flex-direction:column;gap:7px;font-size:11.5px;overflow-y:auto;max-height:330px;"></div>
         </div>
         <!-- CENTER: Six attrs + Equipped 12 Slots + Detailed Stats -->
-        <div class="tri-col" style="overflow-y:auto;max-height:78vh;">
-          <div class="col-title"><span>六維・裝備・戰力</span><span id="uiPowerTxt">戰力 0</span></div>
+        <div class="tri-col" id="triColChar" style="overflow-y:auto;max-height:78vh;">
+          <div class="col-title"><span>👤 人物屬性・六維・裝備</span><span id="uiPowerTxt">戰力 0</span></div>
           <div id="attrPanel" style="margin:7px 0;padding:7px;border:1px solid #6b5322;border-radius:8px;background:rgba(20,16,10,.72);"></div>
           <div class="equip-grid" id="equipGrid"></div>
           <div class="stat-list" id="statsGrid"></div>
         </div>
-        <!-- RIGHT: 20-Slot Inventory Bag -->
-        <div class="tri-col">
+        <!-- RIGHT: Inventory Bag -->
+        <div class="tri-col" id="triColBag">
           <div class="col-title"><span>背包（<span id="bagCnt">0</span>/100）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
           <div class="bag-filters" id="bagFilters"></div><div class="bag-grid" id="bagGrid"></div>
           <div style="font-size:10px;color:var(--dim);margin-top:auto;">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-gold)">金</span>・<span style="color:var(--r-orange)">橘</span></div>
@@ -3175,7 +3208,17 @@
     Snd.loot(); saveNow(); renderShop(); updateHud(); toast(`🛒 購買成功：${it.name}`,'#74c0fc'); }
   document.getElementById('btnOpenShop').onclick=()=>{Snd.init();dailyBlueCheck();renderShop();document.getElementById('shopModal').classList.remove('hidden');};
   document.getElementById('btnShopClose').onclick=()=>document.getElementById('shopModal').classList.add('hidden');
-  document.getElementById('btnOpenTri').onclick = () => { Snd.init(); renderTri(); document.getElementById('triModal').classList.remove('hidden'); };
+  // 人物/背包/NPC 分頁：人物快捷鍵開人物屬性，不是背包（Zhang 更正）
+  function applyTriTab(tab){ const m=document.getElementById('triModal'); if(!m)return;
+    m.dataset.tab=tab;
+    document.getElementById('triTitle').textContent =
+      tab==='bag' ? '🎒 背包' : tab==='npc' ? '🏪 城鎮NPC・裝備背包' : '👤 人物屬性・裝備';
+    document.querySelectorAll('#triTabs [data-tri-tab]').forEach(b=>b.classList.toggle('act',b.dataset.triTab===tab)); }
+  function openTriTab(tab){ renderTri(); applyTriTab(tab||'char');
+    document.getElementById('triModal').classList.remove('hidden'); }
+  window.openTriTab=openTriTab; window.applyTriTab=applyTriTab;
+  document.querySelectorAll('#triTabs [data-tri-tab]').forEach(b=>b.onclick=()=>openTriTab(b.dataset.triTab));
+  document.getElementById('btnOpenTri').onclick = () => { Snd.init(); openTriTab('char'); };
   document.getElementById('btnTriClose').onclick = () => document.getElementById('triModal').classList.add('hidden');
   document.querySelectorAll('#npcTabs .npc-tab').forEach(b => b.onclick = () => { npcTab=b.dataset.npc; renderTri(); });
   document.getElementById('btnSellJunk').onclick = () => {
@@ -3203,7 +3246,7 @@
   document.getElementById('interactPill').onclick = () => {
     const t = document.getElementById('interactPill').dataset.tab;
     if (t==='wp') { renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); } else if (t==='tower') { renderRift(); document.getElementById('riftModal').classList.remove('hidden'); }
-    else { npcTab = t||'shop'; renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
+    else { npcTab = t||'shop'; openTriTab('npc'); }
   };
 
   const pressBtn=(id,fn,hold)=>{ const el=document.getElementById(id); if(!el)return;
@@ -4016,10 +4059,8 @@
     document.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{ const s=sysEnsure(),k=b.dataset.icon;
       if(k==='sys')openSysPanel();
       else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
-      else if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
-      else if(k==='bag'){renderTri();document.getElementById('triModal').classList.remove('hidden');
-        const g=document.querySelector('#triModal .tri-grid'),bc=document.querySelectorAll('#triModal .tri-col')[2];
-        if(g&&bc){ g.scrollTop=Math.max(0,bc.offsetTop-8); bc.style.outline='2px solid #ffd56b'; setTimeout(()=>bc.style.outline='',1600); } }
+      else if(k==='tri'){openTriTab('char');} // 👤人物=人物屬性/裝備分頁，不是背包
+      else if(k==='bag'){openTriTab('bag');}
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
       else if(k==='portal'){document.getElementById('btnHome').click();}
       else if(k==='pet'||k==='wing'||k==='mail'||k==='settings'||k==='task'){openIconPanel(k);} });
@@ -4065,7 +4106,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-bookskill-1';
+  const GAME_VERSION='2026.12.29-charbag-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4289,6 +4330,17 @@
         if(ox>2&&oy>2)overlaps.push(keys[i]+'x'+keys[j]+':'+Math.round(ox)+'x'+Math.round(oy));}
       document.body.dataset.bookTest=`bookBtn=${bookBtn} rowB=${rowB} swapped=${swapped} order=${order1} castSlot0=${castSlot0} k6Used=${k6Used} castOff=${castOff} slots=${slotsN} pool=${poolN} overlaps=${overlaps.join(',')||'none'} vw=${innerWidth}x${innerHeight}`;
       console.log(document.body.dataset.bookTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='tritab'){
+      const vis=id=>{const el=document.getElementById(id); return !!el&&getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().width>0;};
+      openTriTab('char');
+      const charState=`tab=${document.getElementById('triModal').dataset.tab} title=${document.getElementById('triTitle').textContent} char=${vis('triColChar')} bag=${vis('triColBag')} npc=${vis('triColNpc')} cmp=${vis('cmpBox')}`;
+      openTriTab('bag');
+      const bagState=`tab=${document.getElementById('triModal').dataset.tab} title=${document.getElementById('triTitle').textContent} char=${vis('triColChar')} bag=${vis('triColBag')} npc=${vis('triColNpc')} cmp=${vis('cmpBox')}`;
+      openTriTab('npc');
+      const npcState=`tab=${document.getElementById('triModal').dataset.tab} char=${vis('triColChar')} bag=${vis('triColBag')} npc=${vis('triColNpc')}`;
+      const want=new URLSearchParams(location.search).get('tab')||'char'; openTriTab(want);
+      document.body.dataset.triTabTest=`char[${charState}] bag[${bagState}] npc[${npcState}] shown=${want}`;
+      console.log(document.body.dataset.triTabTest); }
     if(new URLSearchParams(location.search).get('autotest')==='monsterall'){ profile.classId='knight'; profile.level=13; profile.stage=3; enterMap('crypt'); state='playing';
       const R={};
       // A案+破盾+爆擊結算：護盾1000打1000傷，小怪破盾15%穿盾
