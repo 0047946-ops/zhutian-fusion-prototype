@@ -377,6 +377,7 @@
       <span class="chip" id="uiGoldChip">💰 0</span>
       <span class="chip" id="uiSoulChip">💎 0</span>
       <span class="chip elastic" id="uiElasticChip">彈性 1.00x</span>
+      <span class="chip" id="uiHealChip" style="border-color:#3f9c5f;color:#a7f3c0">💚智慧補血 50%</span>
       <span class="chip" id="uiEvoChip">演化：未適應</span>
     </div>
   </div>
@@ -411,7 +412,7 @@
     <button type="button" class="menu-btn" id="btnOpenPoE">💎 寶石/天賦</button>
     <button type="button" class="menu-btn" id="btnOpenMap">🌀 地圖/難度</button>
     <button type="button" class="menu-btn" id="btnOpenRift">🗼 練功塔</button><button type="button" class="menu-btn" id="btnHome">🏠 回城</button><button type="button" class="menu-btn" id="btnParty">👁 組隊房間</button><button type="button" class="menu-btn" id="btnFull">⛶ 全螢幕</button>
-    <button type="button" class="menu-btn" id="btnAuto">🤖 自動練功：關</button><button type="button" class="menu-btn" id="btnOpenSlots">💾 進度</button>
+    <button type="button" class="menu-btn" id="btnAuto">🤖 自動練功：關</button><button type="button" class="menu-btn" id="btnHeal">💚 智慧補血：50%</button><button type="button" class="menu-btn" id="btnOpenSlots">💾 進度</button>
     <button type="button" class="menu-btn" id="btnMute">🔊</button>
   </div>
 
@@ -689,7 +690,7 @@
     if(rank==='brute'||rank==='mage') return base+(r<0.2?0:r<0.45?1:r<0.7?2:r<0.88?3:4);
     return base+(r<0.3?0:r<0.55?1:r<0.75?2:r<0.9?3:4); }
   function diffUnlocked(id){ const i=DIFFS.findIndex(d=>d.id===id); if(i<=0) return true; return (profile.clearedDiffs||[]).includes(DIFFS[i-1].id); }
-  function ensureProfile(){ profile.clearedDiffs=profile.clearedDiffs||[]; profile.density=profile.density||'mid'; profile.subClass=profile.subClass||null; profile.evo=profile.evo||{counts:{},adapt:{}}; if(typeof ensureSkillEvo==='function')ensureSkillEvo(); profile.auto=!!profile.auto; if(!diffUnlocked(profile.diff)) profile.diff='normal';
+  function ensureProfile(){ profile.clearedDiffs=profile.clearedDiffs||[]; profile.density=profile.density||'mid'; profile.subClass=profile.subClass||null; profile.evo=profile.evo||{counts:{},adapt:{}}; if(typeof ensureSkillEvo==='function')ensureSkillEvo(); profile.auto=!!profile.auto; profile.heal=profile.heal||{}; profile.heal.on=profile.heal.on!==false; profile.heal.pct=Math.max(40,Math.min(70,Math.round(profile.heal.pct||50))); profile.heal.potUses=Math.max(0,Math.floor(profile.heal.potUses||0)); profile.heal.healUses=Math.max(0,Math.floor(profile.heal.healUses||0)); profile.heal.emergency=Math.max(0,Math.floor(profile.heal.emergency||0)); if(!diffUnlocked(profile.diff)) profile.diff='normal';
     profile.xpNext=xpNextFor(profile.level||1); profile.stage=profile.stage||1; profile.unlockedStage=profile.unlockedStage||1; profile.clearedStages=profile.clearedStages||[];
     if((profile.saveVer||0)<5){ // 舊版100層 -> 20張練功地圖換算，不遺失進度
       profile.stage=Math.max(1,Math.min(20,Math.ceil(profile.stage/5)));
@@ -894,7 +895,7 @@
     diff:'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map:'citadel', gold:600, souls:4, shards:6, talentPts:1, attrPts:0, attrsAlloc:blankAttrs(), attrGrow:blankAttrs(), behavior:blankAttrs(),
     equipped:{}, bag:[], stash:[],
     gems:{ chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
-    talents:['core']
+    talents:['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}
   };
 
   function getDiff(id) { return DIFFS.find(d => d.id === id) || DIFFS[0]; }
@@ -1087,7 +1088,7 @@
       equipped: { weapon:makeItem('weapon',0,1), offhand:makeItem('offhand',0,1), helm:makeItem('helm',0,1), armor:makeItem('armor',0,1), gloves:makeItem('gloves',0,1), belt:makeItem('belt',0,1), boots:makeItem('boots',0,1), amulet:makeItem('amulet',1,1), ring1:makeItem('ring1',1,1), ring2:makeItem('ring2',0,1), earring1:makeItem('earring1',0,1), earring2:makeItem('earring2',0,1) }, stage:1, stageLv:3, unlockedStage:1, clearedStages:[], worldline:{}, towerBest:{},
       bag: [makeItem('weapon',2,1), makeItem('armor',1,1), makeGem('attr',1,3), makeGem('support',1,2)], stash: [], gemProf:{}, gemProfType:{}, gemCodex:{}, bagFilter:'all', saveVer:6,
       gems: { chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
-      talents: ['core']
+      talents: ['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}
     };
     profile.equipped.weapon.name = '粗鍛·' + (cid==='knight' ? (stance==='1h'?'劍盾':'大劍') : CLASSES[cid].weapon);
     const a = readSlots(), emp = a.findIndex(x=>!x); slotIdx = emp >= 0 ? emp : 0;
@@ -1256,8 +1257,8 @@
     const m = getMap(mapId), s = getStats();
     player = {
       x: 1280, y: m.isSafe ? 840 : 800, angle: 0, right: true, moving: false,
-      hp: s.maxHp, sh: s.maxShield, mp: 240, maxMp: 240, hpPot: 5, mpPot: 5,
-      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: 0, debuffs:{}
+      hp: s.maxHp, sh: s.maxShield, mp: s.maxMp, maxMp: s.maxMp, hpPot: Math.min(5+(s.potionCarry||0), player.hpPot??5), mpPot: Math.min(5+(s.potionCarry||0), player.mpPot??5),
+      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: 0, debuffs:{}, hpPotCd:0, mpPotCd:0, manualPotCd:0, healCd:0, recentDmg:0, lastHitDmg:0, healState:'待命', healThreshold:50
     };
     enemies = []; loots = []; slashes = []; bolts = []; arrows = []; beams = []; novas = []; texts = []; fps = [];
     if (!m.isSafe) {
@@ -1411,6 +1412,90 @@
     player.ultCd*=evo.cdMult; shake = 5;
   }
 
+
+  // 智慧補血：手動門檻為中心依戰況浮動（40%-70%）；祭司治療優先、護盾次之、藥水保底；緊急保命無視自動冷卻
+  function healCfg(){ ensureProfile(); return profile.heal; }
+  function potionCap(s){ return 5+Math.max(0,s.potionCarry||0); }
+  function potionHealAmt(s){ const mastery=Math.min(10,Math.floor(healCfg().potUses/20)); return Math.round(s.maxHp*0.45*(1+(s.potion+mastery)/100)); }
+  function predictedNextHit(s){
+    let mx=player.lastHitDmg||0;
+    enemies.forEach(e=>{ if(e.hp<=0)return; const d=Math.hypot(e.x-player.x,e.y-player.y); if(d>560)return;
+      const typed=e.dmgType==='magic'?(1-s.magicDef)*(1-s.resist/100):e.dmgType==='mixed'?((1-s.physDef)+(1-s.magicDef)*(1-s.resist/100))/2:(1-s.physDef)*(1-s.resist/400);
+      const v=e.dmg*((e.buffs&&e.buffs.atk>0)?1.25:e.buffTimer>0?1.12:1)*(1-s.dmgRed)*typed*(1+Math.max(0,(e.monLv||1)-profile.level)*0.09);
+      if(v>mx)mx=v; });
+    return Math.round(mx);
+  }
+  function smartHealThreshold(s){
+    const cfg=healCfg(); let th=cfg.pct;
+    const near=enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<520);
+    if(near.length>=6)th+=6; else if(near.length>=3)th+=3;
+    if(near.some(e=>['elite','miniBoss','zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(e.rank)))th+=5;
+    if(player.debuffs&&(player.debuffs.poison>0||player.debuffs.defDown>0||player.debuffs.resDown>0))th+=4;
+    if((player.recentDmg||0)>s.maxHp*0.18)th+=6; else if((player.recentDmg||0)>s.maxHp*0.08)th+=3;
+    if(s.maxShield>0&&player.sh<s.maxShield*0.25)th+=3; else if(s.maxShield>0&&player.sh>s.maxShield*0.75)th-=3;
+    if(profile.classId==='priest')th-=5; // 祭司有治療技能，先靠技能省藥
+    if(player.hpPot<=1)th-=4; // 藥水見底保守一點，緊急保命仍會觸發
+    if(profile.level>=50)th+=2;
+    return Math.max(40,Math.min(70,Math.round(th)));
+  }
+  function floatHeal(txt,col){ texts.push({x:player.x,y:player.y-104,vy:-46,txt,col:col||'#8dffb0',sz:14,life:.95,max:.95}); }
+  function drinkHpPotion(s,mode){
+    if(player.hpPot<=0||player.hp>=s.maxHp)return false;
+    const amt=potionHealAmt(s), before=player.hp;
+    player.hpPot--; player.hp=Math.min(s.maxHp,player.hp+amt);
+    const cfg=healCfg(); cfg.potUses++;
+    const cd=Math.max(3,8*(1-Math.min(.6,(s.potionCd||0)/100)));
+    player.hpPotCd=cd; player.manualPotCd=mode==='manual'?2.5:Math.max(player.manualPotCd||0,1.2);
+    player.healState=mode==='emergency'?'緊急喝藥':mode==='manual'?'手動喝藥':'智慧喝藥';
+    floatHeal(`${mode==='emergency'?'🚨緊急保命':mode==='manual'?'🧪紅水':'💚智慧補血'} +${Math.round(player.hp-before)}`,mode==='emergency'?'#ffd042':'#ff9db0');
+    Snd.loot(); saveNow(); return true;
+  }
+  function drinkMpPotion(s,mode){
+    if(player.mpPot<=0||player.mp>=s.maxMp)return false;
+    player.mpPot--; player.mp=Math.min(s.maxMp,player.mp+Math.round(150*(1+s.potion/100)));
+    player.mpPotCd=Math.max(3,8*(1-Math.min(.6,(s.potionCd||0)/100)));
+    floatHeal('💧藍水','#9ce3ff'); Snd.loot(); saveNow(); return true;
+  }
+  function castPriestHeal(s,emergency){
+    const main=profile.classId==='priest', sub=profile.level>=35&&profile.subClass==='priest';
+    if((!main&&!sub)||player.healCd>0)return false;
+    const cost=Math.round((main?18:22)*s.manaMult);
+    if(player.mp<cost){ if(player.mpPotCd<=0)drinkMpPotion(s,'smart'); return false; }
+    player.mp-=cost; player.healCd=main?6:9;
+    const pct=main?(emergency?0.24:0.18):(emergency?0.14:0.10);
+    const before=player.hp; player.hp=Math.min(s.maxHp,player.hp+Math.round(s.maxHp*pct));
+    player.sh=Math.min(s.maxShield,player.sh+Math.round(s.maxShield*(main?0.18:0.10)));
+    healCfg().healUses++; gainBehavior('spi',1.8); gainBehavior('cha',.5);
+    beams.push({x:player.x,y:player.y,r:104,life:.42,max:.42});
+    player.healState=emergency?'祭司緊急治療':'祭司治療優先';
+    floatHeal(`${emergency?'🚨':'✝️'}祭司治療 +${Math.round(player.hp-before)}`,'#ffe394');
+    Snd.shield(); saveNow(); return true;
+  }
+  function smartHealTick(s){
+    const cfg=healCfg(), m=getMap(profile.map);
+    player.healThreshold=smartHealThreshold(s);
+    if(!cfg.on||m.isSafe||state!=='playing'||player.hp<=0){player.healState=cfg.on?(m.isSafe?'村莊回復':'待命'):'已關閉';return false;}
+    const hpPct=player.hp/s.maxHp*100, nextHit=predictedNextHit(s);
+    const lethal=hpPct<=35&&(player.hp+player.sh)<=nextHit*1.15;
+    const emergency=hpPct<=20||lethal;
+    if(emergency){
+      cfg.emergency++;
+      // 緊急順序：祭司治療 -> 護盾 -> 無視自動冷卻喝藥（藥水保底）
+      castPriestHeal(s,true);
+      if(player.hp/s.maxHp*100<=25&&s.maxShield>0&&player.sh<s.maxShield*0.25&&player.shCd<=0){player.shCd=6;player.sh=s.maxShield;floatHeal('🛡️緊急護盾','#9ce3ff');Snd.shield();}
+      if(player.hp/s.maxHp*100<=35||(player.hp+player.sh)<=nextHit*1.15)drinkHpPotion(s,'emergency');
+      else player.healState='緊急治療拉回';
+      return true;
+    }
+    if(hpPct>player.healThreshold){player.healState='監測中';return false;}
+    // 優先治療：祭司先補，補完仍低於門檻-8 才喝藥，避免治療+藥水重疊浪費
+    if(castPriestHeal(s,false)&&player.hp/s.maxHp*100>player.healThreshold-8)return true;
+    // 護盾次之：血還在35%以上且盾空，先開盾擋下一波
+    if(hpPct>35&&s.maxShield>0&&player.sh<s.maxShield*0.2&&player.shCd<=0){player.shCd=6;player.sh=s.maxShield;player.healState='智慧開盾';floatHeal('🛡️智慧護盾','#9ce3ff');Snd.shield();return true;}
+    if(player.hpPotCd<=0&&player.manualPotCd<=0)return drinkHpPotion(s,'smart');
+    player.healState=player.hpPot>0?`藥水冷卻 ${Math.max(player.hpPotCd,player.manualPotCd).toFixed(1)}s`:'紅水不足';
+    return false;
+  }
   function ml0(x,y){return Math.hypot(x,y);}
   function isPanelOpen(){ return ['triModal','poeModal','mapModal','riftModal','slotsModal','charModal','titleModal','deadModal','dialogModal'].some(id=>!document.getElementById(id).classList.contains('hidden')); }
   function update(dt) {
@@ -1419,7 +1504,7 @@
     const s = getStats(), m = getMap(profile.map);
     player.atkCd = Math.max(0, player.atkCd - dt); player.atkAnim = Math.max(0, (player.atkAnim || 0) - dt); player.dashCd = Math.max(0, player.dashCd - dt);
     player.shCd = Math.max(0, player.shCd - dt); player.ultCd = Math.max(0, player.ultCd - dt);
-    player.inv = Math.max(0, player.inv - dt); player.maxMp=s.maxMp; player.mp = Math.min(player.maxMp, player.mp + s.mpRegen * dt); if(s.regen)player.hp=Math.min(s.maxHp,player.hp+s.regen*dt); if(s.barrier)player.sh=Math.min(s.maxShield,player.sh+s.barrier*dt);
+    player.inv = Math.max(0, player.inv - dt); player.hpPotCd=Math.max(0,(player.hpPotCd||0)-dt); player.mpPotCd=Math.max(0,(player.mpPotCd||0)-dt); player.manualPotCd=Math.max(0,(player.manualPotCd||0)-dt); player.healCd=Math.max(0,(player.healCd||0)-dt); player.recentDmg=Math.max(0,(player.recentDmg||0)-s.maxHp*0.06*dt); if(!m.isSafe)smartHealTick(s); player.maxMp=s.maxMp; player.mp = Math.min(player.maxMp, player.mp + s.mpRegen * dt); if(s.regen)player.hp=Math.min(s.maxHp,player.hp+s.regen*dt); if(s.barrier)player.sh=Math.min(s.maxShield,player.sh+s.barrier*dt);
 
     if (player.whirlT > 0) {
       player.whirlT -= dt; player.whirlA += dt * 24; player.whirlTick += dt;
@@ -1432,7 +1517,7 @@
     let mx = (keys.KeyD||keys.ArrowRight?1:0) - (keys.KeyA||keys.ArrowLeft?1:0) + (joy.on?joy.dx:0);
     let my = (keys.KeyS||keys.ArrowDown?1:0) - (keys.KeyW||keys.ArrowUp?1:0) + (joy.on?joy.dy:0);
     if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const at=nearest(player.x,player.y,1400); if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); if(ad>170){mx=(at.x-player.x)/ad;my=(at.y-player.y)/ad;} else { castAtk(); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
-      if(player.hp<s.maxHp*0.35&&player.hpPot>0){player.hpPot--;player.hp=Math.min(s.maxHp,player.hp+s.maxHp*0.45*(1+s.potion/100));} }
+ }
     const ml = Math.hypot(mx, my); if (ml > 1) { mx/=ml; my/=ml; }
     if (player.dashT > 0) { player.dashT -= dt; player.x += player.dx*660*dt; player.y += player.dy*560*dt; gainBehavior('agi',dt*7); }
     else if (ml > 0.08) {
@@ -1510,7 +1595,7 @@
         let inc = Math.round(e.dmg * ((e.buffs&&e.buffs.atk>0)?1.25:e.buffTimer>0?1.12:1.0) * (1 - s.dmgRed) * typedRed * (1+Math.max(0,(e.monLv||profile.stageLv||1)-profile.level)*0.09)); if(s.thorns)dmgEnemy(e,Math.max(1,Math.round(inc*s.thorns)),false);
         gainBehavior('vit',Math.min(4,.8+inc/220)); if(player.sh>0)gainBehavior('spi',.35); if (player.sh > 0) { const ab = Math.min(player.sh, inc); player.sh -= ab; inc -= ab; }
         if (inc > 0) {
-          player.hp = Math.max(0, player.hp - inc);
+          player.hp = Math.max(0, player.hp - inc); player.recentDmg=(player.recentDmg||0)+inc; player.lastHitDmg=inc; if(player.hp>0)smartHealTick(s);
           texts.push({ x:player.x, y:player.y-74, vy:-45, txt:`-${inc}`, col:'#ff6b6b', sz:14, life:0.68, max:0.68 });
           if (player.hp<=0) { const _lr=enemies.find(x=>LADDER_RANKS.includes(x.rank)&&x.hp>0);
           if(_lr){ const st=ladderState(_lr.rank); st.loss++; st.lv=Math.max(-5,st.lv-1); st.lastPeriod=periodKey(_lr.rank); st.lastResult='loss'; saveNow();
@@ -1825,7 +1910,7 @@
     document.getElementById('uiMapTitle').textContent = m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`練功地圖(${mapBaseLv()}-${mapTopLv()})・怪Lv.${mapBaseLv()}-${mapTopLv()}混・腐敗${(profile.worldline||{})[mapNo()]||0}`);
     document.getElementById('uiDiffTitle').textContent = d.name + '・' + getDensity().name;
     ensureProfile(); const _el=dominantElement(); document.getElementById('uiEvoChip').textContent = `演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:'');
-    document.getElementById('uiHpPot').textContent = player.hpPot;
+    document.getElementById('uiHpPot').textContent = player.hpPot; const _hchip=document.getElementById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} const _hb=document.getElementById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=document.getElementById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCap(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
     document.getElementById('uiMpPot').textContent = player.mpPot;
     document.getElementById('atkIco').textContent = cm.pIco; document.getElementById('atkLbl').textContent = cm.pLbl;
     document.getElementById('ultIco').textContent = cm.uIco; document.getElementById('ultLbl').textContent = cm.uLbl;
@@ -1918,7 +2003,7 @@
     const nb = document.getElementById('npcBody'); nb.innerHTML = '';
     if (npcTab==='shop') {
       nb.innerHTML = `<button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（80 金幣）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（220 金幣）</button>`;
-      nb.querySelector('#nPot').onclick = () => { if (profile.gold<80) return toast('金幣不足'); profile.gold-=80; player.hpPot=5; player.mpPot=5; Snd.loot(); saveNow(); renderTri(); toast('藥水已補滿！'); };
+      nb.querySelector('#nPot').onclick = () => { if (profile.gold<80) return toast('金幣不足'); profile.gold-=80; const _cap=potionCap(getStats()); player.hpPot=_cap; player.mpPot=_cap; Snd.loot(); saveNow(); renderTri(); toast('藥水已補滿！'); };
       nb.querySelector('#nBuyW').onclick = () => { if (profile.gold<220||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包已滿'); profile.gold-=220; profile.bag.push(makeItem(null,1)); Snd.loot(); saveNow(); renderTri(); };
     } else if (npcTab==='gamble') {
       nb.innerHTML = `<button type="button" class="btn-dark full" id="nGamG">🎲 黃裝賭注（320 金幣，保底藍以上）</button><button type="button" class="btn-dark full" style="border-color:#ff7a29;color:#ffbf91;" id="nGamO">🔥 傳說賭注（4 靈魂石，保底紫，困難以上出橘傳說）</button>`;
@@ -2106,8 +2191,8 @@
   document.getElementById('btnUlt').onclick = () => { Snd.init(); castUlt(); };
   document.getElementById('btnDash').onclick = () => { if (player.dashCd<=0) { gainBehavior('agi',1.6); player.dashCd=1.5; player.dashT=0.2; player.inv=0.35; player.dx=Math.cos(player.angle); player.dy=Math.sin(player.angle); } };
   document.getElementById('btnShield').onclick = () => { if (player.shCd<=0) { player.shCd=6; player.sh=getStats().maxShield; Snd.shield(); toast('🛡️ 護盾已補滿'); } };
-  document.getElementById('btnHpPot').onclick = () => { if (player.hpPot>0) { player.hpPot--; player.hp=Math.min(getStats().maxHp, player.hp+getStats().maxHp*0.45*(1+getStats().potion/100)); Snd.loot(); } };
-  document.getElementById('btnMpPot').onclick = () => { if (player.mpPot>0) { player.mpPot--; player.mp=Math.min(getStats().maxMp, player.mp+150*(1+getStats().potion/100)); Snd.loot(); } };
+  document.getElementById('btnHpPot').onclick = () => { if(player.manualPotCd>0)return toast(`紅水冷卻 ${player.manualPotCd.toFixed(1)}s`,'#ff8787'); if(!drinkHpPotion(getStats(),'manual'))toast(player.hpPot>0?'生命已滿':'紅水不足','#ff8787'); updateHud(); };
+  document.getElementById('btnMpPot').onclick = () => { if(player.mpPotCd>0)return toast(`藍水冷卻 ${player.mpPotCd.toFixed(1)}s`,'#ff8787'); if(!drinkMpPotion(getStats(),'manual'))toast(player.mpPot>0?'法力已滿':'藍水不足','#ff8787'); updateHud(); };
 
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
@@ -2183,7 +2268,7 @@
     procProps.forEach(p=>{ if(p.used||getMap(profile.map).isSafe)return; if(Math.hypot(p.x-player.x,p.y-player.y)<62){ p.used=true;
       if(p.type==='stone'){player.buffT=20; toast('✨ 增益技能石：攻擊+25% 20秒','#9ce3ff');}
       else if(p.type==='chest'){const g=120+profile.stageLv*8;profile.gold+=g;toast(`🎁 寶箱 +${g}金幣`,'#ffd042');}
-      else if(p.type==='barrel'){player.hpPot=Math.min(9,player.hpPot+1);toast('🛢️ 酒桶：紅水+1','#ff8787');}
+      else if(p.type==='barrel'){player.hpPot=Math.min(potionCap(s),player.hpPot+1);toast('🛢️ 酒桶：紅水+1','#ff8787');}
       updateHud(); saveNow(); }});
     if(profile.inTower && enemies.length===0){ profile.towerWave++; if(profile.towerWave>10){profile.towerWave=1;profile.towerStage++; toast(`練功塔進 ${profile.towerStage}-1`,'#ffe25c');}
       const n=4+profile.towerWave; for(let i=0;i<n;i++){const a=i/n*Math.PI*2; spawnEnemy(i===n-1&&profile.towerWave===10?'zoneBoss':i%5===4?'elite':'minion',player.x+Math.cos(a)*420,player.y+Math.sin(a)*320);}
@@ -2233,6 +2318,8 @@
       onCancel:()=>toast(`房間已建：${code}`,'#9ce3ff') });};
   const syncAutoBtn=()=>{const b=document.getElementById('btnAuto');if(b)b.textContent='🤖 自動練功：'+(profile.auto?'開':'關');}; syncAutoBtn();
   document.getElementById('btnAuto').onclick=()=>{ensureProfile();profile.auto=!profile.auto;syncAutoBtn();saveNow();toast(profile.auto?'🤖 自動練功開啟（手動移動可接管）':'自動練功關閉');};
+  const syncHealBtn=()=>{const b=document.getElementById('btnHeal'),c=healCfg(); if(b)b.textContent=c.on?`💚 智慧補血：${c.pct}%`:'💚 智慧補血：關';}; syncHealBtn();
+  document.getElementById('btnHeal').onclick=()=>{const c=healCfg(); if(!c.on){c.on=true;c.pct=40;} else if(c.pct>=70){c.on=false;} else c.pct+=10; syncHealBtn(); saveNow(); toast(c.on?`💚 智慧補血開啟：中心門檻 ${c.pct}%（戰況浮動40-70%，祭司治療優先、藥水保底）`:'💚 智慧補血關閉（手動喝藥）');};
   document.getElementById('btnMenuToggle').onclick=()=>document.getElementById('bcBar').classList.toggle('open');
   document.getElementById('bcBar').addEventListener('click',e=>{if(e.target.closest('.menu-btn'))document.getElementById('bcBar').classList.remove('open');});
   document.getElementById('btnParty').onclick=party; document.getElementById('btnEye').onclick=party;
@@ -2261,6 +2348,10 @@
     if(new URLSearchParams(location.search).get('autotest')==='sockets'){ profile.level=40; Object.keys(SLOTS).forEach((sl,i)=>{const it=makeItem(sl,3+(i%3),3+(i%3));it.sockets=socketCap(sl);profile.equipped[sl]=it;}); profile.bag=normalizeStacks([...profile.bag,makeGem('attr',3,3,'str'),makeGem('drill',1,3,'drillNormal'),makeItem('offhand',5,5),makeItem('weapon',5,6)]); socketGem('attr',3,'offhand',false,'str'); const before=profile.equipped.armor.sockets; profile.equipped.armor.sockets=Math.max(0,before-1); useDrill('armor','drillNormal'); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemCat==='drill'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); document.getElementById('equipGrid').scrollIntoView(); document.body.dataset.socketTest=Object.keys(SLOTS).map(sl=>sl+':'+(profile.equipped[sl].socketed||[]).length+'/'+profile.equipped[sl].sockets+'/'+socketCap(sl)).join(','); console.log(document.body.dataset.socketTest); }
     if(new URLSearchParams(location.search).get('autotest')==='bag'){ profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.slice(0,40).map(t=>makeGem(t.cat,2,2,t.id))]); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
+    if(new URLSearchParams(location.search).get('autotest')==='heal'){ profile.classId='priest'; profile.level=35; profile.subClass=null; profile.heal={on:true,pct:50,potUses:0,healUses:0,emergency:0}; enterMap('crypt'); state='playing'; const s0=getStats(); player.inv=0; player.hp=Math.round(s0.maxHp*0.44); player.sh=0; player.mp=s0.maxMp; player.hpPot=5; player.hpPotCd=0; player.manualPotCd=0; player.healCd=0; const th=smartHealThreshold(s0), hpBefore=player.hp; smartHealTick(s0); const afterPriest={hp:player.hp,pot:player.hpPot,state:player.healState};
+      player.hp=Math.round(s0.maxHp*0.15); player.sh=0; player.healCd=99; player.hpPotCd=99; player.manualPotCd=99; smartHealTick(s0); const afterEmergency={hp:player.hp,pot:player.hpPot,state:player.healState};
+      profile.classId='knight'; player.hp=Math.round(s0.maxHp*0.49); player.sh=s0.maxShield; player.hpPotCd=0; player.manualPotCd=0; const potBefore=player.hpPot; smartHealTick(getStats()); const afterKnight={hp:player.hp,pot:player.hpPot,cd:player.hpPotCd,state:player.healState};
+      document.body.dataset.healTest=`threshold=${th} priestHp=${hpBefore}->${afterPriest.hp} priestPot=${afterPriest.pot} priestState=${afterPriest.state} emergencyHp=${afterEmergency.hp} emergencyPot=${afterEmergency.pot} emergencyState=${afterEmergency.state} knightPot=${potBefore}->${afterKnight.pot} knightCd=${afterKnight.cd.toFixed(1)} knightState=${afterKnight.state} potUses=${profile.heal.potUses} healUses=${profile.heal.healUses}`; console.log(document.body.dataset.healTest); }
     if(new URLSearchParams(location.search).get('autotest')==='map'){ renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='boss'){ const zb=enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss'); if(zb){ zb.hp=1; dmgEnemy(zb,99999999,true); } }
     if(new URLSearchParams(location.search).get('autotest')==='ladder'){ enemies=[]; LADDER_RANKS.forEach((r,i)=>spawnEnemy(r,900+i*260,560));
