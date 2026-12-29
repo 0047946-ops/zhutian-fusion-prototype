@@ -680,6 +680,40 @@
     #triModal[data-tab="char"] #triColChar{ grid-template-columns:1fr;
       grid-template-areas:"title" "attrs" "equip" "stats"; }
   }
+
+  /* === 裝備比對左右並排（Zhang 2026-12-29：比對在背包下面不好滑）===
+     🎒背包分頁：左=裝備比對固定欄（自己捲），右=背包欄（篩選固定、格子捲動）；
+     點背包裝備比對即時更新左欄，背包捲動位置保留不跳回頂部。 */
+  #triModal .tri-grid{ grid-template-areas:"npc char bag" "cmp cmp cmp"; grid-template-rows:minmax(0,1fr) auto; }
+  #triModal #triColNpc{ grid-area:npc; } #triModal #triColChar{ grid-area:char; }
+  #triModal #triColBag{ grid-area:bag; } #triModal #cmpBox{ grid-area:cmp; }
+  #triModal[data-tab="char"] .tri-grid{ grid-template-areas:"char"; grid-template-rows:minmax(0,1fr); }
+  #triModal[data-tab="bag"] .tri-grid{ grid-template-columns:minmax(300px,1fr) 1.15fr!important;
+    grid-template-areas:"cmp bag"; grid-template-rows:minmax(0,1fr); overflow:hidden!important; }
+  #triModal[data-tab="bag"] #triColChar{ display:none!important; }
+  #triModal[data-tab="bag"] #cmpBox{ margin-top:0; max-height:none; height:100%; min-height:0;
+    overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+  #triModal[data-tab="bag"] #triColBag{ min-height:0; overflow:hidden!important; }
+  #triModal[data-tab="bag"] .bag-grid{ flex:1 1 auto; min-height:0; max-height:none; height:auto;
+    overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+  @media (max-width:860px){
+    #triModal[data-tab="bag"] .tri-grid{ grid-template-columns:minmax(238px,.95fr) 1.05fr!important; }
+    #triModal[data-tab="bag"] .bag-grid{ grid-template-columns:repeat(4,1fr); }
+    #triModal[data-tab="bag"] .cmp-cols{ grid-template-columns:1fr; }
+    #triModal[data-tab="npc"] .tri-grid{ grid-template-areas:"npc" "char" "bag" "cmp"; }
+  }
+  @media (max-width:560px){
+    #triModal[data-tab="bag"] .tri-grid{ grid-template-columns:1fr!important;
+      grid-template-areas:"cmp" "bag"; grid-template-rows:minmax(0,42dvh) minmax(0,1fr); }
+    #triModal[data-tab="bag"] .cmp-cols{ grid-template-columns:1fr 1fr; }
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    #triModal .modal-box.tri{ padding:8px; }
+    #triModal .modal-head{ margin-bottom:4px; } #triModal .modal-head h2{ font-size:16px; }
+    #triModal .tri-tabs{ margin-bottom:5px; } #triModal .tri-tabs button{ padding:5px 4px; font-size:12px; }
+    #triModal[data-tab="bag"] .bag-slot{ min-height:44px; }
+    #triModal[data-tab="bag"] #cmpBox{ font-size:10.5px; padding:6px; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -849,10 +883,10 @@
         <div class="tri-col" id="triColBag">
           <div class="col-title"><span>背包（<span id="bagCnt">0</span>/100）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
           <div class="bag-filters" id="bagFilters"></div><div class="bag-grid" id="bagGrid"></div>
-          <div style="font-size:10px;color:var(--dim);margin-top:auto;">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-gold)">金</span>・<span style="color:var(--r-orange)">橘</span></div>
+          <div style="font-size:10px;color:var(--dim);">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-gold)">金</span>・<span style="color:var(--r-orange)">橘</span></div>
         </div>
+        <div class="cmp-box cmp-sticky" id="cmpBox">點選右側背包裝備即可檢視 <strong>綠↑／紅↓ 差值比對</strong>，並可裝備／存入倉庫／賣出。</div>
       </div>
-      <div class="cmp-box cmp-sticky" id="cmpBox">點選右側背包裝備即可檢視 <strong>綠↑／紅↓ 差值比對</strong>，並可裝備／存入倉庫／賣出。</div>
     </div>
   </div>
 
@@ -2935,6 +2969,7 @@
 
   // ---- UI Renderers: Tri-Panel, PoE Gems/Talents, World Map/5 Diffs, Rift, Save Slots ----
   function renderTri() {
+    const _bagScroll=document.getElementById('bagGrid')?.scrollTop||0, _cmpScroll=document.getElementById('cmpBox')?.scrollTop||0;
     const s = getStats();
     document.getElementById('npcGoldTxt').textContent = `💰 ${profile.gold.toLocaleString()}｜🔷藍鑽 ${profile.blueDiamonds||0}｜💎靈魂石 ${profile.souls}`;
     document.getElementById('uiPowerTxt').textContent = `戰力 ${s.power.toLocaleString()}`;
@@ -3065,6 +3100,8 @@
       nb.innerHTML = `<div style="color:var(--dim)">強化當前武器（每級 +12% 武器屬性）</div><div class="wp-item"><span>${w?`${w.name} +${w.enhance||0}`:'未裝備武器'}</span><button type="button" class="btn-dark" id="nEnh">強化 200金</button></div>`;
       nb.querySelector('#nEnh').onclick = () => { if (!w||profile.gold<200) return toast('金幣不足或未裝備武器'); profile.gold-=200; w.enhance=(w.enhance||0)+1; Snd.shield(); toast(`強化成功！+${w.enhance}`, '#ffe25c'); saveNow(); renderTri(); };
     }
+    const _bg=document.getElementById('bagGrid'), _cp=document.getElementById('cmpBox');
+    if(_bg&&_bagScroll)_bg.scrollTop=_bagScroll; if(_cp&&_cmpScroll)_cp.scrollTop=_cmpScroll;
   }
 
   function renderPoe() {
@@ -4152,7 +4189,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-charselect-1';
+  const GAME_VERSION='2026.12.29-bagcompare-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4509,6 +4546,18 @@
       const cmp=document.getElementById('cmpBox');
       document.body.dataset.compareTest=`cols=${cmp.querySelectorAll('.cmp-col').length} visible=${cmp.getBoundingClientRect().bottom<=innerHeight+2} text=${cmp.textContent.slice(0,60)}`;
       console.log(document.body.dataset.compareTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='bagcompare'){
+      profile.bag=normalizeStacks([...Array.from({length:60},(_,i)=>makeItem(['weapon','armor','helm','boots','gloves','belt'][i%6],1+(i%4),1+(i%6))),...profile.bag]);
+      selectedBagIdx=0; openTriTab('bag');
+      const cmp=document.getElementById('cmpBox'), bag=document.getElementById('triColBag'), bg=document.getElementById('bagGrid'), cr=cmp.getBoundingClientRect(), br=bag.getBoundingClientRect();
+      const sideBySide=cr.right<=br.left+2, cmpVisible=cr.top>=0&&cr.bottom<=innerHeight+2, bagScrollable=bg.scrollHeight>bg.clientHeight;
+      bg.scrollTop=320; const scrolled=Math.round(bg.scrollTop);
+      const slots=[...bg.querySelectorAll('.bag-slot')]; const target=slots.find(el=>{const r=el.getBoundingClientRect(),gr=bg.getBoundingClientRect();return r.top>=gr.top&&r.bottom<=gr.bottom&&el.textContent.trim();});
+      if(target)target.click();
+      const kept=Math.round(document.getElementById('bagGrid').scrollTop);
+      const cr2=document.getElementById('cmpBox').getBoundingClientRect();
+      document.body.dataset.bagCompareTest=`sideBySide=${sideBySide} cmp=${Math.round(cr.left)},${Math.round(cr.top)}-${Math.round(cr.right)},${Math.round(cr.bottom)} bag=${Math.round(br.left)},${Math.round(br.top)}-${Math.round(br.right)},${Math.round(br.bottom)} cmpVisible=${cmpVisible} bagScrollable=${bagScrollable} bagScrollH=${bg.scrollHeight}/${bg.clientHeight} scrolled=${scrolled} keptAfterClick=${kept} cmpStillLeft=${cr2.right<=br.left+2} cols=${cmp.querySelectorAll('.cmp-col').length} vw=${innerWidth}x${innerHeight}`;
+      console.log(document.body.dataset.bagCompareTest); }
     if(new URLSearchParams(location.search).get('autotest')==='mapshape'){
       const rows=[];
       ['L','corridor','loop','U','maze','open'].forEach(id=>{
