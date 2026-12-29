@@ -2214,9 +2214,9 @@
     let mx = (keys.KeyD||keys.ArrowRight?1:0) - (keys.KeyA||keys.ArrowLeft?1:0) + (joy.on?joy.dx:0);
     let my = (keys.KeyS||keys.ArrowDown?1:0) - (keys.KeyW||keys.ArrowUp?1:0) + (joy.on?joy.dy:0);
     if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const at=nearest(player.x,player.y,1400); const lt=nearestLoot(760,s);
-      if(lt){ const ld=Math.hypot(lt.x-player.x,lt.y-player.y); if(ld>24){mx=(lt.x-player.x)/ld;my=(lt.y-player.y)/ld;}
+      if(lt){ const wp=window.__routeWaypoint&&__routeWaypoint(player,lt); const gx=wp?wp.x:lt.x, gy=wp?wp.y:lt.y; const ld=Math.hypot(gx-player.x,gy-player.y); if(ld>24){mx=(gx-player.x)/ld;my=(gy-player.y)/ld;}
         if(at&&Math.hypot(at.x-player.x,at.y-player.y)<215){ castAtk(); autoCastBasic(at); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
-      else if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); const keep=profile.classId==='priest'?130:profile.classId==='knight'?150:170; if(ad>keep){mx=(at.x-player.x)/ad;my=(at.y-player.y)/ad;} else { castAtk(); autoCastBasic(at); if(player.ultCd<=0&&(enemies.length>=3||BOSS_RANKS.includes(at.rank)))castUlt(); } } }
+      else if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); const keep=profile.classId==='priest'?130:profile.classId==='knight'?150:170; if(ad>keep){const wp=window.__routeWaypoint&&__routeWaypoint(player,at); const gx=wp?wp.x:at.x, gy=wp?wp.y:at.y, gd=Math.hypot(gx-player.x,gy-player.y)||1; mx=(gx-player.x)/gd;my=(gy-player.y)/gd;} else { castAtk(); autoCastBasic(at); if(player.ultCd<=0&&(enemies.length>=3||BOSS_RANKS.includes(at.rank)))castUlt(); } } }
     { const tx=joy.on?joy.dx:0,ty=joy.on?joy.dy:0,k=1-Math.exp(-22*dt); joy.sx+=(tx-joy.sx)*k; joy.sy+=(ty-joy.sy)*k; if(joy.on){mx+=joy.sx-joy.dx;my+=joy.sy-joy.dy;} }
     const ml = Math.sqrt(mx*mx+my*my); if (ml > 1) { mx/=ml; my/=ml; }
     if (player.dashT > 0) { player.dashT -= dt; player.x += player.dx*660*dt; player.y += player.dy*560*dt; gainBehavior('agi',dt*7); }
@@ -2307,7 +2307,8 @@
         if(e.debuffCd<=0 && _pd<460){ e.debuffCd=BOSS_RANKS.includes(e.rank)?6.5:8;
           e._debuffIdx=((e._debuffIdx||0)+1)%MON_DEBUFFS.length;
           applyPlayerDebuff(MON_DEBUFFS[e._debuffIdx].id,e); } }
-      const dx = player.x-e.x, dy = player.y-e.y, d = Math.sqrt(dx*dx+dy*dy)||1; // 手動 sqrt 比 hypot 快（座標量級普通） e.right = dx>=0;
+      let dx = player.x-e.x, dy = player.y-e.y; const d = Math.sqrt(dx*dx+dy*dy)||1;
+      if(d>300&&window.__routeWaypoint){ const wp=__routeWaypoint(e,player); if(wp){dx=wp.x-e.x;dy=wp.y-e.y;} } // 手動 sqrt 比 hypot 快（座標量級普通） e.right = dx>=0;
       e.slowT=Math.max(0,(e.slowT||0)-dt); const effSpd = e.spd * ((e.buffs&&e.buffs.spd>0) ? 1.30 : e.buffTimer>0 ? 1.12 : 1.0) * (e.enraged?1.25:1) * (e.slowT>0?0.55:1);
       // 分階怪物AI技能（Zhang 2026-12-29 問怪物到底有沒有實裝）
       e.skillCd=Math.max(0,(e.skillCd||0)-dt);
@@ -2690,6 +2691,14 @@
       if(miniBig||miniZoom>1){ mCtx.font=`${miniBig?13:10}px sans-serif`;mCtx.textAlign='center';mCtx.fillText(n.ico,px,py-6);
         mCtx.font=`800 ${miniBig?10:8}px "Noto Sans TC",sans-serif`;mCtx.strokeStyle='rgba(10,14,8,0.9)';mCtx.lineWidth=2.5;
         const lx=Math.max(20,Math.min(mw-20,px));mCtx.strokeText(n.label,lx,py+(miniBig?15:11));mCtx.fillStyle='#fff3cf';mCtx.fillText(n.label,lx,py+(miniBig?15:11)); } });
+    if(window.__SYS&&__SYS.route&&__SYS.route.length>1&&!m.isSafe){ // 小地圖看得到路線形狀
+      mCtx.strokeStyle='rgba(255,227,148,.75)'; mCtx.lineWidth=miniBig?3:2; mCtx.lineJoin='round';
+      mCtx.beginPath(); __SYS.route.forEach(([x,y],i)=>i?mCtx.lineTo(mx(x),my(y)):mCtx.moveTo(mx(x),my(y))); mCtx.stroke();
+      mCtx.fillStyle='rgba(210,200,180,.85)';
+      (__SYS.walls||[]).forEach(w=>mCtx.fillRect(mx(w.x-w.w/2),my(w.y-w.h/2),Math.max(1.5,w.w*sxm),Math.max(1.5,w.h*sym)));
+      const en=__SYS.route[__SYS.route.length-1];
+      mCtx.font=`${miniBig?15:11}px sans-serif`; mCtx.textAlign='center'; mCtx.fillText('👑',mx(en[0]),my(en[1])-4);
+    }
     enemies.forEach(e => { mCtx.fillStyle = e.col; mCtx.beginPath(); mCtx.arc(mx(e.x), my(e.y), (e.rank==='minion'?1.8:3)*(miniBig?1.5:1), 0, Math.PI*2); mCtx.fill(); });
     loots.forEach(l => { if (l.item||l.gem||l.potion) { mCtx.fillStyle = l.item?getRar(l.item.rarity).color:l.gem?gemColorOf(l.gem).color:(l.potion==='hp'?'#ff6b6b':'#4dabf7'); mCtx.fillRect(mx(l.x)-1.5, my(l.y)-1.5, 3, 3); } });
     mCtx.fillStyle='#ffffff';mCtx.beginPath();mCtx.arc(mx(player.x),my(player.y),miniBig?5:3.4,0,Math.PI*2);mCtx.fill();
@@ -3158,9 +3167,9 @@
   const THEME_MAPS=['graveyard','crypt','swamp','lava','frost','abyss'];
   let procProps=[], procRoute='';
   function seededRand(seed){let x=seed%2147483647; if(x<=0)x+=2147483646; return()=> (x=x*16807%2147483647)/2147483647;}
-  function genProcedural(){ const seed=Date.now()%100000+ (profile.stage||1)*7919; const rnd=seededRand(seed); procRoute=['L型長廊','迷宮岔路','迴廊環路','開闊王房'][Math.floor(rnd()*4)]; procProps=[];
+  function genProcedural(){ const seed=Date.now()%100000+ (profile.stage||1)*7919; const rnd=seededRand(seed); procProps=[];
     for(let i=0;i<14;i++)procProps.push({type:i%5===0?'stone':i%5===1?'chest':i%5===2?'barrel':'rock',x:260+rnd()*2040,y:260+rnd()*980,used:false,cd:0});
-    if(!getMap(profile.map).isSafe) setTimeout(()=>toast(`程序地圖：${procRoute}（每次進入路線不同）`,'#9ce3ff'),350); }
+ }
   const _enterMapOrig=enterMap;
   enterMap=function(mapId,riftTier=0){ if(mapId!=='citadel'&&!profile.inTower){} _enterMapOrig(mapId,riftTier); player.buffT=0; decals.length=0;ghosts.length=0;sparks.length=0;dusts.length=0;releaseMemory(false);embers=Array.from({length:26},()=>({x:BOUNDS.x1+Math.random()*(BOUNDS.x2-BOUNDS.x1),y:BOUNDS.y1+Math.random()*(BOUNDS.y2-BOUNDS.y1),vx:(Math.random()-0.5)*16,vy:-10-Math.random()*22,sz:1.4+Math.random()*2.2,ph:Math.random()*6})); genProcedural();
     /* 每張練功地圖深處都有區域王（最高級），不分層 */ };
@@ -3526,16 +3535,89 @@
 
   // ===== 批次B：7程序牆體 8召喚實體 9轉生/每日/小屋 10介面圖示列 11明牌盲盒 + 熱更新 + 寶石替換 =====
   // ---- 7. 程序牆體迷宮：每圖隨機牆段，碰撞推擠不穿牆，繪製石牆 ----
-  SYS.walls=[];
-  function genWalls(){ SYS.walls=[]; if(getMap(profile.map).isSafe)return;
-    const shapes=['L','U','迴廊','迷宮','長廊']; SYS.wallShape=shapes[Math.floor(Math.random()*shapes.length)];
-    const n=6+Math.floor(Math.random()*4);
-    for(let i=0;i<n;i++){ const horiz=Math.random()<.5, len=130+Math.random()*150;
-      const x=BOUNDS.x1+180+Math.random()*(BOUNDS.x2-BOUNDS.x1-360), y=BOUNDS.y1+140+Math.random()*(BOUNDS.y2-BOUNDS.y1-280);
-      if(Math.hypot(x-player.x,y-player.y)<260)continue;
-      SYS.walls.push({x,y,w:horiz?len:26,h:horiz?26:len}); }
-    // L/U 形補一段垂直牆
-    if(SYS.walls[0]){const w=SYS.walls[0]; SYS.walls.push({x:w.x+w.w/2,y:w.y+w.h/2+62,w:26,h:124});} }
+  window.__SYS=SYS;
+  SYS.walls=[]; SYS.route=[]; SYS.branches=[]; SYS.wallShape='';
+  // 真路線形狀：入口→沿走廊推進→深處區域王。每次進入隨機形狀＋鏡像＋彎點抖動，路線不同。
+  const ROUTE_SHAPES=[
+    {id:'L',name:'L型',pts:[[320,1120],[1920,1120],[1920,380]]},
+    {id:'corridor',name:'長廊',pts:[[300,760],[2260,760]]},
+    {id:'loop',name:'迴廊',pts:[[430,1140],[2130,1140],[2130,380],[700,380],[700,760]]},
+    {id:'U',name:'U型',pts:[[460,380],[460,1120],[2100,1120],[2100,380]]},
+    {id:'maze',name:'迷宮岔路',pts:[[320,1120],[1050,1120],[1050,640],[1750,640],[1750,380]],branch:[[700,1120],[700,800]]},
+    {id:'open',name:'開闊王房',pts:[[360,820],[1500,820],[2060,560]],open:true},
+  ];
+  function routePointAt(pts,t){ // t 0..1 沿路線取點＋方向
+    const segs=[]; let total=0;
+    for(let i=0;i<pts.length-1;i++){const dx=pts[i+1][0]-pts[i][0],dy=pts[i+1][1]-pts[i][1],len=Math.hypot(dx,dy);segs.push({a:pts[i],dx,dy,len});total+=len;}
+    let d=Math.max(0,Math.min(1,t))*total;
+    for(const sg of segs){ if(d<=sg.len||sg===segs[segs.length-1]){const k=sg.len?Math.min(1,d/sg.len):0;
+      return {x:sg.a[0]+sg.dx*k,y:sg.a[1]+sg.dy*k,dx:sg.len?sg.dx/sg.len:1,dy:sg.len?sg.dy/sg.len:0,total};} d-=sg.len; }
+    const last=pts[pts.length-1]; return {x:last[0],y:last[1],dx:1,dy:0,total};
+  }
+  function routeProject(pts,x,y){ // 投影到路線，回傳弧長位置
+    let best=1e18,bestS=0,acc=0;
+    for(let i=0;i<pts.length-1;i++){const ax=pts[i][0],ay=pts[i][1],dx=pts[i+1][0]-ax,dy=pts[i+1][1]-ay,len2=dx*dx+dy*dy,len=Math.sqrt(len2);
+      const k=len2?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/len2)):0;
+      const px=ax+dx*k,py=ay+dy*k,d=(x-px)*(x-px)+(y-py)*(y-py);
+      if(d<best){best=d;bestS=acc+len*k;} acc+=len;}
+    return {s:bestS,total:acc};
+  }
+  // 沿路線導航：目標在路線遠處時先走向下一個彎點，自動練功/怪物不卡牆
+  window.__routeWaypoint=function(a,b){
+    const pts=SYS.route; if(!pts||pts.length<2||!a||!b)return null;
+    const pa=routeProject(pts,a.x,a.y), pb=routeProject(pts,b.x,b.y);
+    const diff=pb.s-pa.s; if(Math.abs(diff)<300)return null;
+    const step=Math.sign(diff)*Math.min(460,Math.abs(diff));
+    const wp=routePointAt(pts,(pa.s+step)/pa.total);
+    return Math.hypot(wp.x-a.x,wp.y-a.y)>70?wp:null;
+  };
+  function genWalls(forceId){ SYS.walls=[]; SYS.route=[]; SYS.branches=[]; SYS.wallShape='';
+    if(getMap(profile.map).isSafe||profile.inTower)return; // 村莊/練功塔開闊場地不放走廊牆
+    const params=new URLSearchParams(location.search);
+    const forced=forceId||(params.has('autotest')?params.get('shape'):null);
+    const shape=ROUTE_SHAPES.find(r=>r.id===forced)||ROUTE_SHAPES[Math.floor(Math.random()*ROUTE_SHAPES.length)];
+    SYS.wallShape=shape.name; procRoute=shape.name;
+    const mx=Math.random()<.5, my=Math.random()<.5;
+    const jit=()=>Math.round((Math.random()-.5)*110);
+    const xf=pts=>pts.map(([x,y],i)=>{ const jx=(i>0&&i<pts.length-1)?jit():0, jy=(i>0&&i<pts.length-1)?jit():0;
+      let nx=x+jx, ny=y+jy; if(mx)nx=ARENA_W-nx; if(my)ny=ARENA_H-ny;
+      return [Math.max(BOUNDS.x1+60,Math.min(BOUNDS.x2-60,nx)),Math.max(BOUNDS.y1+60,Math.min(BOUNDS.y2-60,ny))]; });
+    SYS.route=xf(shape.pts); SYS.branches=shape.branch?[xf(shape.branch)]:[];
+    const HALF=150, TH=30; // 走廊半寬150（全寬300可戰鬥），牆厚30
+    const addWall=(cx,cy,w,h)=>{ if(w<50&&h<50)return;
+      SYS.walls.push({x:Math.max(BOUNDS.x1,Math.min(BOUNDS.x2,cx)),y:Math.max(BOUNDS.y1,Math.min(BOUNDS.y2,cy)),w,h}); };
+    const corridorWalls=(pts)=>{
+      for(let i=0;i<pts.length-1;i++){ const [ax,ay]=pts[i],[bx,by]=pts[i+1];
+        const horiz=Math.abs(bx-ax)>=Math.abs(by-ay);
+        const trimA=i===0?30:HALF, trimB=i===pts.length-2?30:HALF; // 彎角留開口轉彎
+        [-1,1].forEach(side=>{
+          let from=(horiz?Math.min(ax,bx):Math.min(ay,by))+trimA, to=(horiz?Math.max(ax,bx):Math.max(ay,by))-trimB;
+          let cur=from+(side>0?170:0); // 兩側開口錯開，側邊小凹室不直通
+          if(cur>from)addWall(horiz?(from+cur)/2:ax+side*HALF, horiz?ay+side*HALF:(from+cur)/2, horiz?cur-from:TH, horiz?TH:cur-from);
+          while(cur<to){ const end=Math.min(to,cur+340);
+            addWall(horiz?(cur+end)/2:ax+side*HALF, horiz?ay+side*HALF:(cur+end)/2, horiz?end-cur:TH, horiz?TH:end-cur);
+            cur=end+95; } // 每340留95開口進側凹室
+        }); } };
+    if(shape.open){ // 開闊王房：石柱群不封路
+      for(let i=0;i<9;i++){ const rp=routePointAt(SYS.route,.15+i*.1);
+        addWall(rp.x+(i%2?230:-230),rp.y+(i%3-1)*190,54,54); }
+    } else { corridorWalls(SYS.route); SYS.branches.forEach(corridorWalls); }
+    // 入口出生、怪物沿路線由淺到深、區域王守深處（怪等級混帶往前推）
+    const start=routePointAt(SYS.route,0);
+    player.x=start.x; player.y=start.y; player.angle=Math.atan2(start.dy,start.dx); player.right=start.dx>=0;
+    const rankT={minion:.2,brute:.46,mage:.56,elite:.66,miniBoss:.8,majorBoss:.88,zoneBoss:.97,dayBoss:.93,weekBoss:.93,monthBoss:.93,yearBoss:.93};
+    const counts={};
+    enemies.forEach(e=>{ const n=counts[e.rank]=(counts[e.rank]||0)+1;
+      const t=Math.max(.1,Math.min(.98,(rankT[e.rank]??.4)+(n-1)*.07));
+      const rp=routePointAt(SYS.route,t), off=(n%2?1:-1)*62;
+      e.x=rp.x-rp.dy*off; e.y=rp.y+rp.dx*off; e._px=e.x; e._py=e.y; });
+    loots.forEach(l=>{ const rp=routePointAt(SYS.route,.08); l.x=rp.x; l.y=rp.y+70; });
+    // 程序道具沿路線放（增益石在彎角、寶箱酒桶在走廊邊），不再隨機撒滿圖
+    procProps.forEach((pr,i)=>{ const t=.1+ (i/(Math.max(1,procProps.length-1)))*.84;
+      const rp=routePointAt(SYS.route,t), off=(i%2?1:-1)*98;
+      pr.x=rp.x-rp.dy*off; pr.y=rp.y+rp.dx*off; });
+    SYS.routeLen=Math.round(routePointAt(SYS.route,1).total);
+  }
   function resolveWalls(o,r){ SYS.walls.forEach(w=>{ const cx=Math.max(w.x-w.w/2,Math.min(w.x+w.w/2,o.x));
       const cy=Math.max(w.y-w.h/2,Math.min(w.y+w.h/2,o.y)); const dx=o.x-cx,dy=o.y-cy,d=Math.hypot(dx,dy);
       if(d<r){ if(d>0.01){o.x=cx+dx/d*r;o.y=cy+dy/d*r;}
@@ -3544,7 +3626,7 @@
           if(m===left)o.x=w.x-w.w/2-r; else if(m===right)o.x=w.x+w.w/2+r; else if(m===top)o.y=w.y-w.h/2-r; else o.y=w.y+w.h/2+r; } } }); }
   const _enterMapOrig2=enterMap;
   enterMap=function(mapId,riftTier){ _enterMapOrig2(mapId,riftTier); genWalls(); SYS.summons=[]; SYS.orbs=[];
-    if(!getMap(profile.map).isSafe)setTimeout(()=>toast(`🧱 程序地圖：${SYS.wallShape}牆體（每次進入不同・不穿牆）`,'#9ce3ff'),500); };
+    if(!getMap(profile.map).isSafe)setTimeout(()=>toast(`🧱 程序地圖：${SYS.wallShape}（入口→深處區域王・每次進入路線不同）`,'#9ce3ff'),500); };
   // ---- 8. 召喚實體：召喚寶石+寵物，獨立模型跟隨攻擊 ----
   SYS.summons=[];
   function summonDefs(){ const s=sysEnsure(),defs=[];
@@ -3563,7 +3645,19 @@
         addText({x:t.x,y:t.y-70,vy:-36,txt:`${sm.ico}${sm.name}`,col:'#c5f6fa',sz:11,life:.6,max:.6}); } });
   },250);
   // ---- 繪製牆體/光球/召喚 + 碰撞（掛 render）----
-  window.__drawWalls=function(){ (SYS.walls||[]).forEach(w=>{ const horiz=w.w>=w.h, len=horiz?w.w:w.h, seg=42;
+  window.__drawWalls=function(){
+    if(SYS.route&&SYS.route.length>1){ // 走廊石板路：路線看得見，往深處推進
+      const drawPath=(pts,w,col)=>{ ctx.strokeStyle=col; ctx.lineWidth=w; ctx.lineJoin='round'; ctx.lineCap='round';
+        ctx.beginPath(); pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
+      drawPath(SYS.route,296,'rgba(46,40,34,.55)'); drawPath(SYS.route,252,'rgba(84,72,58,.42)');
+      (SYS.branches||[]).forEach(b=>{drawPath(b,240,'rgba(46,40,34,.5)');drawPath(b,200,'rgba(84,72,58,.38)');});
+      ctx.save(); ctx.setLineDash([26,34]); drawPath(SYS.route,5,'rgba(255,227,148,.35)'); ctx.restore();
+      const st=SYS.route[0], en=SYS.route[SYS.route.length-1];
+      ctx.font='900 17px sans-serif'; ctx.textAlign='center';
+      ctx.fillStyle='#9ce3ff'; ctx.fillText('🌀 入口',st[0],st[1]-118);
+      ctx.fillStyle='#ff8787'; ctx.fillText('👑 區域王深處',en[0],en[1]-128);
+    }
+    (SYS.walls||[]).forEach(w=>{ const horiz=w.w>=w.h, len=horiz?w.w:w.h, seg=42;
       ctx.fillStyle='rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(w.x,w.y+(horiz?14:len/2),horiz?len/2:20,horiz?9:12,0,0,7); ctx.fill();
       for(let d=-len/2;d<len/2-4;d+=seg){ const sl=Math.min(seg-3,len/2-d), cx=horiz?w.x+d+sl/2:w.x, cy=horiz?w.y:w.y+d+sl/2;
         const bw=horiz?sl:30, bh=horiz?30:sl;
@@ -3744,7 +3838,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-autoupdate-1';
+  const GAME_VERSION='2026.12.29-procmap-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4054,6 +4148,32 @@
       const cmp=document.getElementById('cmpBox');
       document.body.dataset.compareTest=`cols=${cmp.querySelectorAll('.cmp-col').length} visible=${cmp.getBoundingClientRect().bottom<=innerHeight+2} text=${cmp.textContent.slice(0,60)}`;
       console.log(document.body.dataset.compareTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='mapshape'){
+      const rows=[];
+      ['L','corridor','loop','U','maze','open'].forEach(id=>{
+        enterMap('crypt'); state='playing'; genWalls(id);
+        // BFS 網格40：入口到深處是否可達（牆體膨脹26=玩家半徑）
+        const cell=40, W=Math.ceil(ARENA_W/cell), H=Math.ceil(ARENA_H/cell);
+        const blocked=new Uint8Array(W*H);
+        SYS.walls.forEach(w=>{ const x1=Math.floor((w.x-w.w/2-26)/cell),x2=Math.floor((w.x+w.w/2+26)/cell),
+          y1=Math.floor((w.y-w.h/2-26)/cell),y2=Math.floor((w.y+w.h/2+26)/cell);
+          for(let gy=Math.max(0,y1);gy<=Math.min(H-1,y2);gy++)for(let gx=Math.max(0,x1);gx<=Math.min(W-1,x2);gx++)blocked[gy*W+gx]=1; });
+        const st=SYS.route[0], en=SYS.route[SYS.route.length-1];
+        const si=Math.floor(st[1]/cell)*W+Math.floor(st[0]/cell), ei=Math.floor(en[1]/cell)*W+Math.floor(en[0]/cell);
+        const seen=new Uint8Array(W*H), q=[si]; seen[si]=1; let reach=false;
+        while(q.length){ const c=q.pop(); if(c===ei){reach=true;break;}
+          const cx=c%W, cy=(c/W)|0;
+          [[1,0],[-1,0],[0,1],[0,-1]].forEach(([ox2,oy2])=>{ const nx=cx+ox2,ny=cy+oy2;
+            if(nx<0||ny<0||nx>=W||ny>=H)return; const ni=ny*W+nx;
+            if(!seen[ni]&&!blocked[ni]){seen[ni]=1;q.push(ni);} }); }
+        const boss=enemies.find(e=>e.rank==='zoneBoss');
+        rows.push(`${id}:${SYS.wallShape}/牆${SYS.walls.length}/路線${SYS.routeLen}/可達${reach}/王距深處${boss?Math.round(Math.hypot(boss.x-en[0],boss.y-en[1])):-1}`);
+      });
+      const forced=new URLSearchParams(location.search).get('shape');
+      enterMap('crypt'); state='playing'; if(forced)genWalls(forced);
+      player.inv=9999;
+      document.body.dataset.mapShapeTest=rows.join(' ');
+      console.log(document.body.dataset.mapShapeTest); }
     const _panel=(new URLSearchParams(location.search).get('autotest')||'');
     if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
       if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
