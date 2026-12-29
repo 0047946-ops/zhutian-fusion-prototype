@@ -411,7 +411,7 @@
     <button type="button" class="menu-btn" id="btnOpenPoE">💎 寶石/天賦</button>
     <button type="button" class="menu-btn" id="btnOpenMap">🌀 地圖/難度</button>
     <button type="button" class="menu-btn" id="btnOpenRift">🗼 練功塔</button><button type="button" class="menu-btn" id="btnHome">🏠 回城</button><button type="button" class="menu-btn" id="btnParty">👁 組隊房間</button><button type="button" class="menu-btn" id="btnFull">⛶ 全螢幕</button>
-    <button type="button" class="menu-btn" id="btnOpenSlots">💾 進度</button>
+    <button type="button" class="menu-btn" id="btnAuto">🤖 自動練功：關</button><button type="button" class="menu-btn" id="btnOpenSlots">💾 進度</button>
     <button type="button" class="menu-btn" id="btnMute">🔊</button>
   </div>
 
@@ -526,6 +526,7 @@
     <div class="modal-box" style="max-width:560px;">
       <div class="modal-head"><h2>🌀 世界地圖＆五大難度</h2><button type="button" class="btn-dark" id="btnMapClose">關閉</button></div>
       <div class="diff-tabs" id="diffTabs"></div>
+      <div style="font-size:11px;color:var(--dim);margin:4px 0 2px;">怪物密度（初／中／高）</div><div class="diff-tabs" id="densityRow"></div>
       <div id="mapList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
   </div>
@@ -688,7 +689,7 @@
     if(rank==='brute'||rank==='mage') return base+(r<0.2?0:r<0.45?1:r<0.7?2:r<0.88?3:4);
     return base+(r<0.3?0:r<0.55?1:r<0.75?2:r<0.9?3:4); }
   function diffUnlocked(id){ const i=DIFFS.findIndex(d=>d.id===id); if(i<=0) return true; return (profile.clearedDiffs||[]).includes(DIFFS[i-1].id); }
-  function ensureProfile(){ profile.clearedDiffs=profile.clearedDiffs||[]; profile.density=profile.density||'mid'; profile.subClass=profile.subClass||null; profile.evo=profile.evo||{counts:{},adapt:{}}; if(!diffUnlocked(profile.diff)) profile.diff='normal';
+  function ensureProfile(){ profile.clearedDiffs=profile.clearedDiffs||[]; profile.density=profile.density||'mid'; profile.subClass=profile.subClass||null; profile.evo=profile.evo||{counts:{},adapt:{}}; if(typeof ensureSkillEvo==='function')ensureSkillEvo(); profile.auto=!!profile.auto; if(!diffUnlocked(profile.diff)) profile.diff='normal';
     profile.xpNext=xpNextFor(profile.level||1); profile.stage=profile.stage||1; profile.unlockedStage=profile.unlockedStage||1; profile.clearedStages=profile.clearedStages||[];
     if((profile.saveVer||0)<5){ // 舊版100層 -> 20張練功地圖換算，不遺失進度
       profile.stage=Math.max(1,Math.min(20,Math.ceil(profile.stage/5)));
@@ -1138,6 +1139,39 @@
   function dominantElement(){ ensureProfile(); const c=profile.evo.counts; let best=CLASSES[profile.classId].element, bv=-1; Object.entries(c).forEach(([k,v])=>{ if(v>bv){bv=v;best=k;} }); return best; }
   function adaptLevel(el){ ensureProfile(); return Math.min(5, profile.evo.adapt[el]||0); }
   function recordElementUse(){ ensureProfile(); const el=CLASSES[profile.classId].element; profile.evo.counts[el]=(profile.evo.counts[el]||0)+1; const lv=Math.min(5, Math.floor(profile.evo.counts[el]/20)); if(lv>(profile.evo.adapt[el]||0)){ profile.evo.adapt[el]=lv; toast(`🧬 演化反制：怪物獲得【抗${el} Lv.${lv}】適應詞綴`, '#c97aff'); } }
+  // 技能演化：常用技能累積熟練→進化型態；達門檻選分支（威力/流轉）；怪物抗性適應反制，選分支突破抗性
+  const SKILL_EVO_TH={main:[0,20,50,80,140,220,340,500],ult:[0,8,18,25,40,65,100,150]};
+  const SKILL_EVO_STAGE=['原型','熟練','精通','進化I','進化II','進化III','覺醒','終極型態'];
+  function ensureSkillEvo(){ profile.skillEvo=profile.skillEvo||{}; Object.keys(CLASSES).forEach(c=>{ profile.skillEvo[c]=profile.skillEvo[c]||{}; ['main','ult'].forEach(k=>{ const st=profile.skillEvo[c][k]=profile.skillEvo[c][k]||{}; st.uses=Math.max(0,Math.floor(st.uses||0)); st.branch=st.branch||null; st.ctx=st.ctx||{}; ['group','single','weapon'].forEach(k=>st.ctx[k]=Math.max(0,Math.floor(st.ctx[k]||0))); }); }); }
+  function skillEvoState(kind,cid){ ensureSkillEvo(); return profile.skillEvo[cid||profile.classId][kind]; }
+  function skillEvoLv(kind,uses){ const th=SKILL_EVO_TH[kind]; let lv=1; th.forEach((t,i)=>{ if(uses>=t) lv=i+1; }); return lv; }
+  function skillBranchAt(kind){ return SKILL_EVO_TH[kind][3]; }
+  function skillEvoFx(kind){ const st=skillEvoState(kind), lv=skillEvoLv(kind,st.uses);
+    const fx={lv,stage:SKILL_EVO_STAGE[lv-1],branch:st.branch,mult:1+(lv-1)*(kind==='ult'?0.04:0.03),cdMult:1,chainAdd:0,splitAdd:0,rangeAdd:0};
+    if(st.branch==='power') fx.mult*=1.25;
+    if(st.branch==='flow'){ fx.cdMult=kind==='ult'?0.65:0.8; fx.chainAdd=1; fx.splitAdd=1; fx.rangeAdd=kind==='ult'?70:45; }
+    // 自然進化（環境感知）：常打群怪長群體型、常打強怪長破防型、武器元素共鳴
+    fx.ctx=st.ctx; fx.natural='未定型'; fx.eliteMult=1;
+    if(st.ctx.group>=30&&st.ctx.group>=st.ctx.single){ fx.natural='群體型'; fx.chainAdd+=1; fx.rangeAdd+=30; }
+    else if(st.ctx.single>=20){ fx.natural='破防型'; fx.eliteMult=1.2; }
+    if(st.ctx.weapon>=30){ fx.natural+='・武器共鳴'; fx.mult*=1.1; }
+    return fx; }
+  function gainSkillUse(kind){ const st=skillEvoState(kind), before=skillEvoLv(kind,st.uses); st.uses++;
+    const near=enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<420);
+    if(near.length>=4)st.ctx.group++; if(near.some(e=>['elite','miniBoss','zoneBoss','majorBoss'].includes(e.rank)))st.ctx.single++;
+    const wp=profile.equipped?.weapon; if(wp&&((wp.socketed||[]).some(g=>g.gemCat==='attr')||/雷|火|冰|毒|聖/.test(wp.name||'')))st.ctx.weapon++; const lv=skillEvoLv(kind,st.uses);
+    const nm=kind==='ult'?CLASSES[profile.classId].uLbl:CLASSES[profile.classId].pLbl;
+    if(lv>before) toast(`🌱 技能演化：【${nm}】熟練 Lv.${lv}・${SKILL_EVO_STAGE[lv-1]}型態（傷害+${(lv-1)*(kind==='ult'?4:3)}%）`,'#8dffb0');
+    if(st.uses===skillBranchAt(kind)&&!st.branch) toast(`🧬 【${nm}】可進化分支！到「寶石/天賦」面板選威力或流轉分支`,'#ffe394'); }
+  function chooseSkillBranch(kind,branch){ const st=skillEvoState(kind); const nm=kind==='ult'?CLASSES[profile.classId].uLbl:CLASSES[profile.classId].pLbl;
+    if(st.uses<skillBranchAt(kind)) return toast(`【${nm}】熟練不足：需使用 ${skillBranchAt(kind)} 次（目前 ${st.uses}）`,'#ff8787');
+    if(st.branch===branch) return toast('已是此分支');
+    if(st.branch){ const gi=(profile.bag||[]).findIndex(x=>x.kind==='gem'&&x.gemCat==='memory'); if(gi<0) return toast('改分支需消耗記憶石×1（背包沒有）','#ff8787');
+      const g=profile.bag[gi]; g.count=(g.count||1)-1; if(g.count<=0)profile.bag.splice(gi,1); }
+    st.branch=branch; ensureProfile(); const el=CLASSES[profile.classId].element;
+    const before=profile.evo.adapt[el]||0; profile.evo.adapt[el]=Math.max(0,before-2); profile.evo.counts[el]=profile.evo.adapt[el]*20;
+    toast(`🧬 【${nm}】進化為${branch==='power'?'威力':'流轉'}分支！突破怪物抗${el} Lv.${before}→${profile.evo.adapt[el]}`,'#8dffb0');
+    saveNow(); renderPoe(); updateHud(); }
   function spawnEnemy(rank, x, y) {
     const m = getMap(profile.map); if (m.isSafe) return;
     const monLv = rollMonLv(rank); const sc = calcElastic(rank, monLv), cfg = RANK_CFG[rank];
@@ -1164,7 +1198,7 @@
       spawnEnemy('brute', 1380, 620); spawnEnemy('mage', 1620, 720);
       spawnEnemy('elite', 1120, 560); spawnEnemy('miniBoss', 1540, 520);
       spawnEnemy(riftTier >= 3 ? 'majorBoss' : 'zoneBoss', 1680, 580);
-      loots.push({ x:1180, y:820, item:makeItem(null, riftTier ? Math.min(5, riftTier+2) : 0), bob:0 });
+      if(!riftTier) loots.push({ x:1180, y:820, item:makeItem(null, 0), bob:0 }); // 練功塔不掉裝備
     }
     calcElastic('minion'); updateHud(); saveNow();
   }
@@ -1179,7 +1213,7 @@
     if (!e || e.hp<=0) return;
     const adaptRed = e.adaptEl===CLASSES[profile.classId].element ? 1-(e.adaptLv||0)*0.04 : 1;
     const red = adaptRed * (e.buffTimer > 0 && (e.buffName.includes('盾') || e.buffName.includes('壁壘') || e.buffName.includes('恩賜')) ? 0.72 : 1);
-    const over=Math.max(0,(e.monLv||profile.stageLv||1)-profile.level); const overF=Math.pow(0.93,over)*(player.buffT>0?1.25:1); const _gs=getStats(); const execF=e.hp<e.maxHp*.25?1+_gs.execute:1; const final = Math.max(1, Math.round(amt * red * overF * execF));
+    const over=Math.max(0,(e.monLv||profile.stageLv||1)-profile.level); const overF=Math.pow(0.93,over)*(player.buffT>0?1.25:1); const _gs=getStats(); const execF=e.hp<e.maxHp*.25?1+_gs.execute:1; const _evoElite=['elite','miniBoss','zoneBoss','majorBoss'].includes(e.rank)?Math.max(skillEvoFx('main').eliteMult,skillEvoFx('ult').eliteMult):1; const final = Math.max(1, Math.round(amt * red * overF * execF * _evoElite));
     e.hp -= final; e.flash = 0.12; spawnSparks(e.x,e.y-36,crit?'#ffe25c':'#ffb36b',crit?12:6); if(crit||e.rank==='zoneBoss'||e.rank==='majorBoss'){zoomPunch=Math.max(zoomPunch,crit?0.022:0.012); decals.push({x:e.x,y:e.y+4,r:crit?54:78,col:'rgba(255,120,60,',life:6,max:6});}
     texts.push({ x:e.x+(Math.random()-0.5)*22, y:e.y-e.sz*0.58, vy:-52, txt:crit?`暴 ${final}`:`${final}`, col:crit?'#ffe25c':'#fff', sz:crit?19:14, life:0.78, max:0.78 });
     const s = getStats();
@@ -1208,7 +1242,7 @@
     if (Math.random() < (e.rank==='zoneBoss'||e.rank==='majorBoss'?1:0.25)) {
       loots.push({ x:e.x-14, y:e.y, soul: e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:1, bob:1.2 });
     }
-    if ((e.rank==='zoneBoss'||e.rank==='majorBoss') && !profile.inTower && mapNo()===20) { ensureProfile(); if(!profile.clearedDiffs.includes(profile.diff)){ profile.clearedDiffs.push(profile.diff); const ni=DIFFS.findIndex(d=>d.id===profile.diff)+1; toast(ni<DIFFS.length?`🏆 ${getDiff(profile.diff).name}通關！解鎖【${DIFFS[ni].name}】難度`:'🏆 混亂通關！', '#ffd042'); } }
+    if ((e.rank==='zoneBoss'||e.rank==='majorBoss') && !profile.inTower && mapNo()===20) { ensureProfile(); const _allCleared=new Set([...(profile.clearedStages||[]),20]).size>=20; if(_allCleared&&!profile.clearedDiffs.includes(profile.diff)){ profile.clearedDiffs.push(profile.diff); const ni=DIFFS.findIndex(d=>d.id===profile.diff)+1; toast(ni<DIFFS.length?`🏆 ${getDiff(profile.diff).name}通關！解鎖【${DIFFS[ni].name}】難度`:'🏆 混亂通關！', '#ffd042'); } }
     if((e.rank==='zoneBoss'||e.rank==='majorBoss') && !profile.inTower && profile.stage){ ensureProfile(); if(!profile.clearedStages.includes(profile.stage))profile.clearedStages.push(profile.stage); profile.unlockedStage=Math.max(profile.unlockedStage,Math.min(20,profile.stage+1)); const reg=profile.stage;
       announce('🏆 區域王擊敗！', (reg<20?`解鎖練功地圖(${reg*5+1}-${reg*5+5})・`:'')+`本圖世界線：點選淨化（腐敗-6）或吸收（腐敗+6・掉寶提升）；不選 9 秒後自動淨化`, { choices:['✨ 淨化世界線','🌀 吸收腐敗'], defaultIndex:0,
         onChoice:(idx)=>{ const pur=idx===0; profile.worldline[reg]=Math.max(-100,Math.min(100,(profile.worldline[reg]||0)+(pur?-6:6))); toast(pur?'世界線淨化':'吸收腐敗・世界線偏移',pur?'#9ce3ff':'#c97aff'); saveNow(); updateHud(); } }); }
@@ -1226,32 +1260,32 @@
     const s = getStats(), cid = profile.classId;
     player.atkCd = Math.max(0.12, 0.34 / s.atkSpd * (1-s.cdr));
     player.atkAnim = 0.26; player.atkMax = 0.26; player.swingDir = -(player.swingDir || 1);
-    player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse(); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',.55); if(cid==='priest')gainBehavior('cha',.12);
+    const evo=skillEvoFx('main'), dmgBase=s.rawDmg*evo.mult; player.atkCd*=evo.cdMult; player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse(); gainSkillUse('main'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',.55); if(cid==='priest')gainBehavior('cha',.12);
     const t = nearest(player.x, player.y, 580);
     if (t) { player.angle = Math.atan2(t.y - player.y, t.x - player.x); player.right = Math.cos(player.angle) >= 0; }
     const crit = Math.random() < s.critC;
-    if(s.summonPow&&t)dmgEnemy(t,Math.max(1,Math.round(s.rawDmg*s.summonPow)),false); if(Math.random()<s.chainChance)chainBonus(); if(Math.random()<s.splitChance&&cid!=='archer'&&t)dmgEnemy(t,Math.max(1,Math.round(s.rawDmg*.45)),crit);
+    if(s.summonPow&&t)dmgEnemy(t,Math.max(1,Math.round(dmgBase*s.summonPow)),false); if(Math.random()<s.chainChance)chainBonus(); if(Math.random()<s.splitChance&&cid!=='archer'&&t)dmgEnemy(t,Math.max(1,Math.round(dmgBase*.45)),crit);
     if (cid === 'archer') {
-      const n = 1 + s.split;
+      const n = 1 + s.split + evo.splitAdd;
       for (let i=0;i<n;i++) {
         const a = player.angle + (i - (n-1)/2) * 0.14;
-        arrows.push({ x:player.x, y:player.y-34, vx:Math.cos(a)*760, vy:Math.sin(a)*760, a, dmg:Math.round(s.rawDmg*(crit?s.critMult:1)), crit, p:3, hit:new Set(), life:1.0, col:'#58e37c' });
+        arrows.push({ x:player.x, y:player.y-34, vx:Math.cos(a)*760, vy:Math.sin(a)*760, a, dmg:Math.round(dmgBase*(crit?s.critMult:1)), crit, p:3, hit:new Set(), life:1.0, col:'#58e37c' });
       }
       Snd.slash();
     } else if (cid === 'priest') {
       const tx = t ? t.x : player.x + Math.cos(player.angle)*180, ty = t ? t.y : player.y + Math.sin(player.angle)*120;
-      beams.push({ x:tx, y:ty, r:112, life:0.38, max:0.38 });
+      beams.push({ x:tx, y:ty, r:112+evo.rangeAdd, life:0.38, max:0.38 });
       const hl = Math.round(s.maxHp * 0.05); player.hp = Math.min(s.maxHp, player.hp + hl);
       texts.push({ x:player.x, y:player.y-92, vy:-44, txt:`+${hl}`, col:'#ffe394', sz:13, life:0.7, max:0.7 });
-      enemies.forEach(e => { if (Math.hypot(e.x-tx, e.y-ty) < 120 + e.r) dmgEnemy(e, Math.round(s.rawDmg*(crit?s.critMult:1)), crit); });
+      enemies.forEach(e => { if (Math.hypot(e.x-tx, e.y-ty) < 120+evo.rangeAdd + e.r) dmgEnemy(e, Math.round(dmgBase*(crit?s.critMult:1)), crit); });
       Snd.shield();
     } else {
       slashes.push({ x:player.x+Math.cos(player.angle)*26, y:player.y-34+Math.sin(player.angle)*14, a:player.angle, r:cid==='mage'?102:136, dir:player.swingDir, col:cid==='mage'?'#c97aff':(profile.stance==='1h'?'#ffe27a':'#5caeff'), life:0.24, max:0.24 });
       let ox1 = player.x, oy1 = player.y-34, cur = nearest(ox1, oy1, 460), vis = new Set();
-      for (let h=0; h<s.chain && cur; h++) {
+      for (let h=0; h<s.chain+evo.chainAdd && cur; h++) {
         vis.add(cur);
         bolts.push({ x1:ox1, y1:oy1, x2:cur.x, y2:cur.y-36, col:cid==='mage'?'#c97aff':'#5caeff', life:0.22, max:0.22 });
-        dmgEnemy(cur, Math.round(s.rawDmg*Math.max(0.65,1-h*0.08)*(crit?s.critMult:1)), crit);
+        dmgEnemy(cur, Math.round(dmgBase*Math.max(0.65,1-h*0.08)*(crit?s.critMult:1)), crit);
         ox1 = cur.x; oy1 = cur.y-36; cur = nearest(cur.x, cur.y, 320, vis);
       }
       Snd.slash();
@@ -1273,34 +1307,35 @@
     if (state !== 'playing' || player.ultCd > 0) return;
     const s = getStats(), cid = profile.classId, cost = Math.round(26 * s.manaMult);
     if (player.mp < cost) { toast('法力不足！', '#ff8787'); return; }
-    player.mp -= cost; gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',2.4); if(cid==='priest')gainBehavior('cha',.5);
+    const evo=skillEvoFx('ult'), dmgBase=s.rawDmg*evo.mult; player.mp -= cost; gainSkillUse('ult'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',2.4); if(cid==='priest')gainBehavior('cha',.5);
     if (cid === 'archer') {
       player.ultCd = 2.6;
       const n = 12 + s.split * 2;
       for (let i=0;i<n;i++) {
         const a = player.angle + (i/n)*Math.PI*2;
-        arrows.push({ x:player.x, y:player.y-34, vx:Math.cos(a)*820, vy:Math.sin(a)*820, a, dmg:Math.round(s.rawDmg*1.2), crit:Math.random()<s.critC, p:4, hit:new Set(), life:0.9, col:'#5effb8' });
+        arrows.push({ x:player.x, y:player.y-34, vx:Math.cos(a)*820, vy:Math.sin(a)*820, a, dmg:Math.round(dmgBase*1.2), crit:Math.random()<s.critC, p:4, hit:new Set(), life:0.9, col:'#5effb8' });
       }
       Snd.slash(); toast('🎯 萬箭齊發！', '#58e37c');
     } else if (cid === 'mage') {
       player.ultCd = 3.0;
       novas.push({ x:player.x, y:player.y-26, r:20, maxR:280, life:0.42, max:0.42, col:'#c97aff' });
-      enemies.forEach(e => { if (Math.hypot(e.x-player.x, e.y-player.y) < 300) { bolts.push({x1:player.x,y1:player.y-40,x2:e.x,y2:e.y-36,col:'#d499ff',life:0.3,max:0.3}); dmgEnemy(e, Math.round(s.rawDmg*1.5), Math.random()<s.critC); } });
+      enemies.forEach(e => { if (Math.hypot(e.x-player.x, e.y-player.y) < 300+evo.rangeAdd) { bolts.push({x1:player.x,y1:player.y-40,x2:e.x,y2:e.y-36,col:'#d499ff',life:0.3,max:0.3}); dmgEnemy(e, Math.round(dmgBase*1.5), Math.random()<s.critC); } });
       Snd.slash(); toast('🌩️ 雷暴新星！', '#c97aff');
     } else if (cid === 'priest') {
       player.ultCd = 3.5;
       const hl = Math.round(s.maxHp*0.25); player.hp = Math.min(s.maxHp, player.hp + hl); player.sh = Math.min(s.maxShield, player.sh + Math.round(s.maxShield*0.4));
       [...enemies].sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y)).slice(0,3).forEach(t => {
         beams.push({ x:t.x, y:t.y, r:145, life:0.5, max:0.5 });
-        enemies.forEach(e => { if (Math.hypot(e.x-t.x, e.y-t.y) < 150) dmgEnemy(e, Math.round(s.rawDmg*1.4), Math.random()<s.critC); });
+        enemies.forEach(e => { if (Math.hypot(e.x-t.x, e.y-t.y) < 150+evo.rangeAdd) dmgEnemy(e, Math.round(dmgBase*1.4), Math.random()<s.critC); });
       });
       Snd.shield(); toast('✝️ 神聖制裁！', '#ffe25c');
     } else {
       player.ultCd = 3.0; player.whirlT = 0.9; player.whirlTick = 0; Snd.slash();
     }
-    shake = 5;
+    player.ultCd*=evo.cdMult; shake = 5;
   }
 
+  function ml0(x,y){return Math.hypot(x,y);}
   function isPanelOpen(){ return ['triModal','poeModal','mapModal','riftModal','slotsModal','charModal','titleModal','deadModal','dialogModal'].some(id=>!document.getElementById(id).classList.contains('hidden')); }
   function update(dt) {
     gTime += dt; shake = Math.max(0, shake - dt * 16);
@@ -1320,6 +1355,8 @@
     }
     let mx = (keys.KeyD||keys.ArrowRight?1:0) - (keys.KeyA||keys.ArrowLeft?1:0) + (joy.on?joy.dx:0);
     let my = (keys.KeyS||keys.ArrowDown?1:0) - (keys.KeyW||keys.ArrowUp?1:0) + (joy.on?joy.dy:0);
+    if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const at=nearest(player.x,player.y,1400); if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); if(ad>170){mx=(at.x-player.x)/ad;my=(at.y-player.y)/ad;} else { castAtk(); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
+      if(player.hp<s.maxHp*0.35&&player.hpPot>0){player.hpPot--;player.hp=Math.min(s.maxHp,player.hp+s.maxHp*0.45*(1+s.potion/100));} }
     const ml = Math.hypot(mx, my); if (ml > 1) { mx/=ml; my/=ml; }
     if (player.dashT > 0) { player.dashT -= dt; player.x += player.dx*660*dt; player.y += player.dy*560*dt; gainBehavior('agi',dt*7); }
     else if (ml > 0.08) {
@@ -1683,7 +1720,7 @@
     document.getElementById('uiElasticChip').textContent = `彈性 ${lastElastic.toFixed(2)}x`;
     document.getElementById('uiMapTitle').textContent = m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`練功地圖(${mapBaseLv()}-${mapTopLv()})・怪Lv.${mapBaseLv()}-${mapTopLv()}混・腐敗${(profile.worldline||{})[mapNo()]||0}`);
     document.getElementById('uiDiffTitle').textContent = d.name + '・' + getDensity().name;
-    ensureProfile(); const _el=dominantElement(); document.getElementById('uiEvoChip').textContent = `演化：抗${_el} Lv.${adaptLevel(_el)}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:'');
+    ensureProfile(); const _el=dominantElement(); document.getElementById('uiEvoChip').textContent = `演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:'');
     document.getElementById('uiHpPot').textContent = player.hpPot;
     document.getElementById('uiMpPot').textContent = player.mpPot;
     document.getElementById('atkIco').textContent = cm.pIco; document.getElementById('atkLbl').textContent = cm.pLbl;
@@ -1814,6 +1851,12 @@
       r.querySelector('[data-up]').onclick = () => { if (profile.gold<150) return toast('金幣不足 150'); profile.gold-=150; st.lv++; saveNow(); renderPoe(); toast(`${gd.name} 升至 Lv.${st.lv}`); };
       gb.appendChild(r);
     });
+    let evoBox=document.getElementById('skillEvoBox'); if(!evoBox){evoBox=document.createElement('div');evoBox.id='skillEvoBox';evoBox.style.cssText='color:#f5ead2;flex:none;margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;display:flex;flex-direction:column;gap:5px;';gb.before(evoBox);}
+    ensureSkillEvo();
+    evoBox.innerHTML='<b>🧬 技能演化（常用技能熟練進化・怪物抗性適應反制）</b>'+['main','ult'].map(kind=>{const st=skillEvoState(kind),fx=skillEvoFx(kind),th=SKILL_EVO_TH[kind],next=th[fx.lv]||null,nm=kind==='ult'?CLASSES[profile.classId].uLbl:CLASSES[profile.classId].pLbl,at=skillBranchAt(kind);
+      return `<div class="gem-row"><div><b>${kind==='ult'?'終極':'主技能'}【${nm}】${fx.stage} Lv.${fx.lv}</b><div style="font-size:9.5px;color:var(--dim)">使用 ${st.uses} 次${next?`・下一型態需 ${next} 次`:''}・傷害×${fx.mult.toFixed(2)}・自然進化【${fx.natural}】(群怪${fx.ctx.group}/強怪${fx.ctx.single}/武器共鳴${fx.ctx.weapon})${fx.branch?`・${fx.branch==='power'?'威力分支(+25%傷)':'流轉分支(冷卻/連鎖/範圍)'}`:`・分支需 ${at} 次`}</div></div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn-dark" data-evob="${kind}:power" ${st.uses<at?'disabled style="opacity:.45"':''}>威力分支</button><button type="button" class="btn-dark" data-evob="${kind}:flow" ${st.uses<at?'disabled style="opacity:.45"':''}>流轉分支</button></div></div>`;}).join('')
+      +'<div style="font-size:9.5px;color:var(--dim)">選分支突破怪物抗性-2級；改分支消耗記憶石×1。怪物會因你常用同元素獲得抗性適應詞綴。</div>';
+    evoBox.querySelectorAll('[data-evob]').forEach(b=>b.onclick=()=>{const [k,br]=b.dataset.evob.split(':');chooseSkillBranch(k,br);});
     let invBox=document.getElementById('gemInvBox'); if(!invBox){invBox=document.createElement('div');invBox.id='gemInvBox';invBox.style.cssText='color:#f5ead2;flex:none;margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto;';gb.before(invBox);}
     ensureProfile();
     const discovered=GEM_TYPE_LIST.filter(t=>profile.gemCodex?.[t.cat+':'+t.id]?.seen>0||profile.gemCodex?.[t.cat+':'+t.id]?.maxTier>0).length;
@@ -2084,6 +2127,8 @@
       msg:`你的房間碼：${code}\n全隊確認等級/戰力/越級風險後出發（原型單人，房間碼先行）\n輸入朋友房間碼加入，或取消只建房：`,
       onOk:(join)=>toast(join?`已輸入房間碼 ${join.toUpperCase()}（連線後端待接）`:`房間已建：${code}`,'#9ce3ff'),
       onCancel:()=>toast(`房間已建：${code}`,'#9ce3ff') });};
+  const syncAutoBtn=()=>{const b=document.getElementById('btnAuto');if(b)b.textContent='🤖 自動練功：'+(profile.auto?'開':'關');}; syncAutoBtn();
+  document.getElementById('btnAuto').onclick=()=>{ensureProfile();profile.auto=!profile.auto;syncAutoBtn();saveNow();toast(profile.auto?'🤖 自動練功開啟（手動移動可接管）':'自動練功關閉');};
   document.getElementById('btnMenuToggle').onclick=()=>document.getElementById('bcBar').classList.toggle('open');
   document.getElementById('bcBar').addEventListener('click',e=>{if(e.target.closest('.menu-btn'))document.getElementById('bcBar').classList.remove('open');});
   document.getElementById('btnParty').onclick=party; document.getElementById('btnEye').onclick=party;
@@ -2111,6 +2156,7 @@
     if(new URLSearchParams(location.search).get('autotest')==='behavior'){ profile.level=20;delete profile.attrsAlloc;delete profile.attrGrow;delete profile.behavior;delete profile.attrPts;ensureProfile();const migratedPts=profile.attrPts;gainBehavior('str',260);gainBehavior('agi',180);gainBehavior('cha',120);profile.attrPts-=2;profile.attrsAlloc.str+=2;const hard=makeItem('weapon',5,5);profile.bag.push(hard);selectedBagIdx=profile.bag.length-1;renderTri();document.getElementById('triModal').classList.remove('hidden');document.body.dataset.attrTest=`migratedPts=${migratedPts} strGrow=${profile.attrGrow.str} agiGrow=${profile.attrGrow.agi} chaGrow=${profile.attrGrow.cha} reqOk=${reqCheck(hard).ok} req=${JSON.stringify(hard.req)} attrs=${JSON.stringify(getStats().attrs)}`;console.log(document.body.dataset.attrTest); }
     if(new URLSearchParams(location.search).get('autotest')==='sockets'){ profile.level=40; Object.keys(SLOTS).forEach((sl,i)=>{const it=makeItem(sl,3+(i%3),3+(i%3));it.sockets=socketCap(sl);profile.equipped[sl]=it;}); profile.bag=normalizeStacks([...profile.bag,makeGem('attr',3,3,'str'),makeGem('drill',1,3,'drillNormal'),makeItem('offhand',5,5),makeItem('weapon',5,6)]); socketGem('attr',3,'offhand',false,'str'); const before=profile.equipped.armor.sockets; profile.equipped.armor.sockets=Math.max(0,before-1); useDrill('armor','drillNormal'); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemCat==='drill'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); document.getElementById('equipGrid').scrollIntoView(); document.body.dataset.socketTest=Object.keys(SLOTS).map(sl=>sl+':'+(profile.equipped[sl].socketed||[]).length+'/'+profile.equipped[sl].sockets+'/'+socketCap(sl)).join(','); console.log(document.body.dataset.socketTest); }
     if(new URLSearchParams(location.search).get('autotest')==='bag'){ profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.slice(0,40).map(t=>makeGem(t.cat,2,2,t.id))]); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
+    if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
     if(new URLSearchParams(location.search).get('autotest')==='map'){ renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='boss'){ const zb=enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss'); if(zb){ zb.hp=1; dmgEnemy(zb,99999999,true); } }
     updateHud(); } };
