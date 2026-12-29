@@ -1456,7 +1456,7 @@
     const m = getMap(mapId), s = getStats();
     player = {
       x: 1280, y: m.isSafe ? 840 : 800, angle: 0, right: true, moving: false,
-      hp: s.maxHp, sh: s.maxShield, mp: s.maxMp, maxMp: s.maxMp, hpPot: Math.min(5+(s.potionCarry||0), player.hpPot??5), mpPot: Math.min(5+(s.potionCarry||0), player.mpPot??5),
+      hp: s.maxHp, sh: s.maxShield, mp: s.maxMp, maxMp: s.maxMp, hpPot: Math.min(100+(s.potionCarry||0), player.hpPot??100), mpPot: Math.min(100+(s.potionCarry||0), player.mpPot??100),
       walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: 0, debuffs:{}, hpPotCd:0, mpPotCd:0, manualPotCd:0, healCd:0, recentDmg:0, lastHitDmg:0, healState:'待命', healThreshold:50
     };
     enemies = []; loots = []; slashes = []; bolts = []; arrows = []; beams = []; novas = []; texts = []; fps = [];
@@ -1617,7 +1617,7 @@
 
   // 智慧補血：手動門檻為中心依戰況浮動（40%-70%）；祭司治療優先、護盾次之、藥水保底；緊急保命無視自動冷卻
   function healCfg(){ ensureProfile(); return profile.heal; }
-  function potionCap(s){ return 5+Math.max(0,s.potionCarry||0); }
+  function potionCap(s){ return 100+Math.max(0,s.potionCarry||0); }
   function potionHealAmt(s){ const mastery=Math.min(10,Math.floor(healCfg().potUses/20)); return Math.round(s.maxHp*0.45*(1+(s.potion+mastery)/100)); }
   function predictedNextHit(s){
     let mx=player.lastHitDmg||0;
@@ -2245,8 +2245,8 @@
     document.querySelectorAll('.npc-tab').forEach(b => b.classList.toggle('act', b.dataset.npc===npcTab));
     const nb = document.getElementById('npcBody'); nb.innerHTML = '';
     if (npcTab==='shop') {
-      ensureXpState(); nb.innerHTML = `<button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（80 金幣）</button><button type="button" class="btn-dark full" id="nXpPot">✨ 經驗藥水 +30%／30分鐘（500 金幣，持有 ${profile.xpPotions}）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（220 金幣）</button><div style="color:var(--dim);font-size:12px">經驗加成相加封頂 +80%：裝備/寶石/天賦最高 +50%、組隊最高 +15%、經驗藥水 +30%（重喝只刷新時間，不疊百分比）。</div>`;
-      nb.querySelector('#nPot').onclick = () => { if (profile.gold<80) return toast('金幣不足'); profile.gold-=80; const _cap=potionCap(getStats()); player.hpPot=_cap; player.mpPot=_cap; Snd.loot(); saveNow(); renderTri(); toast('藥水已補滿！'); };
+      ensureXpState(); const _pcap=potionCap(getStats()), _pmiss=Math.max(0,_pcap-player.hpPot)+Math.max(0,_pcap-player.mpPot), _pcost=_pmiss*4; nb.innerHTML = `<button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（各上限 ${_pcap} 瓶，缺 ${_pmiss} 瓶・${_pcost} 金幣）</button><button type="button" class="btn-dark full" id="nXpPot">✨ 經驗藥水 +30%／30分鐘（500 金幣，持有 ${profile.xpPotions}）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（220 金幣）</button><div style="color:var(--dim);font-size:12px">經驗加成相加封頂 +80%：裝備/寶石/天賦最高 +50%、組隊最高 +15%、經驗藥水 +30%（重喝只刷新時間，不疊百分比）。</div>`;
+      nb.querySelector('#nPot').onclick = () => { if (_pmiss<=0) return toast('藥水已滿（各 '+_pcap+' 瓶）'); if (profile.gold<_pcost) return toast('金幣不足'); profile.gold-=_pcost; const _cap=potionCap(getStats()); player.hpPot=_cap; player.mpPot=_cap; Snd.loot(); saveNow(); renderTri(); toast('藥水已補滿（紅/藍各 '+_cap+' 瓶）！'); };
       nb.querySelector('#nXpPot').onclick = () => { if (profile.gold<500) return toast('金幣不足'); profile.gold-=500; profile.xpPotions++; Snd.loot(); saveNow(); renderTri(); toast(`✨ 經驗藥水 +1（持有 ${profile.xpPotions}，選單使用）`); }; nb.querySelector('#nBuyW').onclick = () => { if (profile.gold<220||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包已滿'); profile.gold-=220; profile.bag.push(makeItem(null,1)); Snd.loot(); saveNow(); renderTri(); };
     } else if (npcTab==='gamble') {
       nb.innerHTML = `<button type="button" class="btn-dark full" id="nGamG">🎲 黃裝賭注（320 金幣，保底藍以上）</button><button type="button" class="btn-dark full" style="border-color:#ff7a29;color:#ffbf91;" id="nGamO">🔥 傳說賭注（4 靈魂石，保底紫，困難以上出橘傳說）</button>`;
