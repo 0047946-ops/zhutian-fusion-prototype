@@ -482,6 +482,18 @@
     .boss-hud { width:30vw; }
     .tl-hud { max-width:29vw; }
   }
+
+  /* === 響應式三版面：電腦 / 手機橫版 / 手遊直版提示 === */
+  @media (min-height:601px) {
+    #iconRowL { top:196px !important; }
+    #iconRowR { top:196px !important; }
+    #iconRowB { top:152px !important; right:52px !important; }
+    #btnMenuToggle { top:152px; right:8px; }
+    #skillBar6 button { width:64px !important; height:44px !important; font-size:16px !important; }
+  }
+  @media (orientation:portrait) {
+    #rotateOverlay { background:#0b090d !important; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -3469,7 +3481,7 @@
       s.birth={mode:'open',preset:SYS.birthPreset,bonus:p}; }
     saveNow(); return ok; };
   // ---- 熱更新免停服：版本檢查提示，不中斷遊戲，存檔保留 ----
-  const GAME_VERSION='2026.12.29-mobile346-1';
+  const GAME_VERSION='2026.12.29-responsive346-1';
   SYS.version=GAME_VERSION;
   function hotUpdateCheck(){ if(location.protocol==='file:')return;
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
