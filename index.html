@@ -3657,13 +3657,13 @@
       html=row(`🎁 <b>每日信件獎勵</b><br><span style="color:var(--dim)">金幣+500・藍鑽+5（每日一次）</span>`,
           `<button type="button" class="btn-dark" id="mailClaim" ${claimed?'disabled style="opacity:.45"':''}>${claimed?'已領取':'領取'}</button>`)
         +row(`⚔️ <b>歡迎來到暮色深淵</b><br><span style="color:var(--dim)">20張練功地圖(1-5)…(96-100)，打區域王解鎖下一張；五難度全通解鎖。</span>`,'')
-        +row(`🔄 <b>熱更新</b><br><span style="color:var(--dim)">目前版本 ${typeof GAME_VERSION!=='undefined'?GAME_VERSION:''}，有新版會跳提示，免停服、存檔保留。</span>`,'');
+        +row(`🔄 <b>熱更新</b><br><span style="color:var(--dim)">目前版本 ${typeof GAME_VERSION!=='undefined'?GAME_VERSION:''}，有新版背景自動更新，免同意、免停服、不回登入、存檔保留。</span>`,'');
     } else if(kind==='settings'){ title='⚙️ 設定'; ensureProfile();
       html=row(`🤖 <b>自動練功</b><br><span style="color:var(--dim)">自動找怪/撿拾/放技能，手動移動可接管</span>`,`<button type="button" class="btn-dark" id="setAuto">${profile.auto?'開':'關'}</button>`)
         +row(`💚 <b>智慧補血門檻</b><br><span style="color:var(--dim)">血量低於門檻自動治療/喝藥，20%緊急保命</span>`,`<button type="button" class="btn-dark" id="setHeal">${profile.heal.on?profile.heal.pct+'%':'關閉'}</button>`)
         +row(`🔊 <b>音效</b>`,`<button type="button" class="btn-dark" id="setMute">${Snd.muted?'靜音':'開啟'}</button>`)
         +row(`⛶ <b>全螢幕橫版</b>`,`<button type="button" class="btn-dark" id="setFull">切換</button>`)
-        +row(`🔄 <b>熱更新版本</b><br><span style="color:var(--dim)">${typeof GAME_VERSION!=='undefined'?GAME_VERSION:''}・每60秒背景檢查新版</span>`,'');
+        +row(`🔄 <b>熱更新版本</b><br><span style="color:var(--dim)">${typeof GAME_VERSION!=='undefined'?GAME_VERSION:''}・每30秒背景檢查新版，安全時機自動套用</span>`,'');
     } else if(kind==='pet'){ title='🦊 寵物 / 召喚';
       const defs=summonDefs();
       html=row(`🦊 <b>小靈寵</b><br><span style="color:var(--dim)">獨立實體跟隨，自動攻擊最近敵人</span>`,`<button type="button" class="btn-dark" id="petToggle">${s.petOn?'出戰中':'休息中'}</button>`)
@@ -3740,39 +3740,67 @@
       Object.entries(p).forEach(([k,v])=>profile.attrGrow[k]=(profile.attrGrow[k]||0)+v);
       s.birth={mode:'open',preset:SYS.birthPreset,bonus:p}; }
     saveNow(); return ok; };
-  // ---- 熱更新免停服：版本檢查提示，不中斷遊戲，存檔保留 ----
-  // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
-  // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
-  // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-sellgem-1';
+  // ---- 熱更新免停服・免同意自動更新（Zhang 2026-12-29 定案）----
+  // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
+  // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
+  // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
+  const GAME_VERSION='2026.12.29-autoupdate-1';
   SYS.version=GAME_VERSION;
-  function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
-  function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
-  function hotUpdateCheck(){ if(location.protocol==='file:')return;
-    if(document.getElementById('hotUpdateBar'))return;
+  let _hotPending=null,_hotApplying=false;
+  function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
+  function hotSafeMoment(){
+    if(document.querySelector('.modal-bg:not(.hidden)'))return false; // 面板/創角/死亡畫面開啟中不打斷
+    if(state!=='playing')return true; // 登入/選角畫面直接套用（無面板開啟時）
+    if(!hasActiveHero||!player||player.hp<=0)return false;
+    if(enemies.some(e=>e.hp>0&&BOSS_RANKS.includes(e.rank)))return false; // 王戰中不打斷
+    return true;
+  }
+  async function hotApply(v){
+    if(_hotApplying)return; _hotApplying=true;
+    try{ sessionStorage.setItem('hotUpdateTried',v); }catch(e){}
+    try{ if(state==='playing'&&hasActiveHero){ saveNow(true);
+      sessionStorage.setItem('hotResume',JSON.stringify({v,slot:slotIdx,map:profile.map,
+        x:player.x,y:player.y,angle:player.angle,right:player.right,
+        hp:player.hp,sh:player.sh,mp:player.mp,hpPot:player.hpPot,mpPot:player.mpPot,at:Date.now()}));
+    } }catch(e){}
+    try{ if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
+    try{ if('serviceWorker' in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); } }catch(e){}
+    location.replace(location.pathname+'?v='+encodeURIComponent(v)+'&t='+Date.now());
+  }
+  function hotUpdateCheck(){ if(location.protocol==='file:'||_hotApplying)return;
+    if(_hotPending){ if(hotSafeMoment())hotApply(_hotPending); return; }
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
-      const v=j&&j.version; if(!v||v===GAME_VERSION)return;
-      if(hotUpdateSeen(v))return; // 已按稍後或已嘗試更新同一版本，不再重跳
-      if(document.getElementById('hotUpdateBar'))return;
-      const bar=document.createElement('div'); bar.id='hotUpdateBar';
-      bar.style.cssText='position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:60;background:rgba(20,40,25,.95);border:1.5px solid #69db7c;border-radius:10px;padding:8px 12px;font-size:13px;display:flex;gap:8px;align-items:center';
-      bar.innerHTML=`<span>🔄 新版本 ${v} 已上線（免停服・不中斷遊戲・存檔保留）</span>
-        <button type="button" class="btn-gold" id="hotUpdateGo" style="padding:4px 12px">立即熱更新</button>
-        <button type="button" class="btn-dark" id="hotUpdateLater" style="padding:4px 10px">稍後</button>`;
-      document.getElementById('app').appendChild(bar);
-      document.getElementById('hotUpdateGo').onclick=async()=>{ try{saveNow(true);}catch(e){}
-        hotUpdateMark(v); bar.remove();
-        try{ if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
-        try{ if('serviceWorker' in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); } }catch(e){}
-        location.replace(location.pathname+'?v='+encodeURIComponent(v)+'&t='+Date.now()); };
-      document.getElementById('hotUpdateLater').onclick=()=>{ hotUpdateMark(v); bar.remove(); };
+      const v=j&&j.version; if(!v||v===GAME_VERSION||hotTried(v))return;
+      _hotPending=v;
+      try{toast('🔄 新版本背景下載中，安全時機自動更新（免同意・不回登入）','#69db7c');}catch(e){}
+      if(hotSafeMoment())hotApply(v);
     }).catch(()=>{}); }
-  setInterval(hotUpdateCheck,60000); setTimeout(hotUpdateCheck,8000);
+  setInterval(hotUpdateCheck,30000); setTimeout(hotUpdateCheck,8000);
+  setInterval(()=>{ if(_hotPending&&hotSafeMoment())hotApply(_hotPending); },4000); // 王戰/面板結束後4秒內套用
   if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
   window.addEventListener('beforeunload',()=>{ try{if(state==='playing')saveNow(true);}catch(e){} });
 
   window.onload = () => { if(new URLSearchParams(location.search).get('autotest')==='mem'){ /* 記憶體實測 */ }
     resize(); purgePristineDefaultHeroes(); state='menu'; hasActiveHero=false; document.body.classList.add('login-mode'); fillClassPortraits(); requestAnimationFrame(loop);
+    // 熱更新自動恢復：重載後直接回到原人物/原地圖/原位置，不回登入畫面
+    try{ const _hr=JSON.parse(sessionStorage.getItem('hotResume')||'null'); sessionStorage.removeItem('hotResume');
+      if(_hr&&Date.now()-(_hr.at||0)<10*60*1000&&!new URLSearchParams(location.search).has('autotest')&&loadSlot(_hr.slot)){
+        document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden'));
+        document.body.classList.remove('login-mode');
+        enterMap(_hr.map||profile.map||'citadel', profile.inTower?(profile.towerTier||0):0); state='playing';
+        const _s=getStats();
+        if(Number.isFinite(_hr.x))player.x=_hr.x; if(Number.isFinite(_hr.y))player.y=_hr.y;
+        if(Number.isFinite(_hr.angle))player.angle=_hr.angle; player.right=_hr.right!==false;
+        player.hp=Math.max(1,Math.min(_s.maxHp,_hr.hp||_s.maxHp));
+        player.sh=Math.max(0,Math.min(_s.maxShield,_hr.sh||0));
+        player.mp=Math.max(0,Math.min(_s.maxMp,_hr.mp||_s.maxMp));
+        if(Number.isFinite(_hr.hpPot))player.hpPot=_hr.hpPot;
+        if(Number.isFinite(_hr.mpPot))player.mpPot=_hr.mpPot;
+        player.inv=Math.max(player.inv||0,3); // 更新回來3秒無敵，不被怪偷襲
+        if(typeof syncAutoBtn==='function')syncAutoBtn();
+        updateHud(); saveNow(true);
+        setTimeout(()=>toast(`🔄 已自動更新到 ${GAME_VERSION}，回到 ${profile.name}（免同意・未回登入）`,'#69db7c'),600);
+      } }catch(e){}
     if (new URLSearchParams(location.search).has('autotest')) { newHero('三合一測試','mage','2h'); profile.level=35; profile.subClass='priest'; profile.evo.counts['雷']=45; profile.evo.adapt['雷']=2; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); document.body.classList.remove('login-mode'); profile.stage=7;profile.stageLv=33;profile.unlockedStage=20; enterMap(new URLSearchParams(location.search).get('autotest')==='village'?'citadel':'crypt'); state='playing'; player.inv=9999; player.hp=99999; if(new URLSearchParams(location.search).get('autotest')!=='village')for(let i=0;i<6;i++) castAtk();
     if(new URLSearchParams(location.search).get('autotest')==='mem'){ for(let i=0;i<500;i++)addText({x:player.x,y:player.y,vy:-40,txt:'測試'+i,col:'#fff',sz:14,life:9,max:9});
       for(let i=0;i<20;i++)spawnSparks(player.x,player.y,'#ffe25c',50);
