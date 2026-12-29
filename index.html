@@ -413,16 +413,17 @@
   .bc-bar { display:none !important; }
   body.menu-open .bc-bar { display:grid !important; grid-template-columns:repeat(4,1fr); gap:6px;
     position:absolute; left:50%; top:50% !important; bottom:auto !important; transform:translate(-50%,-50%);
-    width:min(660px,88vw); max-height:88dvh; overflow-y:auto; padding:34px 12px 12px; z-index:45;
+    width:min(660px,88vw); max-height:88dvh; overflow-y:auto; padding:34px 12px 12px; z-index:70 !important; pointer-events:auto !important; touch-action:manipulation;
     background:linear-gradient(180deg,rgba(30,24,20,.98),rgba(14,11,12,.98));
     border:1.5px solid var(--border-gold); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.85); }
   body.menu-open .bc-bar::before { content:'☰ 選單'; position:absolute; top:8px; left:14px;
     font-size:13px; font-weight:900; color:var(--gold-bright); }
   body.menu-open #menuBackdrop { display:block !important; }
-  #menuBackdrop { display:none; position:absolute; inset:0; z-index:44; background:rgba(0,0,0,.55); }
+  #menuBackdrop { display:none; position:absolute; inset:0; z-index:69; background:rgba(0,0,0,.55); }
   body.menu-open #skillBar6, body.menu-open .br-skills, body.menu-open #iconRowL,
   body.menu-open #iconRowR, body.menu-open #iconRowB, body.menu-open .joy-zone { visibility:hidden !important; }
-  .bc-bar .menu-btn { font-size:12px; padding:9px 6px; text-align:center; }
+  .bc-bar .menu-btn { font-size:12px; padding:9px 6px; text-align:center; pointer-events:auto !important; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  body.menu-open #btnMenuToggle { z-index:71 !important; }
   /* 左三 / 右四：選單式矩形按鈕（圖示+文字同列） */
   #iconRowL { left:6px !important; top:118px !important; gap:5px !important; }
   #iconRowR { right:6px !important; top:128px !important; gap:5px !important; }
@@ -3484,7 +3485,7 @@
   // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
   // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
   // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-hotfix-loop-1';
+  const GAME_VERSION='2026.12.29-menu-click-1';
   SYS.version=GAME_VERSION;
   function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
   function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
