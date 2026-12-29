@@ -3194,7 +3194,7 @@
     let invBox=document.getElementById('gemInvBox'); if(!invBox){invBox=document.createElement('div');invBox.id='gemInvBox';invBox.style.cssText='color:#f5ead2;flex:none;margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto;';gb.before(invBox);}
     ensureProfile();
     const discovered=GEM_TYPE_LIST.filter(t=>profile.gemCodex?.[t.cat+':'+t.id]?.seen>0||profile.gemCodex?.[t.cat+':'+t.id]?.maxTier>0).length;
-    invBox.innerHTML=`<b>寶石圖鑑 ${discovered}/${GEM_TYPE_LIST.length} 種・12類掉落表・熟練</b><div style="font-size:10.5px;color:#b2f2bb;">📦 收藏圖鑑加成：寶石圖鑑每發現10種傷害+0.2%（目前+${Math.min(2,Math.floor(discovered/10)*0.2).toFixed(1)}%，封頂+2%）・紀念品每4件掉寶率+1封頂+9・特產圖鑑每6種金幣+1%封頂+6%・明信片每3世界經驗+1%封頂+4%（青蛙小屋收藏盒查看）</div><div style="font-size:10.5px;color:#ffe394;">🌈 寶石七色：白胚子→綠共鳴→藍專精→黃工藝→紫技能改造→橘傳說→金神話。🔷 同種類同階同色 ×3 合成升色（金色再合升T階，最高T5金）；🎲 自定義合成：任意3顆隨機搭配隨機出貨（合成商人，保底不低於材料平均、10次保底紫以上）；普通最高紫、困難以上橘、金永不直掉，掉寶率不破閘門。${synthReadyStacks().length?`目前 ${synthReadyStacks().length} 組可合成。`:''}</div><div style="font-size:10px;color:var(--dim)">屬性16（含6雙融合）・技能16（四職業各4）・輔助16・附魔10（結界6+荊棘/護盾/擊殺回血/回魔）・能力7（含全能力）・抗性11（9抗+全抗+上限）・功能13封頂・召喚6・光環7不疊・記憶4・灌注3・打洞3。權重先抽類別再抽種類；灌注核心地獄以上區王、打洞器困難以上精英。</div>`
+    invBox.innerHTML=`<b>寶石圖鑑 ${discovered}/${GEM_TYPE_LIST.length} 種・12類掉落表・熟練</b><div style="font-size:10.5px;color:#b2f2bb;">📦 收藏圖鑑加成：寶石圖鑑每發現10種傷害+0.2%（目前+${Math.min(2,Math.floor(discovered/10)*0.2).toFixed(1)}%，封頂+2%）・紀念品每4件掉寶率+1封頂+9・特產圖鑑每6種金幣+1%封頂+6%・明信片每3位面經驗+1%封頂+4%（青蛙小屋收藏盒查看）</div><div style="font-size:10.5px;color:#ffe394;">🌈 寶石七色：白胚子→綠共鳴→藍專精→黃工藝→紫技能改造→橘傳說→金神話。🔷 同種類同階同色 ×3 合成升色（金色再合升T階，最高T5金）；🎲 自定義合成：任意3顆隨機搭配隨機出貨（合成商人，保底不低於材料平均、10次保底紫以上）；普通最高紫、困難以上橘、金永不直掉，掉寶率不破閘門。${synthReadyStacks().length?`目前 ${synthReadyStacks().length} 組可合成。`:''}</div><div style="font-size:10px;color:var(--dim)">屬性16（含6雙融合）・技能16（四職業各4）・輔助16・附魔10（結界6+荊棘/護盾/擊殺回血/回魔）・能力7（含全能力）・抗性11（9抗+全抗+上限）・功能13封頂・召喚6・光環7不疊・記憶4・灌注3・打洞3。權重先抽類別再抽種類；灌注核心地獄以上區王、打洞器困難以上精英。</div>`
       +GEM_CATS.map(c=>{const types=GEM_TYPES[c.id];const found=types.filter(t=>profile.gemCodex?.[c.id+':'+t.id]?.maxTier>0).length;const stacks=profile.bag.filter(x=>x.kind==='gem'&&x.gemCat===c.id);const total=stacks.reduce((a,x)=>a+x.count,0);const prof=profile.gemProf[c.id]||{lv:1,xp:0};
       return `<div class="gem-row"><div><span style="color:${c.color};font-weight:900">${c.ico} ${c.name}</span> <span style="color:var(--dim)">圖鑑${found}/${types.length}・類權重${c.w}・持有${total}・熟練Lv.${prof.lv}</span><div style="font-size:9.5px;color:var(--dim)">${types.map(t=>{const e=profile.gemCodex?.[c.id+':'+t.id];const tp=profile.gemProfType?.[c.id+':'+t.id];return e?.maxTier?`${t.name}★T${e.maxTier}${tp?'熟'+tp.lv:''}`:`？${t.name}`;}).join('｜')}</div>${stacks.length?`<div style="font-size:9.5px;color:#ffe394">背包：${stacks.map(x=>gemColorLabel(x)+x.name+' T'+x.tier+'×'+x.count).join('、')}</div>`:''}</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end">${stacks.map(x=>{normalizeGemColor(x);const ok=x.count>=3&&!(x.gemColor==='gold'&&x.tier>=5);return `<button type="button" class="btn-dark" data-synth="${c.id}:${x.tier}:${x.gemType}:${x.gemColor}" style="${ok?'border-color:'+gemColorOf(x).color+';color:'+gemColorOf(x).color+';font-weight:900;':'opacity:.5'}">🔷${gemColorOf(x).name}T${x.tier}升色(${x.count}/3)</button><button type="button" class="btn-dark" data-sock="${c.id}:${x.tier}:${x.gemType}:${x.gemColor}">${c.id==='drill'?'選部位打洞':'選部位鑲嵌'}</button>`;}).join('')}</div></div>`;}).join('')
       +`<div style="font-size:10.5px;color:var(--dim);line-height:1.7;">12部位洞數（●已鑲 ○空孔 ·可打洞）：<br>${Object.keys(SLOTS).map(sl=>{const e=profile.equipped[sl];if(e)normalizeItemSockets(e);return e?`${SLOTS[sl].ico}${SLOTS[sl].name} <span style="color:#9ce3ff">${socketIcons(e)} ${(e.socketed||[]).length}/${e.sockets}孔</span>${(e.socketed||[]).map((g,gi)=>` <button type="button" class="btn-dark" data-unsock="${sl}:${gi}" style="font-size:9px;padding:1px 4px;" title="取下回背包">${gemColorLabel(g)}${gemType(g.gemCat,g.gemType).name}T${g.tier}✕</button>`).join('')}`:`${SLOTS[sl].ico}${SLOTS[sl].name}未裝備`;}).join('｜')}<br>光環只取最強一顆，其餘不疊加。打洞器在背包點選後選目標部位擴洞。</div>`;
@@ -4246,58 +4246,58 @@
   // 玩法：餵便當/帶護身符→選諸天目的地出發（實時旅行，關遊戲也算、一趟封頂，不是離線掛機打怪）
   // →半路寄明信片→回來迎接領特產材料進背包→合成商人特產鍛造/合寶石/灌注。紀念品收藏給封頂小加成。
   const FROG_MATS=[
-    {id:'gardenHoney',ico:'🍯',name:'花園蜂蜜',tier:1,world:'花園小世界',desc:'甜到青蛙捨不得放下。'},
-    {id:'rainbowSeed',ico:'🌈',name:'虹色種子',tier:2,world:'花園小世界',desc:'種下去會長出什麼，沒人知道。'},
-    {id:'worldTreeLeaf',ico:'🍃',name:'世界樹葉',tier:3,world:'花園小世界',desc:'一片葉子，一個小世界。'},
-    {id:'marketSpice',ico:'🧂',name:'諸天香料',tier:1,world:'繁榮市集',desc:'市集最暢銷的調味料。'},
-    {id:'silkCloth',ico:'🧵',name:'雲錦',tier:2,world:'繁榮市集',desc:'輕得像雲，韌得像甲。'},
-    {id:'luckyCoin',ico:'🪙',name:'幸運古幣',tier:2,world:'繁榮市集',desc:'攤販說這枚從沒輸過。'},
-    {id:'frostPine',ico:'🌲',name:'霜紋松脂',tier:1,world:'冰封宗門',desc:'雪夜守燈人取暖用的松脂。'},
-    {id:'snowLotus',ico:'❄️',name:'雪夜冰蓮',tier:2,world:'冰封宗門',desc:'只在守燈人點燈時開花。'},
-    {id:'moonIce',ico:'🧊',name:'月髓冰晶',tier:3,world:'冰封宗門',desc:'冰裡封著一小片月光。'},
-    {id:'bonePowder',ico:'🦴',name:'骨粉',tier:1,world:'亡者墓園',desc:'青蛙說是在路邊撿的。'},
-    {id:'graveFlower',ico:'🥀',name:'彼岸花',tier:2,world:'亡者墓園',desc:'開在生死交界的花。'},
-    {id:'soulLantern',ico:'🏮',name:'魂燈芯',tier:3,world:'亡者墓園',desc:'點亮後能照見看不見的路。'},
-    {id:'swampHerb',ico:'🌿',name:'瘴霧藥草',tier:1,world:'毒沼藥界',desc:'以毒攻毒的藥引。'},
-    {id:'poisonSpore',ico:'🍄',name:'紫瘴孢子',tier:2,world:'毒沼藥界',desc:'碰一下，手指紫三天。'},
-    {id:'bogHeart',ico:'💚',name:'沼澤之心',tier:3,world:'毒沼藥界',desc:'沼澤跳動的心臟結晶。'},
-    {id:'ashPepper',ico:'🌶️',name:'灰燼胡椒',tier:1,world:'熔火鍛界',desc:'一口下去，噴火三秒。'},
-    {id:'emberOre',ico:'🔥',name:'熔心礦',tier:2,world:'熔火鍛界',desc:'鍛造師夢寐以求的礦石。'},
-    {id:'magmaHeart',ico:'❤️‍🔥',name:'熔岩之心',tier:3,world:'熔火鍛界',desc:'還在跳動的熔岩核心。'},
-    {id:'seaSalt',ico:'🧂',name:'星海鹽',tier:1,world:'潮汐海市',desc:'海市夜市的招牌鹽。'},
-    {id:'tidePearl',ico:'🦪',name:'潮汐珍珠',tier:2,world:'潮汐海市',desc:'漲潮時會自己發光。'},
-    {id:'dragonScale',ico:'🐉',name:'逆鱗碎片',tier:3,world:'潮汐海市',desc:'龍的逆鱗，摸不得。'},
-    {id:'bambooShoot',ico:'🎋',name:'月影竹筍',tier:1,world:'月影竹林',desc:'月圓夜才冒出頭的竹筍。'},
-    {id:'moonWine',ico:'🍶',name:'月釀',tier:2,world:'月影竹林',desc:'竹林隱士釀的酒。'},
-    {id:'shadowSilk',ico:'🕸️',name:'影蠶絲',tier:3,world:'月影竹林',desc:'影子織成的絲線。'},
-    {id:'desertGlass',ico:'🏜️',name:'沙漠琉璃',tier:1,world:'沙漠商路',desc:'沙暴燒成的天然琉璃。'},
-    {id:'sunAmber',ico:'☀️',name:'日光琥珀',tier:2,world:'沙漠商路',desc:'封著一小塊太陽。'},
-    {id:'oasisWater',ico:'💧',name:'綠洲源水',tier:3,world:'沙漠商路',desc:'一滴能救一片沙漠。'},
-    {id:'stormFeather',ico:'🪶',name:'風暴羽毛',tier:1,world:'雷霆天池',desc:'雷鳥掉落的羽毛。'},
-    {id:'thunderStone',ico:'⚡',name:'雷紋石',tier:2,world:'雷霆天池',desc:'石頭裡有雷在跑。'},
-    {id:'heavenJade',ico:'🟢',name:'天池玉髓',tier:3,world:'雷霆天池',desc:'天池底沉了萬年的玉。'},
-    {id:'starDust',ico:'✨',name:'星塵砂',tier:1,world:'星塵迴廊',desc:'星星碎掉的粉末。'},
-    {id:'meteorIron',ico:'☄️',name:'隕星鐵',tier:2,world:'星塵迴廊',desc:'天外來鐵，硬過一切。'},
-    {id:'voidCrystal',ico:'🔮',name:'虛空水晶',tier:3,world:'星塵迴廊',desc:'看久了會聽見虛空說話。'},
-    {id:'riftShard',ico:'🌌',name:'裂隙碎片',tier:2,world:'虛空裂隙',desc:'空間裂開掉下的碎片。'},
-    {id:'chaosCore',ico:'🌀',name:'混沌原核',tier:3,world:'虛空裂隙',desc:'混沌最原始的一小塊。'},
-    {id:'abyssEye',ico:'👁️',name:'深淵之眼',tier:3,world:'虛空裂隙',desc:'它好像也在看你。'}
+    {id:'gardenHoney',ico:'🍙',name:'木葉兵糧丸',tier:1,world:'火影忍者位面',desc:'木葉忍者出任務必備，青蛙說很頂飽。'},
+    {id:'rainbowSeed',ico:'💙',name:'查克拉結晶',tier:2,world:'火影忍者位面',desc:'凝聚查克拉的小結晶，握著微微發熱。'},
+    {id:'worldTreeLeaf',ico:'🍃',name:'神樹嫩葉',tier:3,world:'火影忍者位面',desc:'查克拉始祖之樹掉下的一片嫩葉。'},
+    {id:'marketSpice',ico:'🍖',name:'海王類肉乾',tier:1,world:'海賊王位面',desc:'偉大航路的海味，嚼勁十足。'},
+    {id:'silkCloth',ico:'🧭',name:'記錄指針磁石',tier:2,world:'海賊王位面',desc:'會自己指向下一座島的磁石。'},
+    {id:'luckyCoin',ico:'🍈',name:'惡魔果實果皮',tier:2,world:'海賊王位面',desc:'吃剩的果皮，還殘留一點能力氣息。'},
+    {id:'frostPine',ico:'🌿',name:'蜀山靈草',tier:1,world:'仙劍世界',desc:'蜀山腳下採的靈草，清香醒神。'},
+    {id:'snowLotus',ico:'🗡️',name:'御劍劍穗',tier:2,world:'仙劍世界',desc:'劍仙御劍時飄著的劍穗，沾了劍氣。'},
+    {id:'moonIce',ico:'🔮',name:'鎖妖塔靈晶',tier:3,world:'仙劍世界',desc:'鎖妖塔深處凝成的靈晶。'},
+    {id:'bonePowder',ico:'🍬',name:'屍魂界魂魄糖',tier:1,world:'死神位面',desc:'屍魂界小賣部的招牌糖。'},
+    {id:'graveFlower',ico:'✨',name:'靈子結晶',tier:2,world:'死神位面',desc:'靈子濃縮成的結晶，微微發光。'},
+    {id:'soulLantern',ico:'⚔️',name:'斬魄刀碎片',tier:3,world:'死神位面',desc:'始解時崩落的一小片刀刃。'},
+    {id:'swampHerb',ico:'🔥',name:'鬥氣藥草',tier:1,world:'斗破蒼穹位面',desc:'煉藥師入門藥引。'},
+    {id:'poisonSpore',ico:'💜',name:'伴生紫晶源',tier:2,world:'斗破蒼穹位面',desc:'紫晶翼獅王洞裡的伴生結晶。'},
+    {id:'bogHeart',ico:'🔥',name:'異火火種碎片',tier:3,world:'斗破蒼穹位面',desc:'異火榜上火焰掉落的一粒火種。'},
+    {id:'ashPepper',ico:'✏️',name:'鍊成陣粉筆',tier:1,world:'鋼之鍊金術師位面',desc:'畫鍊成陣專用，青蛙畫了個圈。'},
+    {id:'emberOre',ico:'⚙️',name:'等價交換金屬',tier:2,world:'鋼之鍊金術師位面',desc:'鍊金術鍊出的特殊金屬。'},
+    {id:'magmaHeart',ico:'🔴',name:'賢者之石碎屑',tier:3,world:'鋼之鍊金術師位面',desc:'只是一粒碎屑，也足以讓人瘋狂。'},
+    {id:'seaSalt',ico:'🍡',name:'未來銅鑼燒',tier:1,world:'哆啦A夢位面',desc:'22世紀的銅鑼燒，甜度剛剛好。'},
+    {id:'tidePearl',ico:'🚁',name:'竹蜻蜓羽毛',tier:2,world:'哆啦A夢位面',desc:'竹蜻蜓掉下的一片葉片，還能飛。'},
+    {id:'dragonScale',ico:'⏰',name:'時光機齒輪',tier:3,world:'哆啦A夢位面',desc:'時光抽屜裡撿到的齒輪。'},
+    {id:'bambooShoot',ico:'🌸',name:'蒼月草',tier:1,world:'葬送的芙莉蓮位面',desc:'勇者一行人看過的蒼月草。'},
+    {id:'moonWine',ico:'🌼',name:'魔法花田種子',tier:2,world:'葬送的芙莉蓮位面',desc:'能讓花田瞬間盛開的魔法種子。'},
+    {id:'shadowSilk',ico:'🍵',name:'千年精靈茶',tier:3,world:'葬送的芙莉蓮位面',desc:'精靈魔法使珍藏的茶，青蛙偷喝一口。'},
+    {id:'desertGlass',ico:'🔩',name:'殖民地合金',tier:1,world:'機動戰士鋼彈位面',desc:'太空殖民地出產的輕合金。'},
+    {id:'sunAmber',ico:'📡',name:'米諾夫斯基粒子罐',tier:2,world:'機動戰士鋼彈位面',desc:'封了一小罐米諾夫斯基粒子。'},
+    {id:'oasisWater',ico:'🤖',name:'高達尼姆合金',tier:3,world:'機動戰士鋼彈位面',desc:'機動戰士裝甲用的高達尼姆合金。'},
+    {id:'stormFeather',ico:'🍵',name:'青雲靈茶',tier:1,world:'修仙世界・青雲宗',desc:'青雲宗待客的靈茶。'},
+    {id:'thunderStone',ico:'🌩️',name:'雷劫木',tier:2,world:'修仙世界・青雲宗',desc:'被天劫劈過還活著的靈木。'},
+    {id:'heavenJade',ico:'🗡️',name:'誅仙劍氣',tier:3,world:'修仙世界・青雲宗',desc:'誅仙古劍逸散的一縷劍氣。'},
+    {id:'starDust',ico:'🍑',name:'花果山仙桃',tier:1,world:'西遊神話世界',desc:'花果山猴子們分青蛙的仙桃。'},
+    {id:'meteorIron',ico:'☁️',name:'筋斗雲絨',tier:2,world:'西遊神話世界',desc:'筋斗雲上飄下的一團雲絨。'},
+    {id:'voidCrystal',ico:'🔱',name:'定海神針鐵屑',tier:3,world:'西遊神話世界',desc:'如意金箍棒磨下的一點鐵屑。'},
+    {id:'riftShard',ico:'🪷',name:'混沌青蓮子',tier:2,world:'洪荒神話世界',desc:'混沌青蓮結的一粒蓮子。'},
+    {id:'chaosCore',ico:'🌳',name:'先天靈根枝',tier:3,world:'洪荒神話世界',desc:'先天靈根折下的一小截枝條。'},
+    {id:'abyssEye',ico:'🪓',name:'開天斧痕石',tier:3,world:'洪荒神話世界',desc:'盤古開天時斧刃劃過的石頭。'},
   ];
   const matDef=id=>{ const m=FROG_MATS.find(x=>x.id===id)||FROG_MATS[0];
     return {...m,color:['#a9e34b','#4dabf7','#ffd43b'][m.tier-1],sell:[40,120,350][m.tier-1]}; };
   const FROG_WORLDS=[
-    {id:'garden',ico:'🌸',name:'花園小世界',mins:2,unlockTrips:0,unlockLv:1,mats:['gardenHoney','rainbowSeed','worldTreeLeaf'],souvenir:'🌸 花園明信片',desc:'近界・花香滿路，青蛙最愛',card:'花園的花開得比我高，我在花瓣上睡了一覺。'},
-    {id:'market',ico:'🏮',name:'繁榮市集',mins:3,unlockTrips:0,unlockLv:1,mats:['marketSpice','silkCloth','luckyCoin'],souvenir:'🏮 市集燈籠',desc:'近界・諸天商販雲集',card:'市集好熱鬧，我用一片葉子換到好東西！'},
-    {id:'frostSect',ico:'❄️',name:'冰封宗門',mins:4,unlockTrips:0,unlockLv:1,mats:['frostPine','snowLotus','moonIce'],souvenir:'🪔 守燈人的小燈',desc:'近界・雪夜守燈的宗門',card:'雪好大，守燈人分我半碗熱湯。'},
-    {id:'grave',ico:'🪦',name:'亡者墓園',mins:5,unlockTrips:1,unlockLv:1,mats:['bonePowder','graveFlower','soulLantern'],souvenir:'🕯️ 墓園燭台',desc:'中界・安靜得聽見風',card:'墓園的守墓人跟我下了一盤棋，我輸了。'},
-    {id:'bog',ico:'🍄',name:'毒沼藥界',mins:5,unlockTrips:2,unlockLv:1,mats:['swampHerb','poisonSpore','bogHeart'],souvenir:'🧪 藥界小瓶',desc:'中界・藥香與瘴氣並存',card:'蘑菇比我還大，我躲在傘下躲雨。'},
-    {id:'forge',ico:'🔥',name:'熔火鍛界',mins:6,unlockTrips:3,unlockLv:10,mats:['ashPepper','emberOre','magmaHeart'],souvenir:'🔨 小鐵錘吊飾',desc:'中界・鍛造師的世界',card:'鐵匠大叔說我敲錘的姿勢不錯。'},
-    {id:'sea',ico:'🌊',name:'潮汐海市',mins:7,unlockTrips:4,unlockLv:1,mats:['seaSalt','tidePearl','dragonScale'],souvenir:'🐚 海市貝殼',desc:'中界・漲潮才開市',card:'海市只在漲潮時出現，我差點回不來。'},
-    {id:'bamboo',ico:'🎋',name:'月影竹林',mins:7,unlockTrips:5,unlockLv:1,mats:['bambooShoot','moonWine','shadowSilk'],souvenir:'🎐 竹林風鈴',desc:'中界・月光下的竹海',card:'竹林的風鈴聲，聽著就想睡。'},
-    {id:'desert',ico:'🏜️',name:'沙漠商路',mins:8,unlockTrips:6,unlockLv:20,mats:['desertGlass','sunAmber','oasisWater'],souvenir:'🧭 商路羅盤',desc:'遠界・駝隊走過的路',card:'沙漠好熱，我躲在駱駝影子裡走。'},
-    {id:'thunder',ico:'⚡',name:'雷霆天池',mins:10,unlockTrips:8,unlockLv:30,mats:['stormFeather','thunderStone','heavenJade'],souvenir:'🌩️ 雷紋小鼓',desc:'遠界・雷聲不斷的天池',card:'天池的雷好響，我的傘被劈黑了。'},
-    {id:'stars',ico:'✨',name:'星塵迴廊',mins:12,unlockTrips:10,unlockLv:40,mats:['starDust','meteorIron','voidCrystal'],souvenir:'🔭 星塵望遠鏡',desc:'遠界・走在星星之間',card:'迴廊裡全是星星，我摘了一顆小的。'},
-    {id:'rift',ico:'🌌',name:'虛空裂隙',mins:15,unlockTrips:14,unlockLv:50,mats:['riftShard','chaosCore','abyssEye'],souvenir:'🌀 裂隙風車',desc:'深界・虛空邊境，危險又迷人',card:'裂隙邊的風是倒著吹的，好玩！'}
+    {id:'garden',ico:'🍥',name:'火影忍者位面',mins:2,unlockTrips:0,unlockLv:1,mats:['gardenHoney','rainbowSeed','worldTreeLeaf'],souvenir:'🍥 木葉護額吊飾',desc:'核心戰鬥位面・木葉忍村',card:'木葉的忍者請我吃拉麵，湯頭超讚！'},
+    {id:'market',ico:'🏴‍☠️',name:'海賊王位面',mins:3,unlockTrips:0,unlockLv:1,mats:['marketSpice','silkCloth','luckyCoin'],souvenir:'🧭 記錄指針',desc:'核心戰鬥位面・偉大航路',card:'搭上海賊船出海，海風把我的帽子吹走了！'},
+    {id:'frostSect',ico:'🗡️',name:'仙劍世界',mins:4,unlockTrips:0,unlockLv:1,mats:['frostPine','snowLotus','moonIce'],souvenir:'🗡️ 小木劍',desc:'特殊能力及奇幻位面・蜀山',card:'蜀山的劍仙帶我御劍飛了一圈，好暈好玩！'},
+    {id:'grave',ico:'🦋',name:'死神位面',mins:5,unlockTrips:1,unlockLv:1,mats:['bonePowder','graveFlower','soulLantern'],souvenir:'🦋 地獄蝶標本',desc:'核心戰鬥位面・屍魂界',card:'屍魂界的街道好安靜，地獄蝶陪我走了一段。'},
+    {id:'bog',ico:'🔥',name:'斗破蒼穹位面',mins:5,unlockTrips:2,unlockLv:1,mats:['swampHerb','poisonSpore','bogHeart'],souvenir:'💊 小玉瓶',desc:'特殊能力及奇幻位面・迦南學院',card:'煉藥師煉丹的火好漂亮，我差點被烤熟。'},
+    {id:'forge',ico:'⚗️',name:'鋼之鍊金術師位面',mins:6,unlockTrips:3,unlockLv:10,mats:['ashPepper','emberOre','magmaHeart'],souvenir:'⏱️ 銀懷錶吊飾',desc:'核心戰鬥位面・中央市',card:'鍊金術師拍手就能鍊成東西，我拍了半天只有掌聲。'},
+    {id:'sea',ico:'🔔',name:'哆啦A夢位面',mins:7,unlockTrips:4,unlockLv:1,mats:['seaSalt','tidePearl','dragonScale'],souvenir:'🚪 任意門鑰匙圈',desc:'特殊任務及情報支援位面・未來百貨',card:'任意門一開就到海邊，未來道具太方便了！'},
+    {id:'bamboo',ico:'🧝',name:'葬送的芙莉蓮位面',mins:7,unlockTrips:5,unlockLv:1,mats:['bambooShoot','moonWine','shadowSilk'],souvenir:'🌸 花田明信片',desc:'特殊能力及奇幻位面・魔法花田',card:'精靈魔法使在花田睡午覺，我跟著睡了一下午。'},
+    {id:'desert',ico:'🤖',name:'機動戰士鋼彈位面',mins:8,unlockTrips:6,unlockLv:20,mats:['desertGlass','sunAmber','oasisWater'],souvenir:'🤖 小鋼彈模型',desc:'科技及後勤支援位面・太空殖民地',card:'殖民地的人造天空好大，機動戰士從頭上飛過去！'},
+    {id:'thunder',ico:'☯️',name:'修仙世界・青雲宗',mins:10,unlockTrips:8,unlockLv:30,mats:['stormFeather','thunderStone','heavenJade'],souvenir:'☯️ 青雲小劍穗',desc:'特殊世界及大型任務位面・青雲宗',card:'青雲宗的雲海像棉花糖，弟子們都在御劍。'},
+    {id:'stars',ico:'🐒',name:'西遊神話世界',mins:12,unlockTrips:10,unlockLv:40,mats:['starDust','meteorIron','voidCrystal'],souvenir:'🍑 仙桃核',desc:'特殊世界及大型任務位面・花果山',card:'花果山的猴子們請我吃桃，說他們大王去取經了。'},
+    {id:'rift',ico:'🌌',name:'洪荒神話世界',mins:15,unlockTrips:14,unlockLv:50,mats:['riftShard','chaosCore','abyssEye'],souvenir:'🪷 青蓮子手串',desc:'特殊世界及大型任務位面・混沌初開',card:'洪荒的靈氣濃得像湯，我泡在裡面不想回家。'},
   ];
   const frogWorld=id=>FROG_WORLDS.find(w=>w.id===id)||FROG_WORLDS[0];
   const FROG_FOODS=[
@@ -4307,6 +4307,11 @@
   function frogEnsure(){ const s=sysEnsure();
     if(!s.frog||typeof s.frog!=='object')s.frog={state:'home',destId:null,departAt:0,returnAt:0,food:'none',charm:false,trips:0,intimacy:0,souvenirs:[],postcards:[],lastLoot:'',prepDest:'garden',prepFood:'none',prepCharm:false,notified:false};
     const f=s.frog; f.souvenirs=f.souvenirs||[]; f.postcards=f.postcards||[]; f.trips=f.trips||0; f.intimacy=f.intimacy||0;
+    // 位面改版遷移（2026-12-30）：舊12世界紀念品/明信片對應打手群位面，不遺失收藏
+    const OLD_WORLD={'花園小世界':'火影忍者位面','繁榮市集':'海賊王位面','冰封宗門':'仙劍世界','亡者墓園':'死神位面','毒沼藥界':'斗破蒼穹位面','熔火鍛界':'鋼之鍊金術師位面','潮汐海市':'哆啦A夢位面','月影竹林':'葬送的芙莉蓮位面','沙漠商路':'機動戰士鋼彈位面','雷霆天池':'修仙世界・青雲宗','星塵迴廊':'西遊神話世界','虛空裂隙':'洪荒神話世界'};
+    const OLD_SOUV={'🌸 花園明信片':'🍥 木葉護額吊飾','🏮 市集燈籠':'🧭 記錄指針','🪔 守燈人的小燈':'🗡️ 小木劍','🕯️ 墓園燭台':'🦋 地獄蝶標本','🧪 藥界小瓶':'💊 小玉瓶','🔨 小鐵錘吊飾':'⏱️ 銀懷錶吊飾','🐚 海市貝殼':'🚪 任意門鑰匙圈','🎐 竹林風鈴':'🌸 花田明信片','🧭 商路羅盤':'🤖 小鋼彈模型','🌩️ 雷紋小鼓':'☯️ 青雲小劍穗','🔭 星塵望遠鏡':'🍑 仙桃核','🌀 裂隙風車':'🪷 青蓮子手串'};
+    f.souvenirs=[...new Set(f.souvenirs.map(nm=>{ for(const [o,nw] of Object.entries(OLD_SOUV)) if(nm.startsWith(o)) return nw+nm.slice(o.length); return nm; }))];
+    f.postcards.forEach(c=>{ if(OLD_WORLD[c.world]){ const w=FROG_WORLDS.find(x=>x.name===OLD_WORLD[c.world]); c.world=OLD_WORLD[c.world]; if(w)c.ico=w.ico; } });
     f.boxLv=Math.max(1,Math.min(5,f.boxLv||1)); // 📦 收藏盒等級（上限擴充）
     profile.matCodex=profile.matCodex||{};
     [...(profile.bag||[]),...(profile.stash||[])].forEach(x=>{ if(x&&x.kind==='mat'&&!profile.matCodex[x.matId])profile.matCodex[x.matId]={seen:x.count||1}; });
@@ -4354,7 +4359,7 @@
     if(profile.gold<food.cost)return toast(`金幣不足（便當需${food.cost}金）`,'#ff8787');
     if(f.prepCharm&&profile.souls<2)return toast('護身符需靈魂石×2','#ff8787');
     profile.gold-=food.cost; if(f.prepCharm)profile.souls-=2;
-    const mins=(f.trips===0?0.75:w.mins)*(1-collectionFx().travelCut/100); // 首趟45秒；明信片圖鑑每世界旅行-1%封頂-10%
+    const mins=(f.trips===0?0.75:w.mins)*(1-collectionFx().travelCut/100); // 首趟45秒；明信片圖鑑每位面旅行-1%封頂-10%
     f.state='travel'; f.destId=w.id; f.food=food.id; f.charm=!!f.prepCharm;
     f.departAt=Date.now(); f.returnAt=Date.now()+mins*60000; f.notified=false;
     saveNow(true); updateHud(); openFrogPanel();
@@ -4479,7 +4484,7 @@
         <div style="color:var(--dim);font-size:11px;">關掉遊戲青蛙也會自己回來，下次登入迎接牠領特產（不是離線掛機打怪）。</div></div>`;
     }
     if(f.state!=='travel'){
-      html+=`<div style="font-weight:900;color:#b2f2bb;margin-top:8px;">🗺️ 選諸天目的地（越遠特產越好，旅行越久）</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:6px;margin:6px 0;">`
+      html+=`<div style="font-weight:900;color:#b2f2bb;margin-top:8px;">🗺️ 選打手群位面目的地（諸天萬界打手群位面資料庫・越遠特產越好，旅行越久）</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:6px;margin:6px 0;">`
         +FROG_WORLDS.map(w=>{ const un=frogUnlocked(w),sel=f.prepDest===w.id;
           return `<button type="button" class="btn-dark" data-fdest="${w.id}" style="text-align:left;padding:8px;${sel?'border-color:#69db7c;color:#b2f2bb;font-weight:900;':''}${un?'':'opacity:.5'}">${w.ico} ${w.name} ${un?(f.trips===0?'・首趟45秒':'・'+w.mins+'分鐘'):'🔒'}<br><span style="font-size:10px;color:var(--dim)">${un?w.desc+'・特產：'+w.mats.map(id=>matDef(id).ico+matDef(id).name).join('、'):`需旅行${w.unlockTrips}趟・Lv.${w.unlockLv}`}</span></button>`;}).join('')
         +`</div><div style="font-weight:900;color:#b2f2bb;">🍙 準備便當與護身符（出發才扣）</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;">`
@@ -4499,14 +4504,14 @@
         <div style="font-weight:900;color:#ffe394;margin-top:6px;">📖 收藏圖鑑加成（封頂遞減・已生效進戰鬥結算）</div>
         <div>🎁 紀念品圖鑑 ${fx.souv}/${FROG_WORLDS.length*3} ${bar(fx.souv,FROG_WORLDS.length*3)} 掉寶率 <b style="color:#69db7c">+${fx.mf}</b>（每4件+1，封頂+9）・青蛙稀有特產率 +${fx.frogRare}%</div>
         <div>🧺 特產圖鑑 ${fx.matDex}/${FROG_MATS.length} ${bar(fx.matDex,FROG_MATS.length)} 金幣尋獲 <b style="color:#69db7c">+${fx.goldFind}%</b>（每6種+1%，封頂+6%）</div>
-        <div>📮 明信片圖鑑 ${fx.cardWorlds}/${FROG_WORLDS.length} 世界 ${bar(fx.cardWorlds,FROG_WORLDS.length)} 經驗 <b style="color:#69db7c">+${fx.xpGain}%</b>（每3世界+1%，封頂+4%）・旅行時間 -${fx.travelCut}%</div>
+        <div>📮 明信片圖鑑 ${fx.cardWorlds}/${FROG_WORLDS.length} 位面 ${bar(fx.cardWorlds,FROG_WORLDS.length)} 經驗 <b style="color:#69db7c">+${fx.xpGain}%</b>（每3位面+1%，封頂+4%）・旅行時間 -${fx.travelCut}%</div>
         <div>💎 寶石圖鑑 ${fx.gemDex}/${GEM_TYPE_LIST.length} ${bar(fx.gemDex,GEM_TYPE_LIST.length)} 傷害 <b style="color:#69db7c">+${fx.dmgPct.toFixed(1)}%</b>（每10種+0.2%，封頂+2%）</div>
-        <details style="margin-top:6px;"><summary style="cursor:pointer;color:#b2f2bb;font-weight:900;">🎁 紀念品圖鑑（12世界×普通/閃亮/傳說）</summary>
+        <details style="margin-top:6px;"><summary style="cursor:pointer;color:#b2f2bb;font-weight:900;">🎁 紀念品圖鑑（12位面×普通/閃亮/傳說）</summary>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:5px;margin-top:6px;">
           ${FROG_WORLDS.map(w=>SOUVENIR_VARIANTS.map(v=>{ const nm=w.souvenir+v.suffix,have=f.souvenirs.includes(nm);
             return `<div style="border:1px solid ${have?v.color:'#3a332a'};border-radius:7px;padding:6px;${have?'':'opacity:.45'}">${have?nm:'？？？'}<br><span style="font-size:10px;color:${v.color}">${w.ico}${w.name}・${v.label}版</span></div>`;}).join('')).join('')}
           </div></details>
-        <details style="margin-top:6px;"><summary style="cursor:pointer;color:#b2f2bb;font-weight:900;">🧺 特產圖鑑（${FROG_MATS.length}種諸天特產）</summary>
+        <details style="margin-top:6px;"><summary style="cursor:pointer;color:#b2f2bb;font-weight:900;">🧺 特產圖鑑（${FROG_MATS.length}種位面特產）</summary>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:5px;margin-top:6px;">
           ${FROG_MATS.map(md0=>{ const md=matDef(md0.id),have=!!profile.matCodex?.[md.id];
             return `<div style="border:1px solid ${have?md.color:'#3a332a'};border-radius:7px;padding:6px;${have?'':'opacity:.45'}">${have?md.ico+md.name:'？？？'}<br><span style="font-size:10px;color:${md.color}">${md.world}・特產${'★'.repeat(md.tier)}${have?'・見過'+profile.matCodex[md.id].seen:''}</span></div>`;}).join('')}
@@ -4578,7 +4583,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-frogcollect-1';
+  const GAME_VERSION='2026.12.30-frogplanes-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
