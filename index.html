@@ -261,7 +261,8 @@
   .eq-slot.sel, .bag-slot.sel { box-shadow: 0 0 0 2px #ffd56b; }
   .slot-ico { font-size: 17px; }
   .slot-tier { position: absolute; top: 2px; left: 3px; font-size: 8px; font-weight: 900; color: #ffe08a; }
-  .bag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .bag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; overflow-y:auto; max-height:300px; padding-right:2px; }
+  .bag-filters{display:flex;flex-wrap:wrap;gap:3px}.bag-filters button{padding:3px 6px;font-size:10px}
 
   .stat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; font-size: 11px; }
   .stat-row { display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 2px 0; }
@@ -492,9 +493,9 @@
         </div>
         <!-- RIGHT: 20-Slot Inventory Bag -->
         <div class="tri-col">
-          <div class="col-title"><span>背包（<span id="bagCnt">0</span>/20）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
-          <div class="bag-grid" id="bagGrid"></div>
-          <div style="font-size:10px;color:var(--dim);margin-top:auto;">七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-gold)">金</span>・<span style="color:var(--r-orange)">橘</span></div>
+          <div class="col-title"><span>背包（<span id="bagCnt">0</span>/100）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
+          <div class="bag-filters" id="bagFilters"></div><div class="bag-grid" id="bagGrid"></div>
+          <div style="font-size:10px;color:var(--dim);margin-top:auto;">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-gold)">金</span>・<span style="color:var(--r-orange)">橘</span></div>
         </div>
       </div>
     </div>
@@ -503,17 +504,17 @@
   <!-- PoE GEM LINKING + TALENT CONSTELLATION -->
   <div class="modal-bg hidden" id="poeModal">
     <div class="modal-box tri" style="max-width:780px;">
-      <div class="modal-head"><h2>💎 技能寶石連結（PoE）＆ ✦ 天賦星圖</h2><button type="button" class="btn-dark" id="btnPoeClose">關閉</button></div>
+      <div class="modal-head"><h2>💎 技能寶石連結（PoE）＆ ✦ 天賦樹</h2><button type="button" class="btn-dark" id="btnPoeClose">關閉</button></div>
       <div class="tri-grid" style="grid-template-columns:1fr 1fr;">
         <div class="tri-col" style="min-height:280px;">
           <div class="col-title"><span>輔助寶石連結</span><span id="uiManaMult">魔耗 1.0x</span></div>
           <div id="gemBox" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
-        <div class="tri-col" style="min-height:280px;">
-          <div class="col-title"><span>✦ 天賦星圖</span><span id="uiTalentPts">可用點數: 1</span></div>
-          <svg id="talentSvg" viewBox="0 0 360 210" style="width:100%;background:#0e0c12;border:1px solid #3f3428;border-radius:8px;"></svg>
-          <div id="talentHint" style="font-size:11px;color:var(--dim);">點擊與已解鎖相連的星星升級</div>
-          <button type="button" class="btn-dark danger full" id="btnResetTal">重置天賦（300 金幣）</button>
+        <div class="tri-col" style="min-height:280px;overflow-y:auto;max-height:78vh;">
+          <div class="col-title"><span>✦ 天賦樹（四職業通用）</span><span id="uiTalentPts">可用點數: 1</span></div><div id="talentTabs" style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0;"></div><div id="talentSummary" style="font-size:10.5px;color:#ffe394;line-height:1.45;"></div>
+          <svg id="talentSvg" viewBox="0 0 360 240" style="width:100%;height:225px;flex:none;background:#0e0c12;border:1px solid #3f3428;border-radius:8px;"></svg>
+          <div id="talentHint" style="font-size:11px;color:var(--dim);">攻擊與防禦都分物理／魔法兩支；四職業都能點，點相連節點學習（每點1天賦點）</div>
+          <button type="button" class="btn-dark danger full" id="btnResetTal">重置天賦（300 金幣）</button><button type="button" class="btn-dark full" id="btnResetTalMemory" style="margin-top:5px;">🧠 記憶石重置（消耗記憶石×1，免金幣）</button>
         </div>
       </div>
     </div>
@@ -636,7 +637,7 @@
   function ensureProfile(){ profile.clearedDiffs=profile.clearedDiffs||[]; profile.density=profile.density||'mid'; profile.subClass=profile.subClass||null; profile.evo=profile.evo||{counts:{},adapt:{}}; if(!diffUnlocked(profile.diff)) profile.diff='normal';
     profile.xpNext=xpNextFor(profile.level||1); profile.stage=profile.stage||1; profile.stageLv=profile.stageLv||profile.stage; profile.unlockedStage=profile.unlockedStage||1; profile.clearedStages=profile.clearedStages||[]; profile.worldline=profile.worldline||{}; profile.towerBest=profile.towerBest||{};
     profile.equipped=profile.equipped||{}; if(profile.equipped.ring&&!profile.equipped.ring1){profile.equipped.ring1=profile.equipped.ring; delete profile.equipped.ring;}
-    (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); }
+    (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); profile.bag=normalizeStacks(profile.bag||[]); profile.stash=normalizeStacks(profile.stash||[]); profile.gemProf=profile.gemProf||{}; profile.gemProfType=profile.gemProfType||{}; profile.gemCodex=profile.gemCodex||{}; profile.bagFilter=profile.bagFilter||'all'; normalizeTalents(); profile.saveVer=4; [...(profile.bag||[]),...(profile.stash||[])].forEach(it=>{if(it.kind==='gem')recordCodex(it.gemCat,it.gemType||gemType(it.gemCat)?.id,it.tier,0);}); Object.values(profile.equipped||{}).forEach(it=>(it?.socketed||[]).forEach(g=>{g.gemType=g.gemType||gemType(g.gemCat)?.id;recordCodex(g.gemCat,g.gemType,g.tier,0);})); Object.values(profile.equipped||{}).forEach(it=>{if(it){it.socketed=it.socketed||[]; if(it.sockets===undefined)it.sockets=(it.rarity==='orange'||it.rarity==='gold')?2:(it.rarity==='purple'||it.rarity==='yellow')?1:0;}}); if(profile.bag.length>BAG_CAP){profile.stash.push(...profile.bag.splice(BAG_CAP));} }
   const MAPS = [
     { id:'citadel',   name:'命令要塞', isSafe:true,  bg:'bg_village',   lv:[0,0],   desc:'安全主城・NPC 交易／賭注／合成／倉庫／傳送' },
     { id:'graveyard', name:'荒廢墓園', isSafe:false, bg:'bg_graveyard', lv:[1,15],  desc:'Lv.1–15',
@@ -658,15 +659,134 @@
     { id:'crit',  name:'暴擊輔助', color:'#51cf66', desc:'暴擊機率 +', mult:1.15 },
     { id:'split', name:'分裂輔助', color:'#4dabf7', desc:'額外投射物 +', mult:1.30 }
   ];
-  const TALENT_NODES = [
-    { id:'core', x:180, y:105, name:'原初核心', desc:'傷害 +12%', col:'#ffd43b', req:[] },
-    { id:'l1',   x:95,  y:65,  name:'雷霆刃',   desc:'傷害 +18%', col:'#ff8787', req:['core'] },
-    { id:'l2',   x:45,  y:120, name:'處決之眼', desc:'暴傷 +35%', col:'#ffa94d', req:['l1'] },
-    { id:'r1',   x:265, y:65,  name:'不屈體魄', desc:'生命 +420', col:'#69db7c', req:['core'] },
-    { id:'r2',   x:315, y:120, name:'聖盾共鳴', desc:'護盾 +320', col:'#74c0fc', req:['r1'] },
-    { id:'t1',   x:180, y:35,  name:'多重星火', desc:'分裂 +1',   col:'#da77f2', req:['l1','r1'] },
-    { id:'b1',   x:180, y:175, name:'狂戰嗜血', desc:'吸血 +4%',  col:'#ff6b6b', req:['core'] }
+  const BAG_CAP = 100;
+  const GEM_CATS = [
+    {id:'attr',name:'屬性寶石',ico:'🔴',color:'#ff6b6b',w:24,gate:()=>true,desc:'力量/靈巧/智力與基礎攻防'},
+    {id:'skill',name:'技能寶石',ico:'🔵',color:'#4dabf7',w:15,gate:()=>true,desc:'主動技能型態與技能傷害'},
+    {id:'support',name:'輔助寶石',ico:'🟢',color:'#51cf66',w:15,gate:()=>true,desc:'1主動+4輔助連結強化'},
+    {id:'enchant',name:'附魔寶石',ico:'🟣',color:'#c97aff',w:10,gate:(r)=>r!=='minion',desc:'元素附魔與命中觸發'},
+    {id:'ability',name:'能力寶石',ico:'🟠',color:'#ffa94d',w:9,gate:()=>true,desc:'攻速/移速/暴擊/吸血能力'},
+    {id:'resist',name:'抗性寶石',ico:'🛡️',color:'#74c0fc',w:8,gate:()=>true,desc:'元素抗性與減傷'},
+    {id:'function',name:'功能寶石',ico:'⚙️',color:'#ced4da',w:6,gate:(r)=>r!=='minion',desc:'拾取/藥水/冷卻等功能'},
+    {id:'summon',name:'召喚寶石',ico:'👁️',color:'#b197fc',w:4,gate:(r)=>['elite','miniBoss','zoneBoss','majorBoss'].includes(r)&&(profile.stageLv||1)>=21,desc:'召喚守衛協戰（21層起精英以上）'},
+    {id:'aura',name:'光環寶石',ico:'🌟',color:'#ffe066',w:3.5,gate:(r)=>['elite','miniBoss','zoneBoss','majorBoss'].includes(r)&&(profile.stageLv||1)>=41,desc:'常駐光環（41層起精英以上）'},
+    {id:'memory',name:'記憶石',ico:'🧠',color:'#63e6be',w:2.5,gate:(r)=>['miniBoss','zoneBoss','majorBoss'].includes(r)&&['nightmare','hell','chaos'].includes(profile.diff),desc:'保存技能記憶與熟練加成（惡夢以上小王）'},
+    {id:'core',name:'灌注核心',ico:'💠',color:'#ffd042',w:0.45,gate:(r)=>['zoneBoss','majorBoss'].includes(r)&&['hell','chaos'].includes(profile.diff),desc:'稀有：黃裝+橘傳說融合金神話（地獄以上區王）'},
+    {id:'drill',name:'打洞器',ico:'🕳️',color:'#e7f5ff',w:1.55,gate:(r)=>['elite','miniBoss','zoneBoss','majorBoss'].includes(r)&&profile.diff!=='normal',desc:'為裝備增加鑲嵌孔（困難以上精英）'}
   ];
+  const gemCat=id=>GEM_CATS.find(g=>g.id===id)||GEM_CATS[0];
+
+  const GT=(id,name,fx,val,w=10)=>({id,name,fx,val,w});
+  const GEM_TYPES={
+    attr:[GT('str','力量寶石','dmg',7),GT('dex','靈巧寶石','atkSpd',.012),GT('int','智力寶石','dmgMult',.012),GT('vit','體魄寶石','hp',55),GT('spi','精神寶石','maxMp',18),GT('atk','攻擊寶石','dmg',10),GT('def','防禦寶石','shield',42),GT('life','生命寶石','hp',75),GT('mana','法力寶石','maxMp',26),GT('critAttr','暴擊屬性寶石','crit',1.2),
+      GT('strDex','力敏雙融合寶石','dualStrDex',1,3),GT('strInt','力智雙融合寶石','dualStrInt',1,3),GT('dexInt','敏智雙融合寶石','dualDexInt',1,3),GT('vitSpi','體精雙融合寶石','dualVitSpi',1,3),GT('atkDef','攻防雙融合寶石','dualAtkDef',1,3),GT('lifeMana','生法雙融合寶石','dualLifeMana',1,3)],
+    skill:[GT('kSlash','騎士・劍氣寶石','skillKnight',.025),GT('kWhirl','騎士・旋風寶石','skillKnight',.03),GT('kWall','騎士・壁壘寶石','shield',55),GT('kAegis','騎士・聖盾寶石','dmgRed',.01),
+      GT('aPierce','弓手・穿透寶石','skillArcher',.025),GT('aPoison','弓手・毒箭寶石','skillArcher',.03),GT('aVolley','弓手・萬箭寶石','splitChance',.12),GT('aHunter','弓手・獵手寶石','crit',1.4),
+      GT('mChain','法師・連鎖寶石','chainChance',.14),GT('mStorm','法師・雷暴寶石','skillMage',.03),GT('mFrost','法師・冰霜寶石','skillMage',.025),GT('mFlame','法師・烈焰寶石','skillMage',.032),
+      GT('pHoly','祭司・聖光寶石','skillPriest',.028),GT('pHeal','祭司・治癒寶石','regen',2.2),GT('pSmite','祭司・懲戒寶石','skillPriest',.03),GT('pJudge','祭司・神制裁寶石','skillPriest',.035)],
+    support:[GT('sChain','連鎖輔助寶石','chainChance',.16),GT('sSplit','分裂輔助寶石','splitChance',.14),GT('sLeech','吸血輔助寶石','leech',.55),GT('sCrit','暴擊輔助寶石','crit',1.5),GT('sSpeed','攻速輔助寶石','atkSpd',.016),GT('sDamage','增傷輔助寶石','dmgMult',.016),GT('sCooldown','冷卻輔助寶石','cdr',.018),GT('sMana','魔耗輔助寶石','manaSave',.025),GT('sArea','範圍輔助寶石','area',.035),GT('sDuration','持續輔助寶石','duration',.04),GT('sPierce','穿透輔助寶石','dmgMult',.014),GT('sExecute','處決輔助寶石','execute',.02),GT('sRegen','回復輔助寶石','regen',1.8),GT('sBarrier','護盾輔助寶石','shield',48),GT('sElement','元素輔助寶石','dmgMult',.018),GT('sLuck','幸運輔助寶石','mf',4)],
+    enchant:[GT('eFireBarrier','火焰結界寶石','barrier',1.6),GT('eIceBarrier','寒冰結界寶石','barrier',1.8),GT('eThunderBarrier','雷霆結界寶石','barrier',1.7),GT('ePoisonBarrier','劇毒結界寶石','barrier',1.5),GT('eHolyBarrier','聖光結界寶石','barrier',2),GT('eShadowBarrier','暗影結界寶石','barrier',1.9),GT('eThorns','荊棘附魔寶石','thorns',.045),GT('eShield','護盾附魔寶石','shield',65),GT('eKillHeal','擊殺回血附魔寶石','killHeal',.006),GT('eKillMana','擊殺回魔附魔寶石','killMana',4)],
+    ability:[GT('abSpeed','攻速能力寶石','atkSpd',.02),GT('abMove','移速能力寶石','spd',5),GT('abCritDmg','暴傷能力寶石','critDmg',.045),GT('abEvade','閃避能力寶石','evade',.009),GT('abHit','命中能力寶石','dmgMult',.012),GT('abCooldown','冷卻能力寶石','cdr',.02),GT('abAll','全能力寶石','allAbility',1,2.5)],
+    resist:[GT('rFire','火焰抗性寶石','resist',1.6),GT('rIce','寒冰抗性寶石','resist',1.6),GT('rThunder','雷電抗性寶石','resist',1.6),GT('rPoison','劇毒抗性寶石','resist',1.6),GT('rHoly','聖光抗性寶石','resist',1.6),GT('rShadow','暗影抗性寶石','resist',1.6),GT('rPhysical','物理抗性寶石','resist',1.4),GT('rMagic','魔法抗性寶石','resist',1.4),GT('rChaos','混沌抗性寶石','resist',1.2),GT('rAll','全抗寶石','resist',2.4,4),GT('rCap','抗性上限寶石','resistCap',1.5,3)],
+    function:[GT('fPickup','拾取範圍功能寶石','pickup',14),GT('fGold','金幣尋獲功能寶石','goldFind',5),GT('fTreasure','寶物尋獲功能寶石','mf',5),GT('fXp','經驗功能寶石','xpGain',3),GT('fPotion','藥水效果功能寶石','potion',6),GT('fPotionCd','藥水冷卻功能寶石','potionCd',5),GT('fCooldown','技能冷卻功能寶石','cdr',.016),GT('fMpRegen','法力回復功能寶石','mpRegen',1.6),GT('fHpRegen','生命回復功能寶石','regen',1.6),GT('fQuality','掉落品質功能寶石','mf',4),GT('fAutoPickup','自動拾取功能寶石','pickup',20),GT('fPotionCarry','藥水攜帶功能寶石','potionCarry',1),GT('fRevive','復活保護功能寶石','reviveGuard',.7)],
+    summon:[GT('sumSkeleton','骷髏守衛召喚寶石','summon',.035),GT('sumWolf','狼靈召喚寶石','summon',.04),GT('sumGolem','石魔像召喚寶石','summon',.045),GT('sumFire','火焰精靈召喚寶石','summon',.05),GT('sumIce','冰霜精靈召喚寶石','summon',.048),GT('sumHoly','聖光守護者召喚寶石','summon',.055,5)],
+    aura:[GT('auPower','力量光環寶石','auraPower',.028),GT('auGuard','守護光環寶石','auraGuard',.018),GT('auWind','疾風光環寶石','auraWind',.025),GT('auLeech','吸血光環寶石','auraLeech',.7),GT('auElement','元素光環寶石','auraElement',.03),GT('auLuck','幸運光環寶石','auraLuck',6),GT('auHoly','神聖光環寶石','auraHoly',.024,5)],
+    memory:[GT('memBattle','戰鬥記憶石','memoryBattle',.02),GT('memSkill','技能記憶石','profGain',.12),GT('memElement','元素記憶石','memoryElement',.025),GT('memWorld','世界線記憶石','memoryWorld',1,5)],
+    core:[GT('coreMythic','神話灌注核心','coreMythic',1,6),GT('coreDivine','神聖灌注核心','coreDivine',1,3),GT('coreChaos','混沌灌注核心','coreChaos',1,1)],
+    drill:[GT('drillNormal','普通打洞器','drillNormal',1,7),GT('drillDivine','神聖打洞器','drillDivine',1,2.5),GT('drillChaos','混沌打洞器','drillChaos',1,.5)]
+  };
+  const GEM_TYPE_LIST=Object.entries(GEM_TYPES).flatMap(([cat,arr])=>arr.map(t=>({...t,cat})));
+  const gemType=(cat,id)=> (GEM_TYPES[cat]||[]).find(t=>t.id===id)||GEM_TYPES[cat]?.[0];
+  function recordCodex(cat,type,tier,count=1){ profile.gemCodex=profile.gemCodex||{}; const k=cat+':'+type; const e=profile.gemCodex[k]||(profile.gemCodex[k]={seen:0,maxTier:0}); e.seen+=count; e.maxTier=Math.max(e.maxTier,tier||1); }
+  function makeGem(catId,tier=1,count=1,typeId=null){ const c=gemCat(catId); const t=gemType(catId,typeId); return {kind:'gem',id:nextId++,gemCat:c.id,gemType:t.id,name:t.name,tier:Math.max(1,Math.min(5,tier)),count,rarity:catId==='core'?'gold':tier>=4?'purple':tier>=3?'yellow':tier>=2?'blue':'green'}; }
+  function gemKey(it){ return it&&it.kind==='gem' ? `${it.gemCat}:${it.gemType||gemType(it.gemCat)?.id}:${it.tier}` : null; }
+  function normalizeStacks(list){ const out=[],seen={}; (list||[]).forEach(it=>{ if(!it)return; if(it.kind==='gem'){ const t=gemType(it.gemCat,it.gemType); it.gemType=t.id; it.name=t.name; it.count=Math.max(1,it.count||1); it.tier=Math.max(1,Math.min(5,it.tier||1)); const k=gemKey(it); if(seen[k])seen[k].count+=it.count; else{seen[k]=it;out.push(it);} } else out.push(it); }); return out; }
+  function addToBag(it){ ensureProfile(); if(it.kind==='gem'){ recordCodex(it.gemCat,it.gemType,it.tier,it.count||1); const ex=profile.bag.find(x=>gemKey(x)===gemKey(it)); if(ex){ex.count+=it.count||1;return true;} } if(profile.bag.length>=BAG_CAP)return false; profile.bag.push(it); return true; }
+  function consumeGem(catId,tier,count=1,typeId=null){ const i=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemCat===catId&&x.tier===tier&&(!typeId||x.gemType===typeId)&&(x.count||1)>=count); if(i<0)return false; profile.bag[i].count-=count; if(profile.bag[i].count<=0)profile.bag.splice(i,1); return true; }
+  function gemCount(catId,tier,typeId=null){ return profile.bag.filter(x=>x.kind==='gem'&&x.gemCat===catId&&(tier===undefined||x.tier===tier)&&(!typeId||x.gemType===typeId)).reduce((a,x)=>a+(x.count||1),0); }
+  function gainGemProf(catId,amt=1,typeId=null){ ensureProfile(); const mem=Object.values(profile.equipped||{}).flatMap(it=>it?.socketed||[]).filter(g=>g.gemType==='memSkill').reduce((a,g)=>a+g.tier*.12,0); amt=Math.max(1,Math.round(amt*(1+mem)));
+    const up=(store,key,label)=>{const p=store[key]||(store[key]={lv:1,xp:0});p.xp+=amt;while(p.lv<20&&p.xp>=p.lv*30){p.xp-=p.lv*30;p.lv++;toast(`💎 ${label}熟練 Lv.${p.lv}`,'#9ce3ff');}};
+    up(profile.gemProf,catId,gemCat(catId).name); if(typeId)up(profile.gemProfType,catId+':'+typeId,gemType(catId,typeId).name); }
+  function rollGemDrop(rank){ const eligible=GEM_CATS.filter(c=>c.gate(rank)); const sum=eligible.reduce((a,c)=>a+c.w,0); let pick=Math.random()*sum,cat=eligible[0]; for(const c of eligible){pick-=c.w;if(pick<=0){cat=c;break;}}
+    const types=GEM_TYPES[cat.id]; const tSum=types.reduce((a,t)=>a+t.w,0); let tp=Math.random()*tSum,type=types[0]; for(const t of types){tp-=t.w;if(tp<=0){type=t;break;}}
+    const diffBonus={normal:0,hard:0,nightmare:1,hell:1,chaos:2}[profile.diff]||0;
+    const rankBonus=['zoneBoss','majorBoss'].includes(rank)?2:rank==='miniBoss'||rank==='elite'?1:0;
+    const stageBonus=Math.floor(((profile.stageLv||1)-1)/35);
+    const tier=cat.id==='core'||cat.id==='drill'?1:Math.max(1,Math.min(5,1+stageBonus+diffBonus+rankBonus+(Math.random()<0.18?1:0)- (rank==='minion'&&Math.random()<0.55?1:0)));
+    return makeGem(cat.id,tier,1,type.id); }
+  function synthesizeGem(catId,tier,typeId=null){ if(tier>=5)return toast('已是最高階 T5','#ff8787'); const stack=profile.bag.find(x=>x.kind==='gem'&&x.gemCat===catId&&x.tier===tier&&(!typeId||x.gemType===typeId)&&(x.count||1)>=3); if(!stack)return toast('需要同種類同階寶石 ×3','#ff8787'); const tid=stack.gemType; consumeGem(catId,tier,3,tid); addToBag(makeGem(catId,tier+1,1,tid)); gainGemProf(catId,12,tid); Snd.shield(); toast(`🔷 三合一：${gemType(catId,tid).name} T${tier}×3 → T${tier+1}`,'#ffe25c'); saveNow(); renderTri(); renderPoe(); }
+  function socketGem(catId,tier,slot='weapon',divine=false,typeId=null){ const eq=profile.equipped[slot]; if(!eq)return toast('該部位未裝備','#ff8787'); eq.sockets=eq.sockets??(eq.rarity==='orange'||eq.rarity==='gold'?2:eq.rarity==='purple'||eq.rarity==='yellow'?1:0); eq.socketed=eq.socketed||[];
+    if(catId==='core'||catId==='drill')return toast(catId==='core'?'灌注核心在合成商人使用':'打洞器用來開孔，不鑲嵌','#ff8787');
+    if(eq.socketed.length>=eq.sockets)return toast(`${SLOTS[slot].name}沒有空鑲嵌孔（用打洞器開孔）`,'#ff8787');
+    const stack=profile.bag.find(x=>x.kind==='gem'&&x.gemCat===catId&&x.tier===tier&&(!typeId||x.gemType===typeId)); if(!stack)return toast('背包沒有這顆寶石','#ff8787');
+    const useDivineCore=divine&&gemCount('core',1,'coreDivine')>0;
+    if(divine&&!useDivineCore&&profile.souls<2)return toast('神聖鑲嵌需要神聖灌注核心或靈魂石 ×2','#ff8787');
+    const tid=stack.gemType; consumeGem(catId,tier,1,tid); if(divine){ if(useDivineCore)consumeGem('core',1,1,'coreDivine'); else profile.souls-=2; }
+    eq.socketed.push({gemCat:catId,gemType:tid,tier,divine}); recordCodex(catId,tid,tier,0); gainGemProf(catId,divine?15:8,tid); Snd.shield(); toast(`${divine?'✨ 神聖鑲嵌':'💎 鑲嵌'} ${gemType(catId,tid).name} T${tier} → ${SLOTS[slot].name}${divine?'（效果×1.5）':''}`,'#ffe25c'); saveNow(); renderTri(); renderPoe(); updateHud(); }
+  function useDrill(slot='weapon',typeId=null){ const eq=profile.equipped[slot]; if(!eq)return toast('該部位未裝備','#ff8787'); eq.sockets=eq.sockets??0; eq.socketed=eq.socketed||[];
+    const stack=profile.bag.find(x=>x.kind==='gem'&&x.gemCat==='drill'&&(!typeId||x.gemType===typeId)); if(!stack)return toast('沒有打洞器（困難以上精英掉落）','#ff8787');
+    const max=stack.gemType==='drillNormal'?2:3; if(eq.sockets>=max)return toast(`${stack.name}最多開到${max}孔`,'#ff8787');
+    const tid=stack.gemType; consumeGem('drill',1,1,tid); eq.sockets++; if(tid==='drillDivine')eq.divineSocket=true; if(tid==='drillChaos')eq.chaosSocket=true; gainGemProf('drill',10,tid); Snd.shield(); toast(`🕳️ ${stack.name}：${SLOTS[slot].name}開孔成功（${eq.sockets}孔）`,'#9ce3ff'); saveNow(); renderTri(); renderPoe(); }
+  const TALENT_TREES=[
+    {id:'attack',name:'⚔️ 攻擊',desc:'物理／魔法雙支，四職業通用；騎士弓手吃物理、法師祭司吃魔法'},
+    {id:'defense',name:'🛡️ 防禦',desc:'物理／魔法雙支，四職業通用；小怪物理、怪物法師魔法、區域王混合'},
+    {id:'hp',name:'❤️ 血量',desc:'生命、回復、吸血、藥水與保命'},
+    {id:'general',name:'✦ 通用',desc:'速度、冷卻、掉寶、經驗與資源'}
+  ];
+  const TN=(tree,id,x,y,name,desc,fx,req,col)=>({tree,id,x,y,name,desc,fx,req,col});
+  const TALENT_NODES=[
+    TN('general','core',180,205,'原初核心','全傷害 +6%',{dmgMult:.06},[],'#ffd43b'),
+    // 攻擊：左物理、右魔法、中雙修
+    TN('attack','a_p1',70,200,'物理精通','物理傷害 +8%',{phys:.08},['core'],'#ff8787'),
+    TN('attack','a_p2',45,150,'重擊訓練','暴擊率 +4%',{crit:4},['a_p1'],'#ffa94d'),
+    TN('attack','a_p3',70,100,'破甲鋒刃','物理傷害 +10%、處決 +8%',{phys:.10,execute:.08},['a_p2'],'#ff6b6b'),
+    TN('attack','a_p4',115,55,'狂戰節奏','攻速 +6%',{atkSpd:.06},['a_p3'],'#f783ac'),
+    TN('attack','a_pKey',55,35,'處決大師','物理傷害 +14%、暴傷 +25%',{phys:.14,critDmg:.25},['a_p4'],'#ffe066'),
+    TN('attack','a_m1',290,200,'魔法精通','魔法傷害 +8%',{magic:.08},['core'],'#74c0fc'),
+    TN('attack','a_m2',315,150,'元素共鳴','魔法傷害 +8%、連鎖機率 +4%',{magic:.08,chainChance:.04},['a_m1'],'#9775fa'),
+    TN('attack','a_m3',290,100,'奧術穿透','魔法傷害 +10%、冷卻 -4%',{magic:.10,cdr:.04},['a_m2'],'#63e6be'),
+    TN('attack','a_m4',245,55,'連鎖增幅','連鎖 +1、範圍 +8%',{chain:1,area:.08},['a_m3'],'#4dabf7'),
+    TN('attack','a_mKey',305,35,'元素主宰','魔法傷害 +14%、範圍 +12%',{magic:.14,area:.12},['a_m4'],'#ffe066'),
+    TN('attack','a_h1',180,165,'雙修入門','物理 +5%、魔法 +5%',{phys:.05,magic:.05},['a_p1','a_m1'],'#da77f2'),
+    TN('attack','a_h2',180,110,'暴擊洞察','暴擊率 +5%、暴傷 +12%',{crit:5,critDmg:.12},['a_h1'],'#e599f7'),
+    TN('attack','a_hKey',180,45,'萬法歸一','物理 +10%、魔法 +10%、分裂 +1',{phys:.10,magic:.10,split:1},['a_h2'],'#ffe066'),
+    // 防禦：左物理、右魔法、中雙防
+    TN('defense','d_p1',70,200,'物理甲胄','物理防禦 +6%、護盾 +100',{physDef:.06,shield:100},['core'],'#74c0fc'),
+    TN('defense','d_p2',45,150,'盾牆','物理防禦 +6%、護盾 +10%',{physDef:.06,shieldPct:.10},['d_p1'],'#4dabf7'),
+    TN('defense','d_p3',70,100,'荊棘反甲','荊棘反傷 +8%、物理防禦 +4%',{thorns:.08,physDef:.04},['d_p2'],'#ffa94d'),
+    TN('defense','d_p4',115,55,'鋼鐵之軀','物理防禦 +8%、全減傷 +2%',{physDef:.08,dmgRed:.02},['d_p3'],'#ced4da'),
+    TN('defense','d_pKey',55,35,'物理壁壘','物理防禦 +12%、護盾 +15%',{physDef:.12,shieldPct:.15},['d_p4'],'#ffe066'),
+    TN('defense','d_m1',290,200,'魔法結界','魔法防禦 +6%、抗性 +6',{magicDef:.06,resist:6},['core'],'#9775fa'),
+    TN('defense','d_m2',315,150,'元素抗性','魔法防禦 +5%、抗性 +10',{magicDef:.05,resist:10},['d_m1'],'#63e6be'),
+    TN('defense','d_m3',290,100,'抗性突破','魔法防禦 +6%、抗性上限 +5',{magicDef:.06,resistCap:5},['d_m2'],'#38d9a9'),
+    TN('defense','d_m4',245,55,'結界回復','護盾每秒回復 +10、魔法防禦 +5%',{barrier:10,magicDef:.05},['d_m3'],'#91a7ff'),
+    TN('defense','d_mKey',305,35,'元素壁壘','魔法防禦 +12%、抗性 +12、上限 +5',{magicDef:.12,resist:12,resistCap:5},['d_m4'],'#ffe066'),
+    TN('defense','d_h1',180,165,'閃避步伐','閃避 +3%、護盾 +120',{evade:.03,shield:120},['d_p1','d_m1'],'#a5d8ff'),
+    TN('defense','d_h2',180,110,'雙防意志','物理防禦 +5%、魔法防禦 +5%、全減傷 +3%',{physDef:.05,magicDef:.05,dmgRed:.03},['d_h1'],'#e599f7'),
+    TN('defense','d_hKey',180,45,'不滅壁壘','物理 +8%、魔法 +8%、護盾 +15%',{physDef:.08,magicDef:.08,shieldPct:.15},['d_h2'],'#ffe066'),
+    // 血量
+    TN('hp','h1',180,205,'強健體魄','生命 +260',{hp:260},['core'],'#69db7c'),
+    TN('hp','h2',90,165,'生命擴張','生命 +10%',{hpPct:.10},['h1'],'#51cf66'),
+    TN('hp','h3',45,110,'再生之血','每秒回復 +8',{regen:8},['h2'],'#94d82d'),
+    TN('hp','h4',90,55,'擊殺汲取','擊殺回復生命 1%',{killHeal:.01},['h3'],'#b2f2bb'),
+    TN('hp','h5',270,165,'嗜血本能','吸血 +3%',{leech:3},['h1'],'#ff8787'),
+    TN('hp','h6',315,110,'藥水精通','藥水效果 +25%、攜帶 +1',{potion:25,potionCarry:1},['h5'],'#ffa8a8'),
+    TN('hp','h7',270,55,'瀕死守護','復活無敵 +1.5 秒、生命 +8%',{reviveGuard:1.5,hpPct:.08},['h6'],'#ffe066'),
+    TN('hp','h8',180,125,'巨人血脈','生命 +14%、法力 +80',{hpPct:.14,maxMp:80},['h2','h5'],'#8ce99a'),
+    TN('hp','hKey',180,40,'不死之心','生命 +18%、吸血 +4%、回復 +12',{hpPct:.18,leech:4,regen:12},['h8'],'#ffe066'),
+    // 通用（core 在此樹）
+    TN('general','g1',90,165,'疾風步','移速 +24、攻速 +4%',{spd:24,atkSpd:.04},['core'],'#ffd43b'),
+    TN('general','g2',45,110,'冷卻專精','冷卻 -6%',{cdr:.06},['g1'],'#74c0fc'),
+    TN('general','g3',90,55,'法力泉源','法力 +120、回魔 +8',{maxMp:120,mpRegen:8},['g2'],'#4dabf7'),
+    TN('general','g4',270,165,'尋寶直覺','掉寶率 +15%、拾取範圍 +30',{mf:15,pickup:30},['core'],'#ffe066'),
+    TN('general','g5',315,110,'經驗學者','經驗 +12%、金幣 +12%',{xpGain:12,goldFind:12},['g4'],'#fab005'),
+    TN('general','g6',270,55,'多重星火','分裂 +1、連鎖機率 +4%',{split:1,chainChance:.04},['g5'],'#da77f2'),
+    TN('general','g7',180,125,'全能行者','全傷害 +6%、移速 +16、暴擊 +3%',{dmgMult:.06,spd:16,crit:3},['g1','g4'],'#e599f7'),
+    TN('general','gKey',180,40,'諸天行者','全傷害 +10%、掉寶 +15%、經驗 +10%、冷卻 -5%',{dmgMult:.10,mf:15,xpGain:10,cdr:.05},['g7'],'#ffe066')
+  ];
+  let activeTalentTree='attack';
+  const TALENT_OLD_MAP={l1:'a_p1',l2:'a_h2',r1:'h1',r2:'d_p1',t1:'g6',b1:'h5',d1:'d_p1',d2:'d_p2',d3:'d_m2',d4:'d_m3',d5:'d_h1',d6:'d_p3',d7:'d_m4',d8:'d_h2',dKey:'d_hKey'};
+  function normalizeTalents(){ profile.talents=Array.isArray(profile.talents)?profile.talents:['core']; const mapped=[]; profile.talents.forEach(id=>{const nid=TALENT_OLD_MAP[id]||id; if(TALENT_NODES.some(n=>n.id===nid)&&!mapped.includes(nid))mapped.push(nid);}); if(!mapped.includes('core'))mapped.unshift('core'); profile.talents=mapped; profile.talentPts=Math.max(0,profile.talentPts||0); }
   const TOWN_NPCS = [
     { id:'shop',x:560,y:420,ico:'🧙',label:'道具商人',tab:'shop' },{ id:'gamble',x:940,y:380,ico:'🎲',label:'賭注商人',tab:'gamble' },
     { id:'black',x:1980,y:420,ico:'🌑',label:'黑市商人',tab:'gamble' },{ id:'cube',x:2050,y:920,ico:'🔷',label:'合成商人',tab:'cube' },
@@ -739,12 +859,38 @@
     const lv = Math.max(1, profile.level || 1);
     let dmg = 56 + (lv - 1) * 16, hp = 420 + (lv - 1) * 82, shield = 90 + (lv - 1) * 15;
     let crit = 6, leech = 0, chain = 2, split = 0, atkSpd = 1.0, spd = 250, dmgMult = 1.0, dmgRed = 0, manaMult = 1.0;
+    let physMult=1,magicMult=1,hpPct=0,shieldPct=0,physDef=0,magicDef=0; let maxMp=240,resist=0,resistCap=60,thorns=0,killHeal=0,killMana=0,barrier=0,regen=0,mpRegen=20,mf=0,goldFind=0,xpGain=0,pickup=58,potion=0,potionCd=0,cdr=0,evade=0,critDmgBonus=0,area=0,duration=0,execute=0,summonPow=0,chainChance=0,splitChance=0,reviveGuard=0,potionCarry=0;
     Object.values(profile.equipped).forEach(it => {
       if (!it) return;
       const em = 1 + (it.enhance || 0) * 0.12;
       dmg += Math.round((it.dmg||0) * em); hp += Math.round((it.hp||0) * em); shield += Math.round((it.shield||0) * em);
       crit += it.crit||0; leech += it.leech||0; chain += it.chain||0;
     });
+    const socketedAll=Object.values(profile.equipped).flatMap(it=>it?.socketed||[]);
+    const auraBest=socketedAll.filter(g=>g.gemCat==='aura').sort((a,b)=>(b.tier*(b.divine?1.5:1))-(a.tier*(a.divine?1.5:1)))[0];
+    socketedAll.forEach(g=>{ if(g.gemCat==='aura'&&g!==auraBest)return; const t=gemType(g.gemCat,g.gemType); if(!t)return;
+      const prof=Math.max(profile.gemProf?.[g.gemCat]?.lv||1,profile.gemProfType?.[g.gemCat+':'+t.id]?.lv||1);
+      const m=g.tier*(g.divine?1.5:1)*(1+(prof-1)*0.03), v=t.val*m;
+      switch(t.fx){
+        case 'dmg':dmg+=v;break;case 'hp':hp+=v;break;case 'shield':shield+=v;break;case 'maxMp':maxMp+=v;break;case 'crit':crit+=v;break;
+        case 'dmgMult':dmgMult+=v;break;case 'atkSpd':atkSpd+=v;break;case 'spd':spd+=v;break;case 'leech':leech+=v;break;case 'dmgRed':dmgRed+=v;break;
+        case 'dualStrDex':dmg+=6*m;atkSpd+=.01*m;break;case 'dualStrInt':dmg+=6*m;dmgMult+=.01*m;break;case 'dualDexInt':atkSpd+=.01*m;dmgMult+=.01*m;break;
+        case 'dualVitSpi':hp+=45*m;maxMp+=16*m;break;case 'dualAtkDef':dmg+=7*m;shield+=36*m;break;case 'dualLifeMana':hp+=60*m;maxMp+=22*m;break;
+        case 'skillKnight':dmgMult+=profile.classId==='knight'?v:v*.35;break;case 'skillArcher':dmgMult+=profile.classId==='archer'?v:v*.35;break;
+        case 'skillMage':dmgMult+=profile.classId==='mage'?v:v*.35;break;case 'skillPriest':dmgMult+=profile.classId==='priest'?v:v*.35;break;
+        case 'chainChance':chainChance+=v;break;case 'splitChance':splitChance+=v;break;case 'cdr':cdr+=v;break;case 'manaSave':manaMult*=Math.max(.7,1-v);break;
+        case 'area':area+=v;break;case 'duration':duration+=v;break;case 'execute':execute+=v;break;case 'regen':regen+=v;break;case 'mf':mf+=v;break;
+        case 'barrier':barrier+=v;dmgMult+=.008*m;break;case 'thorns':thorns+=v;break;case 'killHeal':killHeal+=v;break;case 'killMana':killMana+=v;break;
+        case 'critDmg':critDmgBonus+=v;break;case 'evade':evade+=v;break;case 'allAbility':atkSpd+=.014*m;spd+=4*m;critDmgBonus+=.03*m;evade+=.006*m;cdr+=.014*m;dmgMult+=.01*m;break;
+        case 'resist':resist+=v;break;case 'resistCap':resistCap+=v;break;
+        case 'pickup':pickup+=v;break;case 'goldFind':goldFind+=v;break;case 'xpGain':xpGain+=v;break;case 'potion':potion+=v;break;case 'potionCd':potionCd+=v;break;
+        case 'mpRegen':mpRegen+=v;break;case 'potionCarry':potionCarry+=Math.floor(m);break;case 'reviveGuard':reviveGuard+=v;break;
+        case 'summon':summonPow+=v;break;
+        case 'auraPower':dmgMult+=v;break;case 'auraGuard':dmgRed+=v;shield+=30*m;break;case 'auraWind':spd+=18*m;atkSpd+=.012*m;break;
+        case 'auraLeech':leech+=v;break;case 'auraElement':dmgMult+=v;break;case 'auraLuck':mf+=v;goldFind+=v;break;case 'auraHoly':dmgMult+=v;regen+=1.5*m;break;
+        case 'memoryBattle':dmgMult+=v;break;case 'memoryElement':dmgMult+=v;break;case 'memoryWorld':xpGain+=2*m;mf+=2*m;break;
+      } });
+    mf=Math.min(120,mf);goldFind=Math.min(80,goldFind);xpGain=Math.min(50,xpGain);pickup=Math.min(180,pickup);potion=Math.min(100,potion);cdr=Math.min(.35,cdr);evade=Math.min(.35,evade);resist=Math.min(resistCap,resist);
     if (profile.classId === 'knight') {
       if (profile.stance === '2h') dmgMult += 0.22; else { shield += 600; dmgRed = 0.30; atkSpd += 0.18; }
     } else if (profile.classId === 'archer') { spd += 52; crit += 15; split += 1; atkSpd += 0.15; }
@@ -764,18 +910,27 @@
       if (gd.id==='crit') crit += 6 + g.lv * 4;
       if (gd.id==='split') split += 1 + Math.floor((g.lv-1)/3);
     });
+    normalizeTalents();
     const ts = new Set(profile.talents);
-    if (ts.has('core')) dmgMult += 0.12;
-    if (ts.has('l1')) dmgMult += 0.18;
-    if (ts.has('r1')) hp += 420;
-    if (ts.has('r2')) shield += 320;
-    if (ts.has('t1')) split += 1;
-    if (ts.has('b1')) leech += 4;
-    const rawDmg = Math.max(10, Math.round(dmg * dmgMult));
+    TALENT_NODES.forEach(n=>{ if(!ts.has(n.id))return; const f=n.fx||{};
+      if(f.phys)physMult+=f.phys; if(f.magic)magicMult+=f.magic; if(f.dmgMult)dmgMult+=f.dmgMult;
+      if(f.hp)hp+=f.hp; if(f.hpPct)hpPct+=f.hpPct; if(f.shield)shield+=f.shield; if(f.shieldPct)shieldPct+=f.shieldPct;
+      if(f.crit)crit+=f.crit; if(f.critDmg)critDmgBonus+=f.critDmg; if(f.atkSpd)atkSpd+=f.atkSpd; if(f.spd)spd+=f.spd;
+      if(f.chain)chain+=f.chain; if(f.split)split+=f.split; if(f.chainChance)chainChance+=f.chainChance; if(f.area)area+=f.area;
+      if(f.execute)execute+=f.execute; if(f.cdr)cdr+=f.cdr; if(f.dmgRed)dmgRed+=f.dmgRed; if(f.physDef)physDef+=f.physDef; if(f.magicDef)magicDef+=f.magicDef; if(f.resist)resist+=f.resist;
+      if(f.resistCap)resistCap+=f.resistCap; if(f.evade)evade+=f.evade; if(f.thorns)thorns+=f.thorns; if(f.barrier)barrier+=f.barrier;
+      if(f.regen)regen+=f.regen; if(f.killHeal)killHeal+=f.killHeal; if(f.leech)leech+=f.leech; if(f.potion)potion+=f.potion;
+      if(f.potionCarry)potionCarry+=f.potionCarry; if(f.reviveGuard)reviveGuard+=f.reviveGuard; if(f.maxMp)maxMp+=f.maxMp;
+      if(f.mpRegen)mpRegen+=f.mpRegen; if(f.mf)mf+=f.mf; if(f.pickup)pickup+=f.pickup; if(f.xpGain)xpGain+=f.xpGain; if(f.goldFind)goldFind+=f.goldFind;
+    });
+    hp*=1+hpPct; shield*=1+shieldPct;
+    mf=Math.min(120,mf);goldFind=Math.min(80,goldFind);xpGain=Math.min(50,xpGain);cdr=Math.min(.35,cdr);evade=Math.min(.35,evade);dmgRed=Math.min(.65,dmgRed);physDef=Math.min(.60,physDef);magicDef=Math.min(.60,magicDef);resist=Math.min(resistCap,resist);
+    const dmgType=(profile.classId==='mage'||profile.classId==='priest')?'magic':'phys';
+    const rawDmg = Math.max(10, Math.round(dmg * dmgMult * (dmgType==='magic'?magicMult:physMult)));
     const maxHp = Math.max(100, Math.round(hp));
     const maxShield = Math.max(0, Math.round(shield));
-    const power = Math.round(rawDmg * 1.3 + maxHp * 0.18 + maxShield * 0.22);
-    return { rawDmg, maxHp, maxShield, critC: Math.min(0.95, (crit)/100), critPct: Math.round(Math.min(95, crit)), critMult: ts.has('l2') ? 2.1 : 1.75, leech, chain, split, atkSpd, spd, dmgRed, manaMult, power };
+    const power = Math.round(rawDmg * 1.3 + maxHp * 0.18 + maxShield * 0.22 + resist*8 + summonPow*900 + mf*2);
+    return { rawDmg, maxHp, maxShield, critC: Math.min(0.95, (crit)/100), critPct: Math.round(Math.min(95, crit)), critMult: 1.75+critDmgBonus, maxMp:Math.round(maxMp),resist,resistCap,thorns,killHeal,killMana,barrier,regen,mpRegen,mf,goldFind,xpGain,pickup,potion,potionCd,cdr,evade,area,duration,execute,summonPow,chainChance,splitChance,reviveGuard,potionCarry, leech, chain, split, atkSpd, spd, dmgRed, manaMult, power, physMult, magicMult, dmgType, physDef, magicDef };
   }
 
   // 經驗曲線：多項式需求（與怪物線性經驗匹配，殺怪數/級緩慢上升）；低等怪衰減、越級封頂懲罰
@@ -819,7 +974,7 @@
       level: 1, xp: 0, xpNext: 151, diff: 'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map: 'citadel',
       gold: 600, souls: 4, shards: 6, talentPts: 1,
       equipped: { weapon:makeItem('weapon',0,1), offhand:makeItem('offhand',0,1), helm:makeItem('helm',0,1), armor:makeItem('armor',0,1), gloves:makeItem('gloves',0,1), belt:makeItem('belt',0,1), boots:makeItem('boots',0,1), amulet:makeItem('amulet',1,1), ring1:makeItem('ring1',1,1), ring2:makeItem('ring2',0,1), earring1:makeItem('earring1',0,1), earring2:makeItem('earring2',0,1) }, stage:1, stageLv:1, unlockedStage:1, clearedStages:[], worldline:{}, towerBest:{},
-      bag: [makeItem('weapon',2,1), makeItem('armor',1,1)], stash: [],
+      bag: [makeItem('weapon',2,1), makeItem('armor',1,1), makeGem('attr',1,3), makeGem('support',1,2)], stash: [], gemProf:{}, gemProfType:{}, gemCodex:{}, bagFilter:'all', saveVer:4,
       gems: { chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
       talents: ['core']
     };
@@ -956,7 +1111,7 @@
     if (!e || e.hp<=0) return;
     const adaptRed = e.adaptEl===CLASSES[profile.classId].element ? 1-(e.adaptLv||0)*0.04 : 1;
     const red = adaptRed * (e.buffTimer > 0 && (e.buffName.includes('盾') || e.buffName.includes('壁壘') || e.buffName.includes('恩賜')) ? 0.72 : 1);
-    const over=Math.max(0,(profile.stageLv||1)-profile.level); const overF=Math.pow(0.93,over)*(player.buffT>0?1.25:1); const final = Math.max(1, Math.round(amt * red * overF));
+    const over=Math.max(0,(profile.stageLv||1)-profile.level); const overF=Math.pow(0.93,over)*(player.buffT>0?1.25:1); const _gs=getStats(); const execF=e.hp<e.maxHp*.25?1+_gs.execute:1; const final = Math.max(1, Math.round(amt * red * overF * execF));
     e.hp -= final; e.flash = 0.12; spawnSparks(e.x,e.y-36,crit?'#ffe25c':'#ffb36b',crit?12:6); if(crit||e.rank==='zoneBoss'||e.rank==='majorBoss'){zoomPunch=Math.max(zoomPunch,crit?0.022:0.012); decals.push({x:e.x,y:e.y+4,r:crit?54:78,col:'rgba(255,120,60,',life:6,max:6});}
     texts.push({ x:e.x+(Math.random()-0.5)*22, y:e.y-e.sz*0.58, vy:-52, txt:crit?`暴 ${final}`:`${final}`, col:crit?'#ffe25c':'#fff', sz:crit?19:14, life:0.78, max:0.78 });
     const s = getStats();
@@ -965,7 +1120,7 @@
   }
 
   function onKill(e) {
-    const xpGain = Math.max(1, Math.round(e.xp * xpLevelFactor((e.monLv||profile.stageLv||1) - profile.level)));
+    const _st=getStats(); const xpGain = Math.max(1, Math.round(e.xp * xpLevelFactor((e.monLv||profile.stageLv||1) - profile.level) * (1+_st.xpGain/100))); if(_st.killHeal)player.hp=Math.min(_st.maxHp,player.hp+_st.maxHp*_st.killHeal); if(_st.killMana)player.mp=Math.min(_st.maxMp,player.mp+_st.killMana);
     profile.xp += xpGain;
     texts.push({ x:e.x+18, y:e.y-e.sz*0.58, vy:-38, txt:`+${xpGain} 經驗`, col:'#9ce3ff', sz:11, life:0.7, max:0.7 });
     while (profile.level < 100 && profile.xp >= profile.xpNext) {
@@ -973,7 +1128,7 @@
       profile.talentPts++; toast(`✦ 升級至 Lv.${profile.level}！天賦點 +1`, '#ffe25c');
       if(!profile.inTower && profile.level >= (profile.stageLv||1) + 4) setTimeout(()=>toast('此區怪物等級太低、經驗大幅衰減，建議往下一區推進','#9ce3ff'),600);
     }
-    loots.push({ x:e.x, y:e.y, gold: Math.round(25 * (e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1)), bob:0 });
+    loots.push({ x:e.x, y:e.y, gold: Math.round(25 * (e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1) * (1+_st.goldFind/100)), bob:0 });
     const dropChance = e.rank==='zoneBoss'||e.rank==='majorBoss'||e.rank==='miniBoss' ? 1.0 : e.rank==='elite'?0.85:0.32;
     if (!profile.inTower && Math.random() < dropChance) {
       const minR = e.rank==='majorBoss'?5 : e.rank==='zoneBoss'?4 : e.rank==='miniBoss'?3 : e.rank==='elite'?2 : 0; // rollRarity 依難度閘門封頂
@@ -991,18 +1146,23 @@
       if(!profile.clearedStages.includes(profile.stage))profile.clearedStages.push(profile.stage);
       if(profile.stage<100 && profile.unlockedStage<profile.stage+1){ profile.unlockedStage=profile.stage+1;
         toast(`🔓 解鎖下一層 Lv.${profile.stage+1}（第${Math.ceil((profile.stage+1)/5)}區 ${['I','II','III','IV','V'][profile.stage%5]}）`,'#9ce3ff'); } }
+    const gemChance=profile.inTower?0.16:['zoneBoss','majorBoss'].includes(e.rank)?1:e.rank==='miniBoss'?0.72:e.rank==='elite'?0.48:e.rank==='mage'?0.24:e.rank==='brute'?0.18:0.11;
+    if(Math.random()<gemChance){ const gem=rollGemDrop(e.rank); loots.push({x:e.x+30,y:e.y+12,gem,bob:1.6}); }
+    Object.values(profile.equipped).flatMap(it=>it?.socketed||[]).forEach(g=>gainGemProf(g.gemCat,['zoneBoss','majorBoss'].includes(e.rank)?5:1,g.gemType));
     saveNow();
   }
 
+  function chainBonus(){ const t=nearest(player.x,player.y,520); if(t){bolts.push({x1:player.x,y1:player.y-40,x2:t.x,y2:t.y-36,col:'#9ce3ff',life:.2,max:.2});dmgEnemy(t,Math.round(getStats().rawDmg*.55),false);} }
   function castAtk() {
     if (state !== 'playing' || player.atkCd > 0) return;
     const s = getStats(), cid = profile.classId;
-    player.atkCd = Math.max(0.16, 0.34 / s.atkSpd);
+    player.atkCd = Math.max(0.12, 0.34 / s.atkSpd * (1-s.cdr));
     player.atkAnim = 0.26; player.atkMax = 0.26; player.swingDir = -(player.swingDir || 1);
     player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse();
     const t = nearest(player.x, player.y, 580);
     if (t) { player.angle = Math.atan2(t.y - player.y, t.x - player.x); player.right = Math.cos(player.angle) >= 0; }
     const crit = Math.random() < s.critC;
+    if(s.summonPow&&t)dmgEnemy(t,Math.max(1,Math.round(s.rawDmg*s.summonPow)),false); if(Math.random()<s.chainChance)chainBonus(); if(Math.random()<s.splitChance&&cid!=='archer'&&t)dmgEnemy(t,Math.max(1,Math.round(s.rawDmg*.45)),crit);
     if (cid === 'archer') {
       const n = 1 + s.split;
       for (let i=0;i<n;i++) {
@@ -1080,7 +1240,7 @@
     const s = getStats(), m = getMap(profile.map);
     player.atkCd = Math.max(0, player.atkCd - dt); player.atkAnim = Math.max(0, (player.atkAnim || 0) - dt); player.dashCd = Math.max(0, player.dashCd - dt);
     player.shCd = Math.max(0, player.shCd - dt); player.ultCd = Math.max(0, player.ultCd - dt);
-    player.inv = Math.max(0, player.inv - dt); player.mp = Math.min(player.maxMp, player.mp + 20 * dt);
+    player.inv = Math.max(0, player.inv - dt); player.maxMp=s.maxMp; player.mp = Math.min(player.maxMp, player.mp + s.mpRegen * dt); if(s.regen)player.hp=Math.min(s.maxHp,player.hp+s.regen*dt); if(s.barrier)player.sh=Math.min(s.maxShield,player.sh+s.barrier*dt);
 
     if (player.whirlT > 0) {
       player.whirlT -= dt; player.whirlA += dt * 24; player.whirlTick += dt;
@@ -1143,7 +1303,7 @@
       if (d > e.r + 32) { e.x += (dx/d)*effSpd*dt; e.y += (dy/d)*effSpd*0.85*dt; e.phase += dt*7; }
       else if (e.atkCd<=0 && player.inv<=0) {
         e.atkCd = 1.15;
-        let inc = Math.round(e.dmg * (e.buffTimer>0?1.2:1.0) * (1 - s.dmgRed) * (1+Math.max(0,(profile.stageLv||1)-profile.level)*0.09));
+        if(Math.random()<s.evade){texts.push({x:player.x,y:player.y-74,vy:-45,txt:'閃避',col:'#9ce3ff',sz:13,life:.6,max:.6});e.atkCd=1.15;continue;} const typedDef=e.rank==='mage'?s.magicDef:(e.rank==='zoneBoss'||e.rank==='majorBoss')?(s.physDef+s.magicDef)/2:s.physDef; let inc = Math.round(e.dmg * (e.buffTimer>0?1.2:1.0) * (1 - s.dmgRed) * (1-typedDef) * (1-s.resist/100) * (1+Math.max(0,(profile.stageLv||1)-profile.level)*0.09)); if(s.thorns)dmgEnemy(e,Math.max(1,Math.round(inc*s.thorns)),false);
         if (player.sh > 0) { const ab = Math.min(player.sh, inc); player.sh -= ab; inc -= ab; }
         if (inc > 0) {
           player.hp = Math.max(0, player.hp - inc);
@@ -1160,8 +1320,9 @@
     }
     for (let i=loots.length-1; i>=0; i--) {
       const l = loots[i]; l.bob += dt*3.5;
-      if (Math.hypot(l.x-player.x, l.y-player.y) < 58) {
-        if (l.item) { if (profile.bag.length < 20) { profile.bag.push(l.item); toast(`獲得 ${getRar(l.item.rarity).name}裝・${l.item.name}`, getRar(l.item.rarity).color); } else { profile.gold += getRar(l.item.rarity).sell; toast('背包已滿，自動出售換金幣'); } }
+      if (Math.hypot(l.x-player.x, l.y-player.y) < s.pickup) {
+        if (l.gem) { if (addToBag(l.gem)) toast(`獲得 ${gemCat(l.gem.gemCat).ico} ${l.gem.name} T${l.gem.tier}`, gemCat(l.gem.gemCat).color); else { profile.gold+=120; toast('背包已滿，寶石自動出售換金幣'); } }
+        else if (l.item) { if (profile.bag.length < BAG_CAP) { profile.bag.push(l.item); toast(`獲得 ${getRar(l.item.rarity).name}裝・${l.item.name}`, getRar(l.item.rarity).color); } else { profile.gold += getRar(l.item.rarity).sell; toast('背包已滿，自動出售換金幣'); } }
         else if (l.gold) { profile.gold += l.gold; texts.push({ x:l.x, y:l.y-10, vy:-38, txt:`+${l.gold} 金`, col:'#ffe066', sz:12, life:0.65, max:0.65 }); }
         else if (l.soul) { profile.souls += l.soul; toast(`+${l.soul} 靈魂石`, '#74c0fc'); }
         Snd.loot(); loots.splice(i,1); saveNow();
@@ -1492,13 +1653,17 @@
       <div class="stat-row"><span>生命吸取</span><b>${s.leech.toFixed(1)}%</b></div>
       <div class="stat-row"><span>減傷</span><b>${Math.round(s.dmgRed*100)}%</b></div>`;
 
+    const bf=document.getElementById('bagFilters'); if(bf){ bf.innerHTML=''; [['all','全部'],['equip','裝備'],['gem','寶石'],...GEM_CATS.map(c=>[c.id,c.name.replace('寶石','')])].forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.className='btn-dark';b.textContent=label;b.style.opacity=(profile.bagFilter||'all')===id?'1':'.55';b.onclick=()=>{profile.bagFilter=id;selectedBagIdx=-1;saveNow();renderTri();};bf.appendChild(b);}); }
+    const visible=profile.bag.map((it,i)=>({it,i})).filter(({it})=>(profile.bagFilter||'all')==='all'||(profile.bagFilter==='equip'&&it.kind!=='gem')||(profile.bagFilter==='gem'&&it.kind==='gem')||it.gemCat===profile.bagFilter);
     const bg = document.getElementById('bagGrid'); bg.innerHTML = '';
-    for (let i=0;i<20;i++) {
-      const it = profile.bag[i], el = document.createElement('div');
+    for (let vi=0;vi<BAG_CAP;vi++) {
+      const rec=visible[vi], it=rec?.it, i=rec?.i, el = document.createElement('div');
       el.className = 'bag-slot' + (i===selectedBagIdx?' sel':'');
       if (it) {
-        const rc = getRar(it.rarity).color; el.style.borderColor = rc;
-        el.innerHTML = `<span class="slot-tier">T${it.tier}</span><span class="slot-ico">${SLOTS[it.slot].ico}</span><span style="color:${rc};font-size:8.5px;">${getRar(it.rarity).name}裝</span>`;
+        if(it.kind==='gem'){ const c=gemCat(it.gemCat); el.style.borderColor=c.color; el.title=`${c.name} T${it.tier} ×${it.count}｜${c.desc}`;
+          el.innerHTML=`<span class="slot-tier">T${it.tier}</span><span class="slot-ico">${c.ico}</span><span style="color:${c.color};font-size:8px;">${it.name.replace('寶石','')}×${it.count}</span>`;
+        } else { const rc = getRar(it.rarity).color; el.style.borderColor = rc;
+          el.innerHTML = `<span class="slot-tier">T${it.tier}</span><span class="slot-ico">${SLOTS[it.slot].ico}</span><span style="color:${rc};font-size:8.5px;">${getRar(it.rarity).name}裝</span>`; }
         el.addEventListener('click', () => { selectedBagIdx = i; renderTri(); });
       }
       bg.appendChild(el);
@@ -1506,11 +1671,20 @@
 
     const cmp = document.getElementById('cmpBox');
     const sel = profile.bag[selectedBagIdx];
-    if (sel) {
+    if (sel && sel.kind==='gem') {
+      const c=gemCat(sel.gemCat), gt=gemType(sel.gemCat,sel.gemType), prof=profile.gemProfType?.[sel.gemCat+':'+sel.gemType]||{lv:1,xp:0};
+      cmp.innerHTML=`<div style="color:${c.color};font-weight:900;">${c.ico} ${sel.name} T${sel.tier} ×${sel.count}</div><div>${c.name}・效果 ${gt.fx} ${gt.val}/階（鑲嵌後依階級/熟練/神聖倍率生效）</div><div>種類熟練 Lv.${prof.lv}（${prof.xp}/${prof.lv*30}）・三合一需同種類同階×3${sel.gemCat==='aura'?'・光環不疊，只取最強一顆':''}</div>
+        <div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;"><button type="button" class="btn-dark" id="actSynth">三合一合成</button><button type="button" class="btn-dark" id="actSocketW">鑲武器</button><button type="button" class="btn-dark" id="actSocketA">鑲胸甲</button><button type="button" class="btn-dark" id="actDivine">神聖鑲嵌武器</button><button type="button" class="btn-dark" id="actGemStash">存倉庫</button></div>`;
+      cmp.querySelector('#actSynth').onclick=()=>synthesizeGem(sel.gemCat,sel.tier,sel.gemType);
+      cmp.querySelector('#actSocketW').onclick=()=>sel.gemCat==='drill'?useDrill('weapon',sel.gemType):socketGem(sel.gemCat,sel.tier,'weapon',false,sel.gemType);
+      cmp.querySelector('#actSocketA').onclick=()=>sel.gemCat==='drill'?useDrill('armor',sel.gemType):socketGem(sel.gemCat,sel.tier,'armor',false,sel.gemType);
+      cmp.querySelector('#actDivine').onclick=()=>socketGem(sel.gemCat,sel.tier,'weapon',true,sel.gemType);
+      cmp.querySelector('#actGemStash').onclick=()=>{profile.stash=normalizeStacks([...profile.stash,sel]);profile.bag.splice(selectedBagIdx,1);selectedBagIdx=-1;saveNow();renderTri();};
+    } else if (sel) {
       const cur = profile.equipped[sel.slot], rc = getRar(sel.rarity);
       const diffLine = (lbl, a, b) => { const d = (a||0)-(b||0); return d===0?'':`<div>${lbl} ${a} <span class="${d>0?'up':'dn'}">(${d>0?'+↑':'↓'}${d})</span></div>`; };
       cmp.innerHTML = `<div style="color:${rc.color};font-weight:900;">[${rc.name}・${rc.label}] T${sel.tier} ${sel.name}</div>
-        ${diffLine('攻擊', sel.dmg, cur?.dmg)}${diffLine('生命', sel.hp, cur?.hp)}${diffLine('護盾', sel.shield, cur?.shield)}${diffLine('暴擊%', sel.crit, cur?.crit)}${diffLine('吸血%', sel.leech, cur?.leech)}
+        <div>鑲嵌孔 ${(sel.socketed||[]).length}/${sel.sockets||0}${(sel.socketed||[]).map(g=>`・${gemType(g.gemCat,g.gemType).name}T${g.tier}${g.divine?'✨':''}`).join('')}</div>${diffLine('攻擊', sel.dmg, cur?.dmg)}${diffLine('生命', sel.hp, cur?.hp)}${diffLine('護盾', sel.shield, cur?.shield)}${diffLine('暴擊%', sel.crit, cur?.crit)}${diffLine('吸血%', sel.leech, cur?.leech)}
         <div style="display:flex;gap:5px;margin-top:6px;">
           <button type="button" class="btn-dark" id="actEquip">裝備</button>
           <button type="button" class="btn-dark" id="actToStash">存倉庫</button>
@@ -1526,20 +1700,22 @@
     if (npcTab==='shop') {
       nb.innerHTML = `<button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（80 金幣）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（220 金幣）</button>`;
       nb.querySelector('#nPot').onclick = () => { if (profile.gold<80) return toast('金幣不足'); profile.gold-=80; player.hpPot=5; player.mpPot=5; Snd.loot(); saveNow(); renderTri(); toast('藥水已補滿！'); };
-      nb.querySelector('#nBuyW').onclick = () => { if (profile.gold<220||profile.bag.length>=20) return toast('金幣不足或背包已滿'); profile.gold-=220; profile.bag.push(makeItem(null,1)); Snd.loot(); saveNow(); renderTri(); };
+      nb.querySelector('#nBuyW').onclick = () => { if (profile.gold<220||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包已滿'); profile.gold-=220; profile.bag.push(makeItem(null,1)); Snd.loot(); saveNow(); renderTri(); };
     } else if (npcTab==='gamble') {
       nb.innerHTML = `<button type="button" class="btn-dark full" id="nGamG">🎲 黃裝賭注（320 金幣，保底藍以上）</button><button type="button" class="btn-dark full" style="border-color:#ff7a29;color:#ffbf91;" id="nGamO">🔥 傳說賭注（4 靈魂石，保底紫，困難以上出橘傳說）</button>`;
-      nb.querySelector('#nGamG').onclick = () => { if (profile.gold<320||profile.bag.length>=20) return toast('金幣不足或背包滿'); profile.gold-=320; const it=makeItem(null,2); profile.bag.push(it); Snd.loot(); toast(`賭出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
-      nb.querySelector('#nGamO').onclick = () => { if (profile.souls<4||profile.bag.length>=20) return toast('靈魂石不足或背包滿'); profile.souls-=4; const it=makeItem(null,4); profile.bag.push(it); Snd.loot(); toast(`開出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
+      nb.querySelector('#nGamG').onclick = () => { if (profile.gold<320||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包滿'); profile.gold-=320; const it=makeItem(null,2); profile.bag.push(it); Snd.loot(); toast(`賭出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
+      nb.querySelector('#nGamO').onclick = () => { if (profile.souls<4||profile.bag.length>=BAG_CAP) return toast('靈魂石不足或背包滿'); profile.souls-=4; const it=makeItem(null,4); profile.bag.push(it); Snd.loot(); toast(`開出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
     } else if (npcTab==='cube') {
       nb.innerHTML = `<div style="color:var(--dim)">合成方塊：消耗 <strong>3 件同稀有度以上雜裝</strong> → 隨機熔煉出 1 件高階 <strong>橘傳說</strong>（金神話只能融合，不直掉）（或花費 300 金幣＋2 靈魂石）。</div><button type="button" class="btn-dark full" id="nCube">🔷 執行方塊合成（300 金＋2 靈魂石）</button>`;
-      nb.querySelector('#nCube').onclick = () => { if (profile.gold<300||profile.souls<2||profile.bag.length>=20) return toast('材料不足或背包滿'); profile.gold-=300; profile.souls-=2; const it=makeItem(null,5); profile.bag.push(it); Snd.shield(); toast(`合成出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
+      nb.querySelector('#nCube').onclick = () => { if (profile.gold<300||profile.souls<2||profile.bag.length>=BAG_CAP) return toast('材料不足或背包滿'); profile.gold-=300; profile.souls-=2; const it=makeItem(null,5); profile.bag.push(it); Snd.shield(); toast(`合成出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
+      const fuse=document.createElement('button');fuse.type='button';fuse.className='btn-dark full';fuse.textContent='💠 灌注融合：黃裝+橘傳說+灌注核心 → 金神話';nb.appendChild(fuse);
+      fuse.onclick=()=>{const yi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.rarity==='yellow'),oi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.rarity==='orange');if(yi<0||oi<0||gemCount('core',1)<1)return toast('需要背包黃裝×1、橘傳說×1、灌注核心×1','#ff8787');const base=profile.bag[yi];[yi,oi].sort((a,b)=>b-a).forEach(i=>profile.bag.splice(i,1));consumeGem('core',1,1);base.rarity='gold';base.name='神話・'+base.name;base.dmg=Math.round((base.dmg||0)*1.45);base.hp=Math.round((base.hp||0)*1.45);base.shield=Math.round((base.shield||0)*1.45);base.sockets=3;profile.bag.push(base);gainGemProf('core',20);Snd.shield();toast('💠 灌注融合成功：金神話誕生！','#ffd042');saveNow();renderTri();};
     } else if (npcTab==='stash') {
       if (!profile.stash.length) nb.innerHTML = '<div style="color:var(--dim)">個人倉庫目前是空的，可從右側背包點「存倉庫」。</div>';
       profile.stash.forEach((it, idx) => {
         const r = document.createElement('div'); r.className = 'wp-item';
-        r.innerHTML = `<span style="color:${getRar(it.rarity).color};font-weight:700;">${SLOTS[it.slot].ico} [${getRar(it.rarity).name}] T${it.tier} ${it.name}</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`;
-        r.querySelector('[data-tk]').onclick = () => { if (profile.bag.length>=20) return toast('背包已滿'); profile.bag.push(profile.stash.splice(idx,1)[0]); saveNow(); renderTri(); };
+        r.innerHTML = it.kind==='gem'?`<span style="color:${gemCat(it.gemCat).color};font-weight:700;">${gemCat(it.gemCat).ico} ${it.name} T${it.tier} ×${it.count}</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`:`<span style="color:${getRar(it.rarity).color};font-weight:700;">${SLOTS[it.slot].ico} [${getRar(it.rarity).name}] T${it.tier} ${it.name}</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`;
+        r.querySelector('[data-tk]').onclick = () => { const it=profile.stash[idx]; if(!addToBag(it)) return toast('背包已滿'); profile.stash.splice(idx,1); saveNow(); renderTri(); };
         nb.appendChild(r);
       });
     } else {
@@ -1551,7 +1727,7 @@
 
   function renderPoe() {
     const s = getStats(); document.getElementById('uiManaMult').textContent = `魔耗 ${s.manaMult.toFixed(2)}x`;
-    const gb = document.getElementById('gemBox'); gb.innerHTML = '';
+    const gb = document.getElementById('gemBox'); gb.parentElement.style.overflowY='auto'; gb.parentElement.style.maxHeight='72vh';gb.parentElement.scrollTop=0; gb.innerHTML = '';
     GEM_DEFS.forEach(gd => {
       const st = profile.gems[gd.id], r = document.createElement('div'); r.className = 'gem-row';
       r.innerHTML = `<div style="display:flex;align-items:center;gap:6px;"><span class="gem-dot" style="background:${gd.color};box-shadow:0 0 8px ${gd.color}"></span><div><b>${gd.name} Lv.${st.lv}</b><div style="font-size:9.5px;color:var(--dim)">${gd.desc}${st.lv}</div></div></div>
@@ -1560,27 +1736,47 @@
       r.querySelector('[data-up]').onclick = () => { if (profile.gold<150) return toast('金幣不足 150'); profile.gold-=150; st.lv++; saveNow(); renderPoe(); toast(`${gd.name} 升至 Lv.${st.lv}`); };
       gb.appendChild(r);
     });
+    let invBox=document.getElementById('gemInvBox'); if(!invBox){invBox=document.createElement('div');invBox.id='gemInvBox';invBox.style.cssText='color:#f5ead2;flex:none;margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto;';gb.before(invBox);}
+    ensureProfile();
+    const discovered=GEM_TYPE_LIST.filter(t=>profile.gemCodex?.[t.cat+':'+t.id]?.seen>0||profile.gemCodex?.[t.cat+':'+t.id]?.maxTier>0).length;
+    invBox.innerHTML=`<b>寶石圖鑑 ${discovered}/${GEM_TYPE_LIST.length} 種・12類掉落表・熟練</b><div style="font-size:10px;color:var(--dim)">屬性16（含6雙融合）・技能16（四職業各4）・輔助16・附魔10（結界6+荊棘/護盾/擊殺回血/回魔）・能力7（含全能力）・抗性11（9抗+全抗+上限）・功能13封頂・召喚6・光環7不疊・記憶4・灌注3・打洞3。權重先抽類別再抽種類；灌注核心地獄以上區王、打洞器困難以上精英。</div>`
+      +GEM_CATS.map(c=>{const types=GEM_TYPES[c.id];const found=types.filter(t=>profile.gemCodex?.[c.id+':'+t.id]?.maxTier>0).length;const stacks=profile.bag.filter(x=>x.kind==='gem'&&x.gemCat===c.id);const total=stacks.reduce((a,x)=>a+x.count,0);const prof=profile.gemProf[c.id]||{lv:1,xp:0};
+      return `<div class="gem-row"><div><span style="color:${c.color};font-weight:900">${c.ico} ${c.name}</span> <span style="color:var(--dim)">圖鑑${found}/${types.length}・類權重${c.w}・持有${total}・熟練Lv.${prof.lv}</span><div style="font-size:9.5px;color:var(--dim)">${types.map(t=>{const e=profile.gemCodex?.[c.id+':'+t.id];const tp=profile.gemProfType?.[c.id+':'+t.id];return e?.maxTier?`${t.name}★T${e.maxTier}${tp?'熟'+tp.lv:''}`:`？${t.name}`;}).join('｜')}</div>${stacks.length?`<div style="font-size:9.5px;color:#ffe394">背包：${stacks.map(x=>x.name+' T'+x.tier+'×'+x.count).join('、')}</div>`:''}</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end">${stacks.map(x=>`<button type="button" class="btn-dark" data-synth="${c.id}:${x.tier}:${x.gemType}">T${x.tier}三合一</button><button type="button" class="btn-dark" data-sock="${c.id}:${x.tier}:${x.gemType}">${c.id==='drill'?'武器打洞':'鑲武器'}</button>`).join('')}</div></div>`;}).join('')
+      +`<div style="font-size:10.5px;color:var(--dim)">裝備鑲嵌：${['weapon','armor','helm'].map(sl=>{const e=profile.equipped[sl];return e?`${SLOTS[sl].name} ${(e.socketed||[]).length}/${e.sockets||0}孔${(e.socketed||[]).map(g=>'・'+gemType(g.gemCat,g.gemType).name+'T'+g.tier).join('')}`:`${SLOTS[sl].name}未裝備`;}).join('｜')}｜光環只取最強一顆，其餘不疊加。</div>`;
+    invBox.querySelectorAll('[data-synth]').forEach(b=>b.onclick=()=>{const [c,t,ty]=b.dataset.synth.split(':');synthesizeGem(c,+t,ty);});
+    invBox.querySelectorAll('[data-sock]').forEach(b=>b.onclick=()=>{const [c,t,ty]=b.dataset.sock.split(':');c==='drill'?useDrill('weapon',ty):socketGem(c,+t,'weapon',false,ty);});
     let subBox = document.getElementById('subClassBox');
-    if (!subBox) { subBox = document.createElement('div'); subBox.id='subClassBox'; subBox.style.cssText='margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;'; gb.after(subBox); }
+    if (!subBox) { subBox = document.createElement('div'); subBox.id='subClassBox'; subBox.style.cssText='margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;'; (document.getElementById('gemInvBox')||gb).after(subBox); }
     ensureProfile();
     if (profile.level < 35) subBox.innerHTML = `<b>主副職業</b><div style="font-size:11px;color:var(--dim)">Lv.35 開放副職業（目前 Lv.${profile.level}），12 組合：主職全技能＋副職弱化核心。</div>`;
     else subBox.innerHTML = `<b>主副職業：${CLASSES[profile.classId].name}${profile.subClass?' / '+CLASSES[profile.subClass].name+'（'+SUB_COMBOS[profile.classId][profile.subClass]+'）':''}</b><div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">` + Object.keys(CLASSES).filter(c=>c!==profile.classId).map(c=>`<button type="button" class="btn-dark" data-sub="${c}">副${CLASSES[c].name}・${SUB_COMBOS[profile.classId][c]}</button>`).join('') + `</div>`;
     subBox.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{ profile.subClass=b.dataset.sub; saveNow(); renderPoe(); updateHud(); toast('副職業：'+CLASSES[profile.subClass].name+'（'+SUB_COMBOS[profile.classId][profile.subClass]+'）'); });
+    normalizeTalents();
     document.getElementById('uiTalentPts').textContent = `可用點數: ${profile.talentPts}`;
-    const svg = document.getElementById('talentSvg'), ts = new Set(profile.talents);
+    const ts = new Set(profile.talents);
+    const tabs=document.getElementById('talentTabs');
+    tabs.innerHTML=TALENT_TREES.map(t=>{const total=TALENT_NODES.filter(n=>n.tree===t.id).length;const got=TALENT_NODES.filter(n=>n.tree===t.id&&ts.has(n.id)).length;return `<button type="button" class="btn-dark" data-ttree="${t.id}" style="${activeTalentTree===t.id?'border-color:#ffd43b;color:#ffe394;':''}">${t.name} ${got}/${total}</button>`;}).join('');
+    tabs.querySelectorAll('[data-ttree]').forEach(b=>b.onclick=()=>{activeTalentTree=b.dataset.ttree;renderPoe();});
+    const tree=TALENT_TREES.find(t=>t.id===activeTalentTree)||TALENT_TREES[0];
+    const st2=getStats();
+    document.getElementById('talentSummary').innerHTML=`${tree.desc}<br>目前：${st2.dmgType==='magic'?'魔法':'物理'}傷害 ${st2.rawDmg}（物理×${st2.physMult.toFixed(2)}／魔法×${st2.magicMult.toFixed(2)}）・生命 ${st2.maxHp}・護盾 ${st2.maxShield}・物理防禦 ${Math.round(st2.physDef*100)}%・魔法防禦 ${Math.round(st2.magicDef*100)}%・全減傷 ${Math.round(st2.dmgRed*100)}%・抗性 ${Math.round(st2.resist)}・暴擊 ${st2.critPct}%・戰力 ${st2.power}`;
+    const svg = document.getElementById('talentSvg');
+    const nodes=TALENT_NODES.filter(n=>n.tree===activeTalentTree);
     let html = '';
-    TALENT_NODES.forEach(n => n.req.forEach(rq => { const p = TALENT_NODES.find(x=>x.id===rq); if (p) html += `<line x1="${p.x}" y1="${p.y}" x2="${n.x}" y2="${n.y}" stroke="${ts.has(n.id)&&ts.has(p.id)?'#ffd43b':'#45382c'}" stroke-width="2.5"/>`; }));
-    TALENT_NODES.forEach(n => {
+    nodes.forEach(n => n.req.forEach(rq => { const p = TALENT_NODES.find(x=>x.id===rq); if (p&&p.tree===activeTalentTree) html += `<line x1="${p.x}" y1="${p.y}" x2="${n.x}" y2="${n.y}" stroke="${ts.has(n.id)&&ts.has(p.id)?'#ffd43b':'#45382c'}" stroke-width="2.5"/>`; }));
+    nodes.forEach(n => {
       const on = ts.has(n.id), can = !on && profile.talentPts>0 && n.req.some(r=>ts.has(r));
-      html += `<g class="tn" data-t="${n.id}" style="cursor:pointer"><circle cx="${n.x}" cy="${n.y}" r="${on?15:12}" fill="${on?n.col:can?'#3a2f24':'#1b161c'}" stroke="${on?'#fff':can?'#ffd43b':'#5c4b3a'}" stroke-width="2"/><text x="${n.x}" y="${n.y+26}" text-anchor="middle" fill="${on?'#ffe394':'#9d9280'}" font-size="10" font-weight="700">${n.name}</text></g>`;
+      html += `<g class="tn" data-t="${n.id}" style="cursor:pointer"><circle cx="${n.x}" cy="${n.y}" r="${on?15:12}" fill="${on?n.col:can?'#3a2f24':'#1b161c'}" stroke="${on?'#fff':can?'#ffd43b':'#5c4b3a'}" stroke-width="2"/><text x="${n.x}" y="${n.y+27}" text-anchor="middle" fill="${on?'#ffe394':'#9d9280'}" font-size="10" font-weight="700">${n.name}</text></g>`;
     });
     svg.innerHTML = html;
     svg.querySelectorAll('.tn').forEach(g => g.onclick = () => {
       const nd = TALENT_NODES.find(x=>x.id===g.dataset.t);
-      if (ts.has(nd.id)) return document.getElementById('talentHint').textContent = `已解鎖：${nd.name}（${nd.desc}）`;
-      if (profile.talentPts>0 && nd.req.some(r=>ts.has(r))) { profile.talentPts--; profile.talents.push(nd.id); Snd.shield(); saveNow(); renderPoe(); }
-      else document.getElementById('talentHint').textContent = `${nd.name}（${nd.desc}）— 需先點亮相鄰節點`;
+      if (ts.has(nd.id)) return document.getElementById('talentHint').textContent = `已學習：${nd.name}（${nd.desc}）`;
+      if (profile.talentPts>0 && nd.req.some(r=>ts.has(r))) { profile.talentPts--; profile.talents.push(nd.id); Snd.shield(); saveNow(); renderPoe(); updateHud(); document.getElementById('talentHint').textContent=`已學習：${nd.name}（${nd.desc}）`; }
+      else document.getElementById('talentHint').textContent = `${nd.name}（${nd.desc}）— ${profile.talentPts<=0?'天賦點不足，升級獲得':'需先點亮相連節點'}`;
     });
+    const memCount=gemCount('memory',undefined);
+    document.getElementById('btnResetTalMemory').textContent=`🧠 記憶石重置（持有記憶石 ${memCount}，消耗×1免金幣）`;
   }
 
   function renderMapModal() {
@@ -1655,12 +1851,17 @@
   document.getElementById('btnTriClose').onclick = () => document.getElementById('triModal').classList.add('hidden');
   document.querySelectorAll('#npcTabs .npc-tab').forEach(b => b.onclick = () => { npcTab=b.dataset.npc; renderTri(); });
   document.getElementById('btnSellJunk').onclick = () => {
-    let earned=0, cnt=0; profile.bag = profile.bag.filter(it => { if (['white','green','blue'].includes(it.rarity)) { earned+=getRar(it.rarity).sell; cnt++; return false; } return true; });
+    let earned=0, cnt=0; profile.bag = profile.bag.filter(it => { if (it.kind!=='gem' && ['white','green','blue'].includes(it.rarity)) { earned+=getRar(it.rarity).sell; cnt++; return false; } return true; });
     if (cnt) { profile.gold+=earned; Snd.loot(); toast(`售出 ${cnt} 件，+${earned} 金幣`); saveNow(); renderTri(); } else toast('沒有白/綠/藍裝');
   };
   document.getElementById('btnOpenPoE').onclick = () => { Snd.init(); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); };
   document.getElementById('btnPoeClose').onclick = () => document.getElementById('poeModal').classList.add('hidden');
-  document.getElementById('btnResetTal').onclick = () => { if (profile.gold<300) return toast('金幣不足 300'); const rf=profile.talents.length-1; profile.gold-=300; profile.talents=['core']; profile.talentPts+=rf; saveNow(); renderPoe(); };
+  function resetTalents(useMemory){ normalizeTalents(); const rf=profile.talents.filter(id=>id!=='core').length; if(rf<=0)return toast('尚未學習天賦，無需重置');
+    if(useMemory){ const stack=profile.bag.find(x=>x.kind==='gem'&&x.gemCat==='memory'); if(!stack)return toast('沒有記憶石（惡夢以上小王掉落）','#ff8787'); consumeGem('memory',stack.tier,1,stack.gemType); }
+    else { if(profile.gold<300)return toast('金幣不足 300'); profile.gold-=300; }
+    profile.talents=['core']; profile.talentPts+=rf; saveNow(); renderPoe(); updateHud(); toast(`✦ 天賦已重置，返還 ${rf} 點${useMemory?'（記憶石×1）':''}`,'#ffe25c'); }
+  document.getElementById('btnResetTal').onclick = () => resetTalents(false);
+  document.getElementById('btnResetTalMemory').onclick = () => resetTalents(true);
   document.getElementById('btnOpenMap').onclick = () => { Snd.init(); renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); };
   document.getElementById('btnMapClose').onclick = () => document.getElementById('mapModal').classList.add('hidden');
   document.getElementById('btnOpenRift').onclick = () => { Snd.init(); renderRift(); document.getElementById('riftModal').classList.remove('hidden'); };
@@ -1668,7 +1869,7 @@
   document.getElementById('btnOpenSlots').onclick = () => { saveNow(); renderSlots(); document.getElementById('slotsModal').classList.remove('hidden'); };
   document.getElementById('btnMute').onclick = () => { Snd.muted=!Snd.muted; document.getElementById('btnMute').textContent = Snd.muted?'🔇':'🔊'; };
   document.getElementById('btnSwapStance').onclick = () => { profile.stance = profile.stance==='2h'?'1h':'2h'; Snd.shield(); toast(profile.stance==='1h'?'🛡️ 單手劍盾':'⚔️ 雙手大劍'); saveNow(); updateHud(); };
-  document.getElementById('btnReviveHere').onclick = () => { document.getElementById('deadModal').classList.add('hidden'); const s=getStats(); player.hp=s.maxHp; player.sh=s.maxShield; state='playing'; };
+  document.getElementById('btnReviveHere').onclick = () => { document.getElementById('deadModal').classList.add('hidden'); const s=getStats(); player.hp=s.maxHp; player.sh=s.maxShield; player.inv=Math.max(player.inv||0,s.reviveGuard||0); state='playing'; };
   document.getElementById('btnReviveTown').onclick = () => { document.getElementById('deadModal').classList.add('hidden'); enterMap('citadel'); state='playing'; };
   document.getElementById('interactPill').onclick = () => {
     const t = document.getElementById('interactPill').dataset.tab;
@@ -1680,8 +1881,8 @@
   document.getElementById('btnUlt').onclick = () => { Snd.init(); castUlt(); };
   document.getElementById('btnDash').onclick = () => { if (player.dashCd<=0) { player.dashCd=1.5; player.dashT=0.2; player.inv=0.35; player.dx=Math.cos(player.angle); player.dy=Math.sin(player.angle); } };
   document.getElementById('btnShield').onclick = () => { if (player.shCd<=0) { player.shCd=6; player.sh=getStats().maxShield; Snd.shield(); toast('🛡️ 護盾已補滿'); } };
-  document.getElementById('btnHpPot').onclick = () => { if (player.hpPot>0) { player.hpPot--; player.hp=Math.min(getStats().maxHp, player.hp+getStats().maxHp*0.45); Snd.loot(); } };
-  document.getElementById('btnMpPot').onclick = () => { if (player.mpPot>0) { player.mpPot--; player.mp=Math.min(player.maxMp, player.mp+150); Snd.loot(); } };
+  document.getElementById('btnHpPot').onclick = () => { if (player.hpPot>0) { player.hpPot--; player.hp=Math.min(getStats().maxHp, player.hp+getStats().maxHp*0.45*(1+getStats().potion/100)); Snd.loot(); } };
+  document.getElementById('btnMpPot').onclick = () => { if (player.mpPot>0) { player.mpPot--; player.mp=Math.min(getStats().maxMp, player.mp+150*(1+getStats().potion/100)); Snd.loot(); } };
 
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
@@ -1826,6 +2027,10 @@
 
   window.onload = () => { resize(); if (!loadSlot(0)) newHero('暮色行者','knight','2h'); enterMap('citadel'); requestAnimationFrame(loop);
     if (new URLSearchParams(location.search).has('autotest')) { newHero('三合一測試','mage','2h'); profile.level=35; profile.subClass='priest'; profile.evo.counts['雷']=45; profile.evo.adapt['雷']=2; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); profile.stage=25;profile.stageLv=25;profile.unlockedStage=100; enterMap(new URLSearchParams(location.search).get('autotest')==='village'?'citadel':'crypt'); state='playing'; player.inv=9999; player.hp=99999; if(new URLSearchParams(location.search).get('autotest')!=='village')for(let i=0;i<6;i++) castAtk();
+    if(new URLSearchParams(location.search).get('autotest')==='talent'){ profile.level=40;profile.talentPts=20;profile.gold=2000;profile.bag=normalizeStacks([...profile.bag,makeGem('memory',2,2,'memSkill')]); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); }
+    if(new URLSearchParams(location.search).get('autotest')==='gems'){ profile.diff='hell';profile.stage=85;profile.stageLv=85;profile.souls=9;profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.map(t=>makeGem(t.cat,t.cat==='core'||t.cat==='drill'?1:2,t.id==='str'?3:2,t.id))]); GEM_TYPE_LIST.forEach(t=>recordCodex(t.cat,t.id,2,1)); profile.equipped.weapon.sockets=3; synthesizeGem('attr',2,'str'); socketGem('aura',2,'weapon',true,'auPower'); socketGem('summon',2,'weapon',false,'sumHoly'); useDrill('armor','drillDivine'); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); announce('🏆 區域王擊敗！','公告自動消失・不用按確定・保持橫版',{}); }
+    if(new URLSearchParams(location.search).get('autotest')==='bag'){ profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.slice(0,40).map(t=>makeGem(t.cat,2,2,t.id))]); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
+    if(new URLSearchParams(location.search).get('autotest')==='map'){ renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='boss'){ const zb=enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss'); if(zb){ zb.hp=1; dmgEnemy(zb,99999999,true); } }
     updateHud(); } };
 })();
