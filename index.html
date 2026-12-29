@@ -1111,6 +1111,9 @@
     toast(`🎲 隨機合成出貨：${gemColorLabel(gem)}${gem.name} T${gem.tier}${out.pityHit?'（保底紫以上！）':''}（材料：${desc}）`,gemColorOf(gem).color);
     saveNow(); renderTri(); renderPoe(); return gem; }
   function unsocketGem(slot,idx){const eq=profile.equipped[slot];if(!eq||!eq.socketed?.[idx])return;const g=eq.socketed.splice(idx,1)[0];normalizeGemColor(g);profile.bag=normalizeStacks([...profile.bag,makeGem(g.gemCat,g.tier,1,g.gemType,g.gemColor)]);toast(`取下 ${gemColorLabel(g)}${gemType(g.gemCat,g.gemType).name} T${g.tier} 回背包`,'#9ce3ff');saveNow();renderTri();renderPoe();updateHud();}
+  function socketedGemsOf(it){ if(!it||it.kind==='gem')return []; normalizeItemSockets(it); return it.socketed||[]; }
+  function returnSocketedGems(it){ const gems=socketedGemsOf(it).slice(); if(!gems.length)return 0; it.socketed=[]; profile.bag=normalizeStacks([...profile.bag,...gems.map(g=>{normalizeGemColor(g);return makeGem(g.gemCat,g.tier,1,g.gemType,g.gemColor);})]); return gems.length; }
+  function socketedGemNames(it){ return socketedGemsOf(it).map(g=>{normalizeGemColor(g);return gemColorLabel(g)+gemType(g.gemCat,g.gemType).name+' T'+g.tier;}).join('、'); }
   function socketGem(catId,tier,slot='weapon',divine=false,typeId=null,colorId=null){ const eq=profile.equipped[slot]; if(!eq)return toast('該部位未裝備','#ff8787'); normalizeItemSockets(eq);
     if(catId==='core'||catId==='drill')return toast(catId==='core'?'灌注核心在合成商人使用':'打洞器用來開孔，不鑲嵌','#ff8787');
     if(eq.socketed.length>=eq.sockets)return toast(`${SLOTS[slot].name}沒有空鑲嵌孔（用打洞器開孔）`,'#ff8787');
@@ -2801,15 +2804,15 @@
         <div class="cmp-col"><div style="color:var(--dim);font-weight:900;">現在裝備・${SLOTS[sel.slot].name}</div>
           ${cur?`<div style="color:${curRc.color};font-weight:900;">[${curRc.name}・${curRc.label}] T${cur.tier} ${cur.name}</div><div>六維詞綴 ${itemAttrsText(cur)}</div><div style="color:#9ce3ff;">${socketDetail(cur)}</div>`:'<div>未裝備</div>'}</div>
         <div class="cmp-col"><div style="color:${rc.color};font-weight:900;">選取・[${rc.name}・${rc.label}] T${sel.tier} ${sel.name}</div>
-          <div>六維需求 ${reqText(sel)} ${reqCheck(sel).ok?'<b style="color:#69db7c">達標可穿</b>':'<b style="color:#ff8787">未達標</b>'}</div><div>六維詞綴 ${itemAttrsText(sel)}</div><div style="color:#9ce3ff;">${socketDetail(sel)}</div>${statRows}
+          <div>六維需求 ${reqText(sel)} ${reqCheck(sel).ok?'<b style="color:#69db7c">達標可穿</b>':'<b style="color:#ff8787">未達標</b>'}</div><div>六維詞綴 ${itemAttrsText(sel)}</div><div style="color:#9ce3ff;">${socketDetail(sel)}</div>${socketedGemsOf(sel).length?`<div style="color:#ffd43b;font-weight:900;">⚠️ 已鑲嵌 ${socketedGemsOf(sel).length} 顆寶石（${socketedGemNames(sel)}）：賣出時自動卸下回背包，不會跟著賣掉。</div>`:''}${statRows}
           <div style="display:flex;gap:5px;margin-top:6px;">
             <button type="button" class="btn-dark" id="actEquip">裝備</button>
             <button type="button" class="btn-dark" id="actToStash">存倉庫</button>
-            <button type="button" class="btn-dark danger" id="actSell">賣 ${rc.sell}金</button>
+            <button type="button" class="btn-dark danger" id="actSell">賣 ${rc.sell}金${socketedGemsOf(sel).length?`（寶石自動卸下）`:``}</button>
           </div></div></div>`;
       cmp.querySelector('#actEquip').onclick = () => { const chk=reqCheck(sel); if(!chk.ok)return toast('六維未達標：'+chk.missing.map(m=>`${attrName(m.id)} ${m.have}/${m.need}`).join('、')+'（加點/行為成長/能力寶石補缺口）','#ff8787'); const prev = profile.equipped[sel.slot]; profile.equipped[sel.slot] = sel; profile.bag.splice(selectedBagIdx,1); if (prev) profile.bag.push(prev); selectedBagIdx=-1; Snd.shield(); saveNow(); renderTri(); };
       cmp.querySelector('#actToStash').onclick = () => { profile.stash.push(sel); profile.bag.splice(selectedBagIdx,1); selectedBagIdx=-1; Snd.loot(); saveNow(); renderTri(); };
-      cmp.querySelector('#actSell').onclick = () => { profile.gold += rc.sell; profile.bag.splice(selectedBagIdx,1); selectedBagIdx=-1; Snd.loot(); saveNow(); renderTri(); };
+      cmp.querySelector('#actSell').onclick = (ev) => { const gems=socketedGemsOf(sel); if(gems.length&&!ev.currentTarget.dataset.confirm){ ev.currentTarget.dataset.confirm='1'; ev.currentTarget.textContent='⚠️ 再按一次賣出（'+gems.length+'顆寶石自動卸下回背包）'; toast('⚠️ 這件裝備鑲嵌 '+gems.length+' 顆寶石（'+socketedGemNames(sel)+'），賣出時自動卸下回背包，不會跟著賣掉。再按一次確認賣出。','#ffd43b'); return; } profile.bag.splice(selectedBagIdx,1); const back=returnSocketedGems(sel); profile.gold += rc.sell; selectedBagIdx=-1; Snd.loot(); saveNow(); renderTri(); toast('售出 '+sel.name+' +'+rc.sell+' 金幣'+(back?'・'+back+' 顆寶石已自動卸下回背包':''),'#ffe25c'); };
     } else cmp.innerHTML = '點選右側背包裝備即可檢視 <strong>綠↑／紅↓ 差值比對</strong>，並可裝備／存倉庫／賣出。';
 
     document.querySelectorAll('.npc-tab').forEach(b => b.classList.toggle('act', b.dataset.npc===npcTab));
@@ -3050,8 +3053,9 @@
   document.getElementById('btnTriClose').onclick = () => document.getElementById('triModal').classList.add('hidden');
   document.querySelectorAll('#npcTabs .npc-tab').forEach(b => b.onclick = () => { npcTab=b.dataset.npc; renderTri(); });
   document.getElementById('btnSellJunk').onclick = () => {
-    let earned=0, cnt=0; profile.bag = profile.bag.filter(it => { if (it.kind!=='gem' && ['white','green','blue'].includes(it.rarity)) { earned+=getRar(it.rarity).sell; cnt++; return false; } return true; });
-    if (cnt) { profile.gold+=earned; Snd.loot(); toast(`售出 ${cnt} 件，+${earned} 金幣`); saveNow(); renderTri(); } else toast('沒有白/綠/藍裝');
+    let earned=0, cnt=0, gemBack=0; const sold=[]; profile.bag = profile.bag.filter(it => { if (it.kind!=='gem' && ['white','green','blue'].includes(it.rarity)) { earned+=getRar(it.rarity).sell; cnt++; sold.push(it); return false; } return true; });
+    sold.forEach(it=>{ gemBack+=returnSocketedGems(it); });
+    if (cnt) { profile.gold+=earned; Snd.loot(); toast(`售出 ${cnt} 件，+${earned} 金幣${gemBack?'・'+gemBack+' 顆鑲嵌寶石已自動卸下回背包':''}`); saveNow(); renderTri(); } else toast('沒有白/綠/藍裝');
   };
   document.getElementById('btnOpenPoE').onclick = () => { Snd.init(); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); };
   document.getElementById('btnPoeClose').onclick = () => document.getElementById('poeModal').classList.add('hidden');
@@ -3740,7 +3744,7 @@
   // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
   // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
   // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-compare-1';
+  const GAME_VERSION='2026.12.29-sellgem-1';
   SYS.version=GAME_VERSION;
   function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
   function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
