@@ -1402,6 +1402,69 @@
   // ---- World & Combat Entities ----
   const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d',{alpha:false,desynchronized:true}); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium';
   const mCanvas = document.getElementById('minimapCanvas'), mCtx = mCanvas.getContext('2d',{alpha:false,desynchronized:true});
+  // ===== GamePerformanceCore 統一效能核心（Zhang 2026-12-29：整合進單檔，不拆 GamePerformanceCore.js）=====
+  // 統一管理：物件池、固定時間步長、DPR/動態畫質（可降可升）、HUD 節流、切分頁暫停。
+  // 與外部範例差異：無 import/export（單檔全域）、池與既有特效共用、畫質同時連動粒子量與省電/低階分級。
+  class GamePerformanceCore {
+    constructor({ canvas, maxDpr = 1.5, hudIntervalMs = 90, targetFps = 60 } = {}) {
+      this.canvas = canvas; this.maxDpr = maxDpr; this.hudIntervalMs = hudIntervalMs;
+      this.fixedDt = 1 / targetFps; this.pools = new Map();
+      this.paused = false; this.powerSave = false;
+      this.resolutionScale = 1;      // 動態解析度倍率 0.65~1（掉幀降、順暢慢慢升回）
+      this.particleScale = 1;        // 粒子/特效量倍率（低階/省電時降低）
+      this._lastTime = 0; this._accumulator = 0; this._lastHudFlush = 0;
+      this._frameSamples = []; this.stepsLastFrame = 0; this.totalSteps = 0; this.droppedTime = 0;
+      this._bindVisibility();
+    }
+    registerPool(name, createFn = () => ({}), resetFn = null, initialSize = 0) {
+      const pool = []; for (let i = 0; i < initialSize; i++) pool.push(createFn());
+      this.pools.set(name, { createFn, resetFn, pool }); return pool;
+    }
+    acquire(name) { const e = this.pools.get(name); if (!e) return {}; return e.pool.length ? e.pool.pop() : e.createFn(); }
+    release(name, obj) { const e = this.pools.get(name); if (!e || !obj || e.pool.length >= 160) return;
+      if (e.resetFn) e.resetFn(obj); else for (const k in obj) delete obj[k]; e.pool.push(obj); }
+    poolSize() { let n = 0; this.pools.forEach(e => n += e.pool.length); return n; }
+    effectiveDpr() { let d = Math.min(window.devicePixelRatio || 1, this.maxDpr) * this.resolutionScale;
+      if (this.powerSave) d = Math.min(d, 1); return Math.max(0.65, d); }
+    applyResize(vw, vh, ctx) { const dpr = this.effectiveDpr();
+      this.canvas.width = Math.round(vw * dpr); this.canvas.height = Math.round(vh * dpr);
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return dpr; }
+    shouldFlushHud(force) { const now = performance.now();
+      if (!force && now - this._lastHudFlush < this.hudIntervalMs) return false;
+      this._lastHudFlush = now; return true; }
+    _bindVisibility() { document.addEventListener('visibilitychange', () => {
+      this.paused = document.hidden;                 // 切分頁暫停邏輯更新，不背景空轉
+      this._accumulator = 0; this._lastTime = 0;      // 回來重置時鐘，不一次補跑一大段
+    }); }
+    // 掉幀降解析度、順暢升回（原版只降不升）；回傳是否需要 resize
+    _trackFrame(frameMs) { if (!(frameMs > 0 && frameMs < 250)) return false;
+      this._frameSamples.push(frameMs); if (this._frameSamples.length < 60) return false;
+      const avg = this._frameSamples.reduce((a, b) => a + b, 0) / this._frameSamples.length;
+      this._frameSamples.length = 0;
+      if (avg > 22 && this.resolutionScale > 0.65) { this.resolutionScale = Math.max(0.65, +(this.resolutionScale - 0.1).toFixed(2)); return true; }
+      if (avg < 15 && this.resolutionScale < 1 && !this.powerSave) { this.resolutionScale = Math.min(1, +(this.resolutionScale + 0.05).toFixed(2)); return true; }
+      return false; }
+    // 固定時間步長：邏輯永遠以 1/60 步進（移動/碰撞/AI 不隨幀率漂移），渲染每幀一次
+    tick(ts, updateFn, renderFn, onQualityChange) {
+      if (this.paused) { this._lastTime = 0; this._accumulator = 0; return 0; }
+      if (!this._lastTime) { this._lastTime = ts; renderFn(); return 0; }
+      const frameMs = ts - this._lastTime;
+      const rawDt = Math.min(frameMs / 1000, 0.25); this._lastTime = ts;
+      this._accumulator += rawDt; let steps = 0;
+      while (this._accumulator >= this.fixedDt && steps < 5) { updateFn(this.fixedDt); this._accumulator -= this.fixedDt; steps++; }
+      if (this._accumulator >= this.fixedDt) { this.droppedTime += this._accumulator; this._accumulator = 0; } // 防死亡螺旋
+      this.stepsLastFrame = steps; this.totalSteps += steps;
+      renderFn();
+      if (this._trackFrame(frameMs) && onQualityChange) onQualityChange(this.resolutionScale);
+      return steps;
+    }
+    stats() { return { paused: this.paused, resolutionScale: this.resolutionScale, particleScale: this.particleScale,
+      dpr: +this.effectiveDpr().toFixed(3), fixedDt: this.fixedDt, totalSteps: this.totalSteps,
+      stepsLastFrame: this.stepsLastFrame, droppedTime: +this.droppedTime.toFixed(3), pool: this.poolSize() }; }
+  }
+  const perfCore = new GamePerformanceCore({ canvas, maxDpr: 1.5, hudIntervalMs: 90, targetFps: 60 });
+  window.GamePerformanceCore = GamePerformanceCore; window.perfCore = perfCore;
+
   const TILE_W = 1280, TILE_H = 720, ARENA_W = TILE_W * 2, ARENA_H = TILE_H * 2;
   const BOUNDS = { x1:140, x2:ARENA_W-140, y1:170, y2:ARENA_H-120 };
   let vw = 900, vh = 600, scale = 1, ox = 0, oy = 0, gTime = 0, lastT = 0, shake = 0, spawnT = 1.8, zoomPunch = 0, ghostCd = 0;
@@ -1417,15 +1480,15 @@
     if(profile.classId==='priest')return{idle:sprites.priest,walk:sprites.priest_walk,atk:sprites.priest_cast,tint:'#ffe25c'};
     if(profile.stance==='1h')return{idle:sprites.knight_shield,walk:sprites.knight_shield_walk,atk:sprites.knight_shield_slash,tint:'#ffe27a'};
     return{idle:sprites.hero,walk:sprites.hero_walk,atk:sprites.hero_slash,tint:'#5caeff'}; }
-  function spawnSparks(x,y,col,count=8){count=Math.max(2,Math.round(count*((typeof qualityScale!=='undefined')?qualityScale:1)));for(let i=0;i<count;i++){const a=Math.random()*6.28,sp=95+Math.random()*240;const o=_pool.sparks.pop()||{};Object.assign(o,{x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-40,sz:2+Math.random()*2.6,col,life:.35,max:.4});sparks.push(o);} _trim(sparks,MEM_CAPS.sparks,'sparks');}
+  function spawnSparks(x,y,col,count=8){count=Math.max(2,Math.round(count*((typeof qualityScale!=='undefined')?qualityScale:1)));for(let i=0;i<count;i++){const a=Math.random()*6.28,sp=95+Math.random()*240;const o=perfCore.acquire('sparks');Object.assign(o,{x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-40,sz:2+Math.random()*2.6,col,life:.35,max:.4});sparks.push(o);} _trim(sparks,MEM_CAPS.sparks,'sparks');}
   let player = {}, enemies = [], loots = [], slashes = [], bolts = [], arrows = [], beams = [], novas = [], texts = [], fps = [];
   // ===== 渲染/記憶體優化：物件池＋上限＋定期釋放（防長時間掛機頓卡/記憶體膨脹）=====
   const MEM_CAPS={texts:60,sparks:120,dusts:40,ghosts:10,decals:30,slashes:40,bolts:60,arrows:80,beams:30,novas:20,loots:140};
-  const _pool={texts:[],sparks:[],dusts:[],ghosts:[],decals:[],fx:[]};
-  function _recycle(name,obj){ const q=_pool[name]; if(q&&q.length<160){ for(const k in obj)delete obj[k]; q.push(obj); } }
+  const _pool={}; ['texts','sparks','dusts','ghosts','decals','fx'].forEach(n=>_pool[n]=perfCore.registerPool(n)); // 統一物件池（核心管理）
+  function _recycle(name,obj){ perfCore.release(name,obj); }
   function _trim(arr,cap,name){ while(arr.length>cap){ const o=arr.shift(); if(name)_recycle(name,o); } }
   function addText(o){ if(texts.length>=MEM_CAPS.texts)_recycle('texts',texts.shift());
-    const t=_pool.texts.pop()||{}; Object.assign(t,o); texts.push(t); return t; }
+    const t=perfCore.acquire('texts'); Object.assign(t,o); texts.push(t); return t; }
   function releaseMemory(force){ _trim(texts,MEM_CAPS.texts,'texts'); _trim(sparks,MEM_CAPS.sparks,'sparks');
     _trim(dusts,MEM_CAPS.dusts,'dusts'); _trim(ghosts,MEM_CAPS.ghosts,'ghosts'); _trim(decals,MEM_CAPS.decals,'decals');
     _trim(slashes,MEM_CAPS.slashes,'fx'); _trim(bolts,MEM_CAPS.bolts,'fx'); _trim(arrows,MEM_CAPS.arrows,'fx');
@@ -2266,7 +2329,7 @@
     mCtx.fillText(miniBig?'點圖縮小':'點圖放大',4,mh-4); }
   }
 
-  let _hudLast=0; function updateHud(force) { const _now=performance.now(); if(!force&&_now-_hudLast<90)return; _hudLast=_now; // HUD DOM 節流，不每幀寫
+  function updateHud(force) { if(!perfCore.shouldFlushHud(force))return; // HUD DOM 節流（核心統一管理），不每幀寫
     const s = getStats(), cm = CLASSES[profile.classId], m = getMap(profile.map), d = getDiff(profile.diff);
     document.getElementById('uiLv').textContent = profile.level;
     const _xc=document.getElementById('uiXpChip'); if(_xc){ensureXpState(); const _xb=xpBonusBreakdown(s); _xc.textContent=`經驗 ${fmtXpPct(profile.xpPoints)}% / 100%${_xb.total?`・加成+${_xb.total}%`:''}`; _xc.title=`底層 ${profile.xpPoints.toLocaleString()} / 1,000,000 點・裝備寶石天賦+${_xb.gear}%（封頂50）・組隊+${_xb.party}%（封頂15）・經驗藥水+${_xb.potion}%（封頂30）・總封頂+80%`;} const _xpb=document.getElementById('btnXpPotion'); if(_xpb){const _rem=profile.xpBoost?Math.max(0,Math.ceil((profile.xpBoost.until-Date.now())/60000)):0; _xpb.textContent=_rem?`✨ 經驗藥水：${profile.xpPotions}・+30% ${_rem}分`:`✨ 經驗藥水：${profile.xpPotions}`;}
@@ -2664,13 +2727,13 @@
   jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd);
 
   const _conn=navigator.connection||{}; const LOW_DEVICE=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=2||_conn.saveData||/2g/.test(_conn.effectiveType||'');
-  let qualityScale=LOW_DEVICE?0.55:1; // 低階/省流量裝置粒子與特效自動減量
-  let perfDpr = Math.min(window.devicePixelRatio||1, LOW_DEVICE?1.25:1.5), loginDrawnKey='';
-  if(navigator.getBattery)navigator.getBattery().then(b=>{ const chk=()=>{ if(b.level<0.2&&!b.charging){ qualityScale=Math.min(qualityScale,0.5); if(perfDpr>1){perfDpr=1;resize();} } }; chk(); b.addEventListener('levelchange',chk); b.addEventListener('chargingchange',chk); }).catch(()=>{});
+  perfCore.maxDpr = LOW_DEVICE?1.25:1.5; perfCore.particleScale = LOW_DEVICE?0.55:1; // 低階/省流量：DPR 上限＋粒子減量
+  let qualityScale=perfCore.particleScale; // 鏡像：既有特效程式讀取
+  let perfDpr = perfCore.effectiveDpr(), loginDrawnKey='';
+  if(navigator.getBattery)navigator.getBattery().then(b=>{ const chk=()=>{ if(b.level<0.2&&!b.charging&&!perfCore.powerSave){ perfCore.powerSave=true; perfCore.particleScale=Math.min(perfCore.particleScale,0.5); qualityScale=perfCore.particleScale; resize(); } }; chk(); b.addEventListener('levelchange',chk); b.addEventListener('chargingchange',chk); }).catch(()=>{});
   function resize() {
-    const dpr = perfDpr; loginDrawnKey='';
-    vw = window.innerWidth; vh = window.innerHeight;
-    canvas.width = vw*dpr; canvas.height = vh*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    loginDrawnKey=''; vw = window.innerWidth; vh = window.innerHeight;
+    perfDpr = perfCore.applyResize(vw, vh, ctx); // DPR 上限×動態畫質倍率（核心統一管理）
   }
   let _resizeTimer=0; window.addEventListener('resize',()=>{ clearTimeout(_resizeTimer); _resizeTimer=setTimeout(resize,120); },{passive:true}); window.addEventListener('orientationchange',()=>setTimeout(resize,250),{passive:true});
 
@@ -2681,17 +2744,15 @@
     else { ctx.fillStyle='#0b0a12'; ctx.fillRect(0,0,vw,vh); }
     ctx.fillStyle='rgba(5,4,10,.58)'; ctx.fillRect(0,0,vw,vh); ctx.restore();
   }
-  let perfFrames=0, perfTime=0;
   function loop(ts) {
-    const rawDt=(ts-lastT)/1000; const dt = Math.min(0.05, rawDt || 0.016); lastT = ts;
-    if(state!=='playing'){ const key=vw+'x'+vh+'x'+(sprites.bg_village&&sprites.bg_village.complete?1:0);
+    requestAnimationFrame(loop);
+    if(perfCore.paused) return; // 切分頁暫停：不更新不渲染（釋放/存檔由 visibility 處理器負責）
+    if(state!=='playing'){ perfCore._lastTime=0; perfCore._accumulator=0;
+      const key=vw+'x'+vh+'x'+(sprites.bg_village&&sprites.bg_village.complete?1:0);
       if(key!==loginDrawnKey){ drawLoginBackdrop(); loginDrawnKey=key; } // 靜態背景只畫一次，不每幀全屏重畫
-      requestAnimationFrame(loop); return; }
-    // 自適應畫質：持續掉幀自動降 DPR 保 FPS（頓卡自動修復）
-    if(rawDt>0&&rawDt<0.25){ perfFrames++; perfTime+=rawDt;
-      if(perfFrames>=90){ const avg=perfTime/perfFrames; perfFrames=0; perfTime=0;
-        if(avg>0.024&&perfDpr>1){ perfDpr=Math.max(1,perfDpr-0.25); resize(); } } }
-    update(dt); render(); requestAnimationFrame(loop);
+      return; }
+    // 固定時間步長 60Hz 邏輯＋每幀渲染；動態畫質掉幀降、順暢升回（核心統一管理）
+    perfCore.tick(ts, update, render, ()=>resize());
   }
 
   // ===== 2.5D回歸整合：20張練功地圖(1-5…96-100)每圖怪混等級帶/程序地圖/練功塔/組隊房間 =====
@@ -3216,7 +3277,7 @@
       s.birth={mode:'open',preset:SYS.birthPreset,bonus:p}; }
     saveNow(); return ok; };
   // ---- 熱更新免停服：版本檢查提示，不中斷遊戲，存檔保留 ----
-  const GAME_VERSION='2026.12.29-perf-all-1';
+  const GAME_VERSION='2026.12.29-perf-core-1';
   SYS.version=GAME_VERSION;
   function hotUpdateCheck(){ if(location.protocol==='file:')return;
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
@@ -3247,6 +3308,18 @@
     if(new URLSearchParams(location.search).get('autotest')==='mem'){ const t0=performance.now(); for(let i=0;i<200;i++)updateHud(); const hudMs=performance.now()-t0;
       document.body.dataset.perfTest=`hud200=${hudMs.toFixed(1)}ms dpr=${perfDpr} quality=${qualityScale} low=${LOW_DEVICE}`;
       console.log(document.body.dataset.perfTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='perfcore'){
+      const c=new GamePerformanceCore({canvas,maxDpr:1.5,hudIntervalMs:90,targetFps:60});
+      let ups=0,rens=0; const U=()=>ups++, R=()=>rens++;
+      c.tick(1000,U,R); c.tick(1000+16.7,U,R); c.tick(1000+33.4,U,R); const steps60=ups;
+      ups=0; c.tick(1000+33.4+100,U,R); const steps100ms=ups; // 100ms 應補 5 步封頂（防螺旋）
+      c.paused=true; ups=0; c.tick(99999,U,R); const pausedSteps=ups; c.paused=false;
+      c.registerPool('t'); const o1=c.acquire('t'); o1.x=9; c.release('t',o1); const reused=c.acquire('t')===o1&&o1.x===undefined;
+      const hud1=c.shouldFlushHud(false), hud2=c.shouldFlushHud(false), hudForce=c.shouldFlushHud(true);
+      let qDown=false; for(let i=0;i<60;i++)qDown=c._trackFrame(30)||qDown; const scaleDown=c.resolutionScale;
+      let qUp=false; for(let i=0;i<60;i++)qUp=c._trackFrame(10)||qUp; const scaleUp=c.resolutionScale;
+      document.body.dataset.perfCoreTest=`fixedDt=${c.fixedDt.toFixed(4)} steps60=${steps60} steps100ms=${steps100ms} pausedSteps=${pausedSteps} poolReuse=${reused} hud=${hud1}/${hud2}/${hudForce} scaleDown=${scaleDown} scaleUp=${scaleUp} live=${JSON.stringify(perfCore.stats())}`;
+      console.log(document.body.dataset.perfCoreTest); }
     if(new URLSearchParams(location.search).get('autotest')==='chars'){ const bak=localStorage.getItem(SLOTS_KEY); _savePending=false; _saveSnap=null; clearTimeout(_saveTimer); _saveTimer=0; localStorage.removeItem(SLOTS_KEY);
       slotIdx=0; newHero('甲騎士','knight','2h'); profile.level=10; profile.gold=1111; saveNow();
       slotIdx=1; newHero('乙法師','mage','2h'); profile.level=20; profile.gold=2222; saveNow();
