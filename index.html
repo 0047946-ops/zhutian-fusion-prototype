@@ -1495,6 +1495,8 @@
     if(e.rank==='miniBoss' && !profile.inTower) toast('小王擊敗！往地圖深處推，區域王在深處守門','#9ce3ff');
     const gemChance=Math.min(1,(profile.inTower?0.16:BOSS_RANKS.includes(e.rank)?1:e.rank==='elite'?0.48:e.rank==='mage'?0.24:e.rank==='brute'?0.18:0.11)+_mf.gemChanceBonus);
     if(Math.random()<gemChance){ const gem=rollGemDrop(e.rank,_mf.total); loots.push({x:e.x+30,y:e.y+12,gem,bob:1.6}); }
+    const potChance=BOSS_RANKS.includes(e.rank)?1:e.rank==='elite'?0.35:(e.rank==='mage'||e.rank==='brute')?0.18:0.10;
+    if(Math.random()<potChance) loots.push({x:e.x-30,y:e.y+12,potion:Math.random()<0.65?'hp':'mp',bob:2.1});
     Object.values(profile.equipped).flatMap(it=>it?.socketed||[]).forEach(g=>gainGemProf(g.gemCat,BOSS_RANKS.includes(e.rank)?5:1,g.gemType));
     if(LADDER_RANKS.includes(e.rank)){ const out=causalSettle(e.rank,'win'); const C=causalState();
       announce(`☯ ${RANK_CFG[e.rank].label}擊敗！`,`陽能量+${out.add.yang}・經驗${xpGain}%（基礎${causalBasePct(e.rank,profile.level)}%×因果倍率${(e.causalXpMult||1).toFixed(2)}）・能量池 ${causalSummary().poolTxt}`,{});
@@ -1670,6 +1672,16 @@
     return false;
   }
   function ml0(x,y){return Math.hypot(x,y);}
+  // 自動撿拾：寶石>裝備>藥水>靈魂>金幣；背包/藥水滿的掉落留地上並提示，不自動出售、不卡住自動練功
+  let _bagFullToastAt=-99;
+  function lootBlocked(l,st){ if(l.item)return profile.bag.length>=BAG_CAP;
+    if(l.gem)return !profile.bag.some(x=>gemKey(x)===gemKey(l.gem))&&profile.bag.length>=BAG_CAP;
+    if(l.potion==='hp')return player.hpPot>=potionCap(st);
+    if(l.potion==='mp')return player.mpPot>=potionCap(st); return false; }
+  function lootPrio(l){ return l.gem?0:l.item?1:l.potion?2:l.soul?3:4; }
+  function nearestLoot(range,st){ let best=null,bd=1e18;
+    loots.forEach(l=>{ if(lootBlocked(l,st))return; const d=Math.hypot(l.x-player.x,l.y-player.y);
+      if(d>range)return; const score=d+lootPrio(l)*90; if(score<bd){bd=score;best=l;} }); return best; }
   function isPanelOpen(){ return ['triModal','poeModal','mapModal','riftModal','slotsModal','charModal','titleModal','deadModal','dialogModal'].some(id=>!document.getElementById(id).classList.contains('hidden')); }
   function update(dt) {
     gTime += dt; shake = Math.max(0, shake - dt * 16);
@@ -1689,8 +1701,10 @@
     }
     let mx = (keys.KeyD||keys.ArrowRight?1:0) - (keys.KeyA||keys.ArrowLeft?1:0) + (joy.on?joy.dx:0);
     let my = (keys.KeyS||keys.ArrowDown?1:0) - (keys.KeyW||keys.ArrowUp?1:0) + (joy.on?joy.dy:0);
-    if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const at=nearest(player.x,player.y,1400); if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); if(ad>170){mx=(at.x-player.x)/ad;my=(at.y-player.y)/ad;} else { castAtk(); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
- }
+    if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const at=nearest(player.x,player.y,1400); const lt=nearestLoot(760,s);
+      if(lt){ const ld=Math.hypot(lt.x-player.x,lt.y-player.y); if(ld>24){mx=(lt.x-player.x)/ld;my=(lt.y-player.y)/ld;}
+        if(at&&Math.hypot(at.x-player.x,at.y-player.y)<215){ castAtk(); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
+      else if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); if(ad>170){mx=(at.x-player.x)/ad;my=(at.y-player.y)/ad;} else { castAtk(); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } } }
     const ml = Math.hypot(mx, my); if (ml > 1) { mx/=ml; my/=ml; }
     if (player.dashT > 0) { player.dashT -= dt; player.x += player.dx*660*dt; player.y += player.dy*560*dt; gainBehavior('agi',dt*7); }
     else if (ml > 0.08) {
@@ -1790,9 +1804,23 @@
     }
     for (let i=loots.length-1; i>=0; i--) {
       const l = loots[i]; l.bob += dt*3.5;
-      if (Math.hypot(l.x-player.x, l.y-player.y) < s.pickup) {
-        if (l.gem) { if (addToBag(l.gem)) toast(`獲得 ${gemColorLabel(l.gem)}${gemCat(l.gem.gemCat).ico} ${l.gem.name} T${l.gem.tier}`, gemColorOf(l.gem).color); else { profile.gold+=120; toast('背包已滿，寶石自動出售換金幣'); } }
-        else if (l.item) { if (profile.bag.length < BAG_CAP) { profile.bag.push(l.item); toast(`獲得 ${getRar(l.item.rarity).name}裝・${l.item.name}`, getRar(l.item.rarity).color); } else { profile.gold += getRar(l.item.rarity).sell; toast('背包已滿，自動出售換金幣'); } }
+      const blocked = lootBlocked(l,s);
+      if (blocked && (l.gem||l.item) && gTime-_bagFullToastAt>8) { _bagFullToastAt=gTime;
+        toast('⚠️ 背包已滿（100/100），裝備/寶石留在地上，回村整理再撿','#ff8787'); }
+      // 磁吸：手動=拾取範圍（寶石/天賦可擴大）；自動練功至少260，掉落物飛向玩家
+      const ld0 = Math.hypot(l.x-player.x, l.y-player.y);
+      const magnetR = profile.auto ? Math.max(s.pickup,260) : s.pickup;
+      if (!blocked && ld0 < magnetR && ld0 > 1) {
+        const pull = Math.min(ld0, ((profile.auto?640:520) + ld0*2.4) * dt);
+        l.x += (player.x-l.x)/ld0*pull; l.y += (player.y-l.y)/ld0*pull;
+      }
+      if (Math.hypot(l.x-player.x, l.y-player.y) < 36) {
+        if (blocked) { if (l.potion && gTime-_bagFullToastAt>8) { _bagFullToastAt=gTime;
+          toast(l.potion==='hp'?'紅水已滿，藥水留在地上':'藍水已滿，藥水留在地上','#ff8787'); } continue; }
+        if (l.gem) { if (addToBag(l.gem)) toast(`獲得 ${gemColorLabel(l.gem)}${gemCat(l.gem.gemCat).ico} ${l.gem.name} T${l.gem.tier}`, gemColorOf(l.gem).color); else continue; }
+        else if (l.item) { if (profile.bag.length < BAG_CAP) { profile.bag.push(l.item); toast(`獲得 ${getRar(l.item.rarity).name}裝・${l.item.name}`, getRar(l.item.rarity).color); } else continue; }
+        else if (l.potion==='hp') { player.hpPot++; toast(`🧪 紅水 +1（${player.hpPot}/${potionCap(s)}）`,'#ff8787'); }
+        else if (l.potion==='mp') { player.mpPot++; toast(`🧪 藍水 +1（${player.mpPot}/${potionCap(s)}）`,'#74c0fc'); }
         else if (l.gold) { profile.gold += l.gold; texts.push({ x:l.x, y:l.y-10, vy:-38, txt:`+${l.gold} 金`, col:'#ffe066', sz:12, life:0.65, max:0.65 }); }
         else if (l.soul) { profile.souls += l.soul; toast(`+${l.soul} 靈魂石`, '#74c0fc'); }
         Snd.loot(); loots.splice(i,1); saveNow();
@@ -1922,6 +1950,11 @@
           ctx.beginPath(); ctx.roundRect(l.x-lw/2, by-42, lw, 18, 5); ctx.fill(); ctx.stroke();
           ctx.fillStyle = '#ffffff'; ctx.fillText(lbl, l.x, by-29);
         } else if (l.gem) { const gc=gemColorOf(l.gem).color; ctx.save();ctx.globalCompositeOperation='lighter';const lg=ctx.createLinearGradient(l.x,l.y,l.x,l.y-110);lg.addColorStop(0,gc+'cc');lg.addColorStop(1,gc+'00');ctx.fillStyle=lg;ctx.fillRect(l.x-9,l.y-110,18,110);ctx.restore(); ctx.font='18px sans-serif';ctx.textAlign='center';ctx.fillText(gemCat(l.gem.gemCat).ico,l.x,by); const lbl=`${gemColorLabel(l.gem)}T${l.gem.tier} ${l.gem.name}`; ctx.font='800 11px "Noto Sans TC",sans-serif';const lw=ctx.measureText(lbl).width+14;ctx.fillStyle='rgba(5,5,10,0.88)';ctx.strokeStyle=gc;ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(l.x-lw/2,by-42,lw,18,5);ctx.fill();ctx.stroke();ctx.fillStyle='#ffffff';ctx.fillText(lbl,l.x,by-29);
+        } else if (l.potion) { const pc=l.potion==='hp'?'#ff6b6b':'#4dabf7';
+          ctx.save();ctx.globalCompositeOperation='lighter';const lg=ctx.createLinearGradient(l.x,l.y,l.x,l.y-64);lg.addColorStop(0,pc+'99');lg.addColorStop(1,pc+'00');ctx.fillStyle=lg;ctx.fillRect(l.x-6,l.y-64,12,64);ctx.restore();
+          ctx.font='17px sans-serif';ctx.textAlign='center';ctx.fillText('🧪',l.x,by);
+          const lbl=l.potion==='hp'?'紅水':'藍水';ctx.font='800 11px "Noto Sans TC",sans-serif';const lw=ctx.measureText(lbl).width+14;
+          ctx.fillStyle='rgba(5,5,10,0.88)';ctx.strokeStyle=pc;ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(l.x-lw/2,by-40,lw,18,5);ctx.fill();ctx.stroke();ctx.fillStyle='#ffffff';ctx.fillText(lbl,l.x,by-27);
         } else { ctx.fillStyle = l.gold?'#ffd042':'#74c0fc'; ctx.beginPath(); ctx.arc(l.x, by, 6, 0, Math.PI*2); ctx.fill(); }
       } else if (it.t==='e') {
         const e = it.o; ctx.save(); ctx.translate(e.x, e.y);
@@ -2066,7 +2099,7 @@
         mCtx.font=`800 ${miniBig?10:8}px "Noto Sans TC",sans-serif`;mCtx.strokeStyle='rgba(10,14,8,0.9)';mCtx.lineWidth=2.5;
         const lx=Math.max(20,Math.min(mw-20,px));mCtx.strokeText(n.label,lx,py+(miniBig?15:11));mCtx.fillStyle='#fff3cf';mCtx.fillText(n.label,lx,py+(miniBig?15:11)); } });
     enemies.forEach(e => { mCtx.fillStyle = e.col; mCtx.beginPath(); mCtx.arc(mx(e.x), my(e.y), (e.rank==='minion'?1.8:3)*(miniBig?1.5:1), 0, Math.PI*2); mCtx.fill(); });
-    loots.forEach(l => { if (l.item) { mCtx.fillStyle = getRar(l.item.rarity).color; mCtx.fillRect(mx(l.x)-1.5, my(l.y)-1.5, 3, 3); } });
+    loots.forEach(l => { if (l.item||l.gem||l.potion) { mCtx.fillStyle = l.item?getRar(l.item.rarity).color:l.gem?gemColorOf(l.gem).color:(l.potion==='hp'?'#ff6b6b':'#4dabf7'); mCtx.fillRect(mx(l.x)-1.5, my(l.y)-1.5, 3, 3); } });
     mCtx.fillStyle='#ffffff';mCtx.beginPath();mCtx.arc(mx(player.x),my(player.y),miniBig?5:3.4,0,Math.PI*2);mCtx.fill();
     mCtx.strokeStyle='#5caeff';mCtx.lineWidth=1.6;mCtx.beginPath();mCtx.arc(mx(player.x),my(player.y),miniBig?8:5.4,0,Math.PI*2);mCtx.stroke();
     mCtx.strokeStyle='#3c3227';mCtx.strokeRect(1,1,mw-2,mh-2);
@@ -2546,6 +2579,21 @@
       player.hp=Math.round(s0.maxHp*0.15); player.sh=0; player.healCd=99; player.hpPotCd=99; player.manualPotCd=99; smartHealTick(s0); const afterEmergency={hp:player.hp,pot:player.hpPot,state:player.healState};
       profile.classId='knight'; player.hp=Math.round(s0.maxHp*0.49); player.sh=s0.maxShield; player.hpPotCd=0; player.manualPotCd=0; const potBefore=player.hpPot; smartHealTick(getStats()); const afterKnight={hp:player.hp,pot:player.hpPot,cd:player.hpPotCd,state:player.healState};
       document.body.dataset.healTest=`threshold=${th} priestHp=${hpBefore}->${afterPriest.hp} priestPot=${afterPriest.pot} priestState=${afterPriest.state} emergencyHp=${afterEmergency.hp} emergencyPot=${afterEmergency.pot} emergencyState=${afterEmergency.state} knightPot=${potBefore}->${afterKnight.pot} knightCd=${afterKnight.cd.toFixed(1)} knightState=${afterKnight.state} potUses=${profile.heal.potUses} healUses=${profile.heal.healUses}`; console.log(document.body.dataset.healTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='pickup'){ profile.auto=true; syncAutoBtn(); enemies=[]; spawnT=9999;
+      player.x=1280; player.y=760; player.hpPot=2; player.mpPot=2; const gold0=profile.gold, bag0=profile.bag.length;
+      loots=[{x:player.x+430,y:player.y,gem:makeGem('attr',2,1,'str','blue'),bob:0},
+             {x:player.x-380,y:player.y+120,item:makeItem('weapon',3,3),bob:0},
+             {x:player.x+200,y:player.y-260,potion:'hp',bob:0},
+             {x:player.x-240,y:player.y-200,gold:77,bob:0},
+             {x:player.x+520,y:player.y+240,soul:3,bob:0}];
+      for(let k=0;k<600&&loots.length;k++) update(1/30);
+      const picked={left:loots.length,bagDelta:profile.bag.length-bag0,goldDelta:profile.gold-gold0,hpPot:player.hpPot,gemInBag:profile.bag.some(x=>x.kind==='gem'&&x.gemType==='str'&&x.gemColor==='blue')};
+      while(profile.bag.length<BAG_CAP) profile.bag.push(makeItem('armor',1,1));
+      loots=[{x:player.x+30,y:player.y,item:makeItem('weapon',5,5),bob:0},{x:player.x-30,y:player.y,gem:makeGem('support',3,1,'sChain','purple'),bob:0}];
+      for(let k=0;k<90;k++) update(1/30);
+      const fullLeft=loots.length, toastTxt=[...document.querySelectorAll('#toastWrap .toast')].map(t=>t.textContent).join('|');
+      document.body.dataset.pickupTest=`left=${picked.left} bagDelta=${picked.bagDelta} goldDelta=${picked.goldDelta} hpPot=${picked.hpPot} gemInBag=${picked.gemInBag} fullLeft=${fullLeft} bag=${profile.bag.length} toast=${toastTxt}`;
+      console.log(document.body.dataset.pickupTest); }
     if(new URLSearchParams(location.search).get('autotest')==='map'){ renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='boss'){ const zb=enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss'); if(zb){ zb.hp=1; dmgEnemy(zb,99999999,true); } }
     if(new URLSearchParams(location.search).get('autotest')==='ladder'){ enemies=[]; LADDER_RANKS.forEach((r,i)=>spawnEnemy(r,900+i*260,560));
