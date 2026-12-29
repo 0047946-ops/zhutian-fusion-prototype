@@ -1741,8 +1741,72 @@
     return out; }
   function hasAdapt(e,id){ return !!(e.adaptTypes&&e.adaptTypes.some(a=>a.id===id)); }
   function adaptLabel(e){ return (e.adaptTypes||[]).map(a=>`【適應・${ADAPT_TYPES[a.id].name}${a.light?'・輕':''}】`).join(''); }
-  function spawnEnemy(rank, x, y) {
+  // ===== 全怪物實裝（諸天版清單併入融合版，Zhang 2026-12-29 貼清單逐項補齊）=====
+  // A案：降攻/降三防/降屬性傷害/破盾/血過半回血一次，debuff 8 tick，精神越高自動淨化率越高
+  const A_PLAN={minion:{atk:.10,def:.15,elem:.15,pierce:.15,heal:.10},brute:{atk:.10,def:.15,elem:.15,pierce:.15,heal:.10},mage:{atk:.10,def:.15,elem:.15,pierce:.15,heal:.10},
+    elite:{atk:.15,def:.20,elem:.20,pierce:.25,heal:.15},miniBoss:{atk:.18,def:.24,elem:.24,pierce:.30,heal:.18},
+    zoneBoss:{atk:.20,def:.26,elem:.26,pierce:.32,heal:.20},majorBoss:{atk:.22,def:.28,elem:.28,pierce:.35,heal:.22},
+    dayBoss:{atk:.20,def:.26,elem:.26,pierce:.32,heal:.20},weekBoss:{atk:.21,def:.27,elem:.27,pierce:.34,heal:.21},
+    monthBoss:{atk:.22,def:.28,elem:.28,pierce:.35,heal:.22},yearBoss:{atk:.24,def:.30,elem:.30,pierce:.38,heal:.24}};
+  function aPlanFor(e){ const b=A_PLAN[e.rank]||A_PLAN.minion; if(e.variant&&e.rank!=='elite')return A_PLAN.elite; return b; }
+  const MONSYS={groupAmp:null,groupAmpCd:0,behaviorCd:0,eShots:[],lastKillAt:0};
+  // 反演化壓力：殺越快壓力越高，新生怪血最高+60%減傷最高+25%，停打/回村衰減，高壓掉演化核心
+  function monPressure(){ return Math.max(0,Math.min(100,profile.monPressure||0)); }
+  function pressureFx(){ const p=monPressure()/100; return {hp:1+p*.60,red:p*.25,core:p>=.7}; }
+  // 世界線生態：光/重生(淨化) 廢墟/災厄(腐敗) 混沌/裂隙(混沌) 繁榮 元素 適應 → 血傷精英率變異率掉落小王大王率
+  function worldEco(){ const w=(profile.sys&&profile.sys.world6)||{corrupt:0,purify:0,element:0,adapt:0,prosper:0,chaos:0};
+    const corrupt=Math.max(0,(profile.worldline||{})[mapNo()]||0), danger=Math.min(100,(w.corrupt||0)+corrupt+(w.chaos||0)*.6+monPressure()*.5);
+    return {hp:1+(w.corrupt||0)*.002+(w.chaos||0)*.0015-(w.purify||0)*.001, dmg:1+(w.corrupt||0)*.0025+(w.chaos||0)*.002-(w.purify||0)*.001,
+      eliteRate:.10+danger*.0012, variantRate:.04+danger*.0008+(w.chaos||0)*.0005, drop:1+(w.prosper||0)*.004+(w.purify||0)*.001,
+      miniRate:.25+danger*.004, majorRate:.06+danger*.002, danger:Math.round(danger)}; }
+  // 群體增幅：精英/小王/大王施放，同一時間只有一種主要增幅
+  const GROUP_AMPS=[{id:'atk',name:'攻擊增幅',desc:'怪物傷害+12%'},{id:'pierceDef',name:'破防增幅',desc:'無視玩家25%防禦減傷'},
+    {id:'pierceShield',name:'破盾增幅',desc:'破盾+10%'},{id:'shield',name:'護盾增幅',desc:'全場怪物護盾10%最大生命'},
+    {id:'heal',name:'補血增幅',desc:'全場怪物回復6%最大生命'},{id:'regen',name:'回血增幅',desc:'每tick回復0.8%最大生命10tick'}];
+  function groupAmpOn(id){ return !!(MONSYS.groupAmp&&MONSYS.groupAmp.id===id&&MONSYS.groupAmp.t>0); }
+  function castGroupAmp(src){ if(MONSYS.groupAmp||MONSYS.groupAmpCd>0)return false;
+    const a=GROUP_AMPS[Math.floor(Math.random()*GROUP_AMPS.length)];
+    MONSYS.groupAmp={id:a.id,name:a.name,t:a.id==='regen'?10:8}; MONSYS.groupAmpCd=14;
+    enemies.forEach(e=>{ if(e.hp<=0)return;
+      if(a.id==='shield')e.monShield=Math.max(e.monShield||0,Math.round(e.maxHp*.10));
+      if(a.id==='heal')e.hp=Math.min(e.maxHp,e.hp+Math.round(e.maxHp*.06)); });
+    addText({x:src.x,y:src.y-src.sz-34,vy:-32,txt:`📣 群體增幅・${a.name}（${a.desc}）`,col:'#ffd042',sz:13,life:1.2,max:1.2}); Snd.buff(); return true; }
+  // 怪物爆擊：普通5% 精英+3% 變異+2% 上限10%，王滿血不爆、血過半才爆，倍率1.5-2.2浮動
+  function monCritRoll(e){ let c=.05+(e.rank==='elite'?.03:0)+(e.variant?.02:0);
+    if(['miniBoss','zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(e.rank)){ if(e.hp>=e.maxHp*.5)return 1; c=.08+(e.variant?.02:0); }
+    return Math.random()<Math.min(.10,c)?1.5+Math.random()*.7:1; }
+  function applyAPlanDebuff(e){ const a=aPlanFor(e); player.aDebuff={atk:a.atk,def:a.def,elem:a.elem,t:8,src:e.name};
+    addText({x:player.x,y:player.y-104,vy:-34,txt:`⬇️A案 降攻${Math.round(a.atk*100)}% 降三防${Math.round(a.def*100)}% 降屬性${Math.round(a.elem*100)}%（8tick）`,col:'#ff9f43',sz:11,life:1,max:1}); }
+  // 統一怪物傷害結算：爆擊浮動/群體增幅/破盾穿護盾打血/A案debuff/死亡因果結算
+  function hurtPlayer(e,rawInc,opts={}){ if(!e||player.inv>0||state!=='playing')return 0; const s=getStats();
+    const critM=opts.noCrit?1:monCritRoll(e); let inc=Math.round(rawInc*critM*(groupAmpOn('atk')?1.12:1));
+    if(groupAmpOn('pierceDef'))inc=Math.round(inc/ Math.max(.35,(1-s.dmgRed))*(1-s.dmgRed*.75)); // 無視25%防禦減傷
+    const pierce=Math.min(.8,(opts.pierce??aPlanFor(e).pierce)+(groupAmpOn('pierceShield')?.10:0)+(hasAdapt(e,'shieldBreak')?.50:0));
+    let through=0;
+    if(player.sh>0){ through=Math.round(inc*pierce); const absorbable=inc-through, ab=Math.min(player.sh,absorbable);
+      player.sh-=ab; inc=through+(absorbable-ab); }
+    if(opts.aPlan!==false)applyAPlanDebuff(e);
+    if(inc>0){ player.hp=Math.max(0,player.hp-inc); player.recentDmg=(player.recentDmg||0)+inc; player.lastHitDmg=inc;
+      gainBehavior('vit',Math.min(4,.8+inc/220)); if(player.sh>0)gainBehavior('spi',.35);
+      addText({x:player.x,y:player.y-84,vy:-45,txt:`${opts.label||''}${critM>1?'💥爆擊 ':''}-${inc}`,col:critM>1?'#ff3838':'#ff6b6b',sz:critM>1?16:14,life:.75,max:.75});
+      if(player.hp>0)smartHealTick(s);
+      if(player.hp<=0){ const _lr=enemies.find(x=>LADDER_RANKS.includes(x.rank)&&x.hp>0);
+        if(_lr){ const C=causalState(); const partKey=C.date+':'+_lr.rank;
+          if(!C.partXp[partKey]){ C.partXp[partKey]=1; const part=addXpPct(causalBasePct(_lr.rank,profile.level||1)*(_lr.causalXpMult||1)*0.2).pct;
+            toast(`☯ 參與經驗 +${part}%（${RANK_CFG[_lr.rank].label}基礎20%）`,'#9ce3ff'); }
+          if(_lr.rank==='yearBoss'){ C.yearPending=true; C.yearHoldUntil=addDaysKey(C.date,5); saveNow();
+            toast('☯ 年王連戰中斷保留：封印待機5天，可無限次再挑戰','#b197fc'); }
+          else { const out=causalSettle(_lr.rank,'loss'); C.cancelled=true; saveNow();
+            toast(`☯ ${RANK_CFG[_lr.rank].label}戰敗：陰能量+${out.add.yin}，下次遇弱則弱・今日連戰結束`,'#ffd042'); } }
+        state='dead'; document.getElementById('deadModal').classList.remove('hidden'); } }
+    return inc; }
+  function behaviorLabel(e){ return e.variant?'【變異】':''; }
+  function monLabel(e){ const b={split:'【分裂型】',charge:'【衝鋒型】',ranged:'【遠程型】'}[e.behavior]||'';
+    return behaviorLabel(e)+b+(e.splitChild?'【分裂體】':''); }
+  function spawnEnemy(rank, x, y, opts={}) {
     const m = getMap(profile.map); if (m.isSafe) return;
+    // 小王/大王生態：場上同時最多一隻小王、一隻大王（練功塔階段王除外）
+    if(!profile.inTower&&!opts.force&&(rank==='miniBoss'||rank==='majorBoss')&&enemies.some(e=>e.rank===rank&&e.hp>0))return;
     const monLv = rollMonLv(rank); const sc = calcElastic(rank, monLv), cfg = RANK_CFG[rank];
     const nm = LADDER_RANKS.includes(rank) ? (m.m.major||m.m.zone||m.m.minion)
       : rank==='mage' ? m.m.mage : m.m[rank==='miniBoss'?'mini':rank==='zoneBoss'?'zone':rank==='majorBoss'?'major':rank] || m.m.minion;
@@ -1755,11 +1819,18 @@
     const elemResist = Math.min(.50, defBase*0.8*sc.factor + adaptLevel(element)*0.03);
     // 物理/魔法/屬性減傷：與三防分開的第二層減傷，依階級與彈性浮動，乘算疊加
     const redBase = {minion:.01,brute:.04,mage:.02,elite:.05,miniBoss:.07,zoneBoss:.09,majorBoss:.11,dayBoss:.10,weekBoss:.12,monthBoss:.14,yearBoss:.16}[rank]||.01;
-    const physRed = Math.min(.40, redBase*sc.factor*(rank==='mage'?0.6:1.15));
-    const magicRed = Math.min(.40, redBase*sc.factor*(rank==='mage'?1.3:0.85));
-    const elemRed = Math.min(.35, redBase*0.8*sc.factor);
+    const _pf=pressureFx();
+    const physRed = Math.min(.55, redBase*sc.factor*(rank==='mage'?0.6:1.15)+_pf.red*.5);
+    const magicRed = Math.min(.55, redBase*sc.factor*(rank==='mage'?1.3:0.85)+_pf.red*.5);
+    const elemRed = Math.min(.50, redBase*0.8*sc.factor+_pf.red*.4); // 反演化壓力減傷最高+25%分攤三減
     const dmgType = rank==='mage' ? 'magic' : (BOSS_RANKS.includes(rank) ? 'mixed' : 'phys');
     const adaptTypes=rollAdaptTypes(rank,sc.factor);
+    // 世界線生態+反演化壓力+變異+行為反演化（分裂/衝鋒/遠程）
+    const eco=worldEco(), pf=pressureFx();
+    const variant=!opts.splitChild&&['minion','brute','mage','elite'].includes(rank)&&Math.random()<eco.variantRate;
+    const behavior=opts.behavior||(['minion','brute','mage','elite'].includes(rank)&&Math.random()<.30?['split','charge','ranged'][Math.floor(Math.random()*3)]:null);
+    const dmgPlus1=['minion','brute','mage','elite'].includes(rank)?(18+(monLv+1)*2.2)/(18+monLv*2.2):1; // 怪物傷害+1級，王怪不套用
+    const ecoHp=eco.hp*pf.hp*(variant?1.35:1)*(opts.splitChild?.32:1), ecoDmg=eco.dmg*dmgPlus1*(variant?1.25:1)*(opts.splitChild?.75:1);
     let _hpMul=1,_dmgMul=1,_spdMul=1,_atkCdMul=1,_pDef=physDef,_mDef=magicDef;
     adaptTypes.forEach(a=>{ const k=a.light?0.5:1;
       if(a.id==='thick')_hpMul*=1+0.45*k; if(a.id==='highDmg')_dmgMul*=1+0.30*k;
@@ -1767,7 +1838,8 @@
       if(a.id==='slow'){_spdMul*=1-0.35*k;_atkCdMul*=1+0.45*k;_dmgMul*=1-0.25*k;} });
     enemies.push({
       rank, name: nm, buffName: m.m.mageBuff, x: Math.max(BOUNDS.x1, Math.min(BOUNDS.x2, x)), y: Math.max(BOUNDS.y1, Math.min(BOUNDS.y2, y)),
-      hp: Math.round(sc.hp*ls*_hpMul), maxHp: Math.round(sc.hp*ls*_hpMul), dmg: Math.round(sc.dmg*ls*_dmgMul), adaptTypes, adaptAtkCdMul:_atkCdMul, xp: sc.xp, monLv, causalYang:LADDER_RANKS.includes(rank)?causalState().pools[rank].yang:0, causalYin:LADDER_RANKS.includes(rank)?causalState().pools[rank].yin:0, causalStr:ls, causalXpMult:LADDER_RANKS.includes(rank)?causalXpMult(causalState().pools[rank]):1,
+      hp: Math.round(sc.hp*ls*_hpMul*ecoHp), maxHp: Math.round(sc.hp*ls*_hpMul*ecoHp), dmg: Math.round(sc.dmg*ls*_dmgMul*ecoDmg), adaptTypes, adaptAtkCdMul:_atkCdMul, xp: sc.xp*(opts.splitChild?.4:variant?1.6:1), monLv,
+      variant, behavior, splitChild:!!opts.splitChild, halfHealed:false, counterCd:0, behaviorCd:2+Math.random()*3, groupAmpCd:5+Math.random()*5, monShield:0, dmgPlus1:Math.round(dmgPlus1*100)/100, causalYang:LADDER_RANKS.includes(rank)?causalState().pools[rank].yang:0, causalYin:LADDER_RANKS.includes(rank)?causalState().pools[rank].yin:0, causalStr:ls, causalXpMult:LADDER_RANKS.includes(rank)?causalXpMult(causalState().pools[rank]):1,
       physDef:_pDef, magicDef:_mDef, elemResist, physRed, magicRed, elemRed, element, dmgType, elasticF: sc.factor,
       buffs:{atk:0,def:0,spd:0,shield:0,regen:0}, buffKind:'', debuffCd: 4+Math.random()*3, selfBuffCd: 6+Math.random()*4, skillCd: 2.5+Math.random()*2, chargeT:0, slamT:0, enraged:false, summoned:false,
       adaptEl: dominantElement(), adaptLv: adaptLevel(dominantElement()), spd: (rank==='brute'?58:rank==='mage'?60:72)*_spdMul,
@@ -1800,8 +1872,11 @@
     if (!m.isSafe) {
       spawnEnemy('minion', 1460, 700); spawnEnemy('minion', 1080, 680); spawnEnemy('minion', 1500, 860);
       spawnEnemy('brute', 1380, 620); spawnEnemy('mage', 1620, 720);
-      spawnEnemy('elite', 1120, 560); spawnEnemy('miniBoss', 1540, 520);
-      spawnEnemy(riftTier >= 3 ? 'majorBoss' : 'zoneBoss', 1680, 580);
+      spawnEnemy('elite', 1120, 560);
+      { const eco=worldEco(); // 小王生態：世界線越危險越常出現，場上最多一隻
+        if(profile.inTower||Math.random()<eco.miniRate+.35)spawnEnemy('miniBoss', 1540, 520);
+        if(!profile.inTower&&Math.random()<eco.majorRate)spawnEnemy('majorBoss', 1780, 460); }
+      spawnEnemy(riftTier >= 3 ? 'majorBoss' : 'zoneBoss', 1680, 580, {force:riftTier>=3});
       if(!riftTier && !profile.inTower){ const lr=causalPending();
         if(lr){ spawnEnemy(lr, 1900, 520); const C=causalState(),pool=C.pools[lr];
           announce(`☯ ${RANK_CFG[lr].label}登場！`,`因果連戰 ${C.queue.map(r=>RANK_CFG[r].label).join('→')}・陽${(+pool.yang).toFixed(1)}/陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}・基礎經驗${causalBasePct(lr,profile.level)}%`,{}); } }
@@ -1824,9 +1899,22 @@
     const typedRed = (1-(_pType==='magic'?(e.magicDef||0):(e.physDef||0))) * (1-(_pType==='magic'?(e.magicRed||0):(e.physRed||0))); // 物理/魔法防禦＋物理/魔法減傷兩層
     const elemFactor = CLASSES[profile.classId].element===e.element ? (1-(e.elemResist||0))*(1-(e.elemRed||0)) : (1-(e.elemResist||0)*0.35)*(1-(e.elemRed||0)*0.35); // 屬性防禦＋屬性減傷兩層
     const buffRed = (e.buffs&&e.buffs.def>0)?0.82:1; const shieldRed=(e.buffs&&e.buffs.shield>0)?0.75:1;
-    const red = adaptRed * typedRed * elemFactor * buffRed * shieldRed;
+    const aElemDown=player.aDebuff&&player.aDebuff.t>0?1-player.aDebuff.elem:1; // A案降屬性傷害
+    const red = adaptRed * typedRed * elemFactor * buffRed * shieldRed * aElemDown;
     const over=Math.max(0,(e.monLv||profile.stageLv||1)-profile.level); const overF=Math.pow(0.93,over)*(player.buffT>0?1.25:1); const _gs=getStats(); const execF=e.hp<e.maxHp*.25?1+_gs.execute:1; const _evoElite=BOSS_RANKS.includes(e.rank)?Math.max(skillEvoFx('main').eliteMult,skillEvoFx('ult').eliteMult):1; const final = Math.max(1, Math.round(amt * red * overF * execF * _evoElite));
-    e.hp -= final; e.flash = 0.12; spawnSparks(e.x,e.y-36,crit?'#ffe25c':'#ffb36b',crit?12:6); if(crit||e.rank==='zoneBoss'||e.rank==='majorBoss'){zoomPunch=Math.max(zoomPunch,crit?0.022:0.012); decals.push({x:e.x,y:e.y+4,r:crit?54:78,col:'rgba(255,120,60,',life:6,max:6});}
+    let _final=final;
+    if(e.monShield>0){ const ab=Math.min(e.monShield,_final); e.monShield-=ab; _final-=ab;
+      if(ab>0)addText({x:e.x,y:e.y-e.sz*0.7,vy:-36,txt:`🔵護盾-${ab}`,col:'#74c0fc',sz:11,life:.6,max:.6}); }
+    e.hp -= _final; e.flash = 0.12;
+    // A案血過半回血一次
+    if(e.hp>0&&!e.halfHealed&&e.hp<e.maxHp*.5){ e.halfHealed=true; const hl=Math.round(e.maxHp*aPlanFor(e).heal);
+      e.hp=Math.min(e.maxHp,e.hp+hl); addText({x:e.x,y:e.y-e.sz-18,vy:-38,txt:`💚血過半回血+${hl}`,col:'#69db7c',sz:12,life:.9,max:.9}); }
+    // 怪物反擊：被打時機率反擊，傷害浮動區間，全場冷卻防圍毆
+    if(e.hp>0&&state==='playing'&&!(player.inv>0)&&(e.counterCd||0)<=0&&MONSYS.behaviorCd<=0){
+      const _cd=Math.hypot(player.x-e.x,player.y-e.y);
+      const _chance=BOSS_RANKS.includes(e.rank)?.22:.16;
+      if(_cd<300&&Math.random()<_chance){ e.counterCd=2.2; MONSYS.behaviorCd=.7;
+        hurtPlayer(e,Math.round(e.dmg*(.55+Math.random()*.5)*(1-getStats().dmgRed)),{label:'↩️反擊 '}); } } spawnSparks(e.x,e.y-36,crit?'#ffe25c':'#ffb36b',crit?12:6); if(crit||e.rank==='zoneBoss'||e.rank==='majorBoss'){zoomPunch=Math.max(zoomPunch,crit?0.022:0.012); decals.push({x:e.x,y:e.y+4,r:crit?54:78,col:'rgba(255,120,60,',life:6,max:6});}
     addText({ x:e.x+(Math.random()-0.5)*22, y:e.y-e.sz*0.58, vy:-52, txt:crit?`暴 ${final}`:`${final}`, col:crit?'#ffe25c':'#fff', sz:crit?19:14, life:0.78, max:0.78 });
     const s = getStats();
     if (s.leech > 0) player.hp = Math.min(s.maxHp, player.hp + Math.round(final * (s.leech/100) * 0.25));
@@ -1834,6 +1922,16 @@
   }
 
   function onKill(e) {
+    // 反演化壓力：殺越快漲越快（連殺間隔短加成），高壓掉演化核心
+    { const now=gTime, gap=now-(MONSYS.lastKillAt||0); MONSYS.lastKillAt=now;
+      const gain=(BOSS_RANKS.includes(e.rank)?3:1.2)*(gap<2?1.8:gap<5?1.2:.7);
+      profile.monPressure=Math.min(100,monPressure()+gain);
+      if(pressureFx().core&&Math.random()<.06&&!profile.inTower){ loots.push({x:e.x+44,y:e.y+18,gem:makeGem('core',1,1),bob:2.6});
+        addText({x:e.x,y:e.y-e.sz-22,vy:-40,txt:'🧬 演化核心掉落！（反演化高壓）',col:'#c97aff',sz:13,life:1.1,max:1.1}); } }
+    // 分裂型：死亡生2隻分裂體（血32%傷75%獎勵降低，不再分裂）
+    if(e.behavior==='split'&&!e.splitChild&&!getMap(profile.map).isSafe){
+      for(let k=0;k<2;k++)spawnEnemy(e.rank==='elite'?'brute':e.rank,e.x+(k?70:-70),e.y+40,{splitChild:true,behavior:null,force:true});
+      addText({x:e.x,y:e.y-e.sz-20,vy:-38,txt:'🪱 分裂！生出2隻分裂體',col:'#a9e34b',sz:12,life:.95,max:.95}); }
     const rankMul=LADDER_RANKS.includes(e.rank)?12:['zoneBoss','majorBoss'].includes(e.rank)?8:e.rank==='miniBoss'?4:e.rank==='elite'?2.5:e.rank==='brute'||e.rank==='mage'?1.5:1;
     if(profile.classId==='mage')gainBehavior('int',2.2*rankMul); else if(profile.classId==='priest'){gainBehavior('spi',2.0*rankMul);gainBehavior('int',.8*rankMul);} else if(profile.classId==='archer'){gainBehavior('agi',1.8*rankMul);gainBehavior('str',.8*rankMul);} else gainBehavior('str',2.2*rankMul);
     gainBehavior('vit',.45*rankMul); gainBehavior('agi',.35*rankMul); if(BOSS_RANKS.includes(e.rank))gainBehavior('cha',(e.rank==='elite'?2:6)*rankMul);
@@ -1844,7 +1942,7 @@
     addText({ x:e.x+18, y:e.y-e.sz*0.58, vy:-38, txt:`+${xpGain}% 經驗`, col:'#9ce3ff', sz:11, life:0.7, max:0.7 });
     if(_xpAdded.levels&&!profile.inTower&&profile.level>mapTopLv()) setTimeout(()=>toast('此圖怪物等級太低、經驗大幅衰減，建議往下一張練功地圖推進','#9ce3ff'),600);
     loots.push({ x:e.x, y:e.y, gold: Math.round(25 * (LADDER_RANKS.includes(e.rank)?25:e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1) * (1+_st.goldFind/100)), bob:0 });
-    const dropChance = Math.min(1,(BOSS_RANKS.includes(e.rank) ? 1.0 : e.rank==='elite'?0.85:0.32)+_mf.dropChanceBonus);
+    const dropChance = Math.min(1,((BOSS_RANKS.includes(e.rank) ? 1.0 : e.rank==='elite'?0.85:0.32)+_mf.dropChanceBonus)*worldEco().drop*(e.splitChild?.4:e.variant?1.5:1)); // 世界線生態掉落
     if (!profile.inTower && Math.random() < dropChance) {
       const minR = LADDER_RANKS.includes(e.rank)?5 : e.rank==='majorBoss'?5 : e.rank==='zoneBoss'?4 : e.rank==='miniBoss'?3 : e.rank==='elite'?2 : 0; // rollRarity 依難度閘門封頂
       loots.push({ x:e.x+16, y:e.y, item:makeItem(null, Math.min(6, Math.max(minR, activeRiftTier)),0,_mf.total), bob:0.5 });
@@ -1879,7 +1977,7 @@
     const s = getStats(), cid = profile.classId;
     player.atkCd = Math.max(0.12, 0.34 / s.atkSpd * (1-s.cdr));
     player.atkAnim = 0.26; player.atkMax = 0.26; player.swingDir = -(player.swingDir || 1);
-    const evo=skillEvoFx('main'), dmgBase=s.rawDmg*evo.mult*(debuffOn('atkDown')?0.78:1); // 怪物降攻生效 player.atkCd*=evo.cdMult; player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse(); gainSkillUse('main'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',.55); if(cid==='priest')gainBehavior('cha',.12);
+    const evo=skillEvoFx('main'), dmgBase=s.rawDmg*evo.mult*(debuffOn('atkDown')?0.78:1)*(player.aDebuff&&player.aDebuff.t>0?1-player.aDebuff.atk:1); // 怪物降攻+A案降攻生效 player.atkCd*=evo.cdMult; player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse(); gainSkillUse('main'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',.55); if(cid==='priest')gainBehavior('cha',.12);
     const t = nearest(player.x, player.y, 580);
     if (t) { player.angle = Math.atan2(t.y - player.y, t.x - player.x); player.right = Math.cos(player.angle) >= 0; }
     const crit = Math.random() < s.critC;
@@ -2091,6 +2189,23 @@
       if(player.debuffs.poison>0 && !m.isSafe){ player._poisonT=(player._poisonT||0)+dt;
         if(player._poisonT>=1){ player._poisonT=0; const pd=Math.max(1,Math.round(s.maxHp*0.012)); player.hp=Math.max(1,player.hp-pd);
           addText({x:player.x,y:player.y-74,vy:-40,txt:`☠️-${pd}`,col:'#69db7c',sz:12,life:.6,max:.6}); } } }
+    // 反演化壓力衰減：停打慢慢降，回村降更快
+    profile.monPressure=Math.max(0,monPressure()-dt*(m.isSafe?3.2:(gTime-(MONSYS.lastKillAt||0)>6?.9:.18)));
+    MONSYS.behaviorCd=Math.max(0,MONSYS.behaviorCd-dt); MONSYS.groupAmpCd=Math.max(0,MONSYS.groupAmpCd-dt);
+    if(MONSYS.groupAmp){ MONSYS.groupAmp.t-=dt;
+      if(MONSYS.groupAmp.id==='regen'){ MONSYS._regenT=(MONSYS._regenT||0)+dt;
+        if(MONSYS._regenT>=1){ MONSYS._regenT=0; enemies.forEach(e=>{if(e.hp>0)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*.008);}); } }
+      if(MONSYS.groupAmp.t<=0)MONSYS.groupAmp=null; }
+    // A案debuff 8tick + 精神自動淨化（精神越高成功率越高）
+    if(player.aDebuff&&player.aDebuff.t>0){ player.aDebuff.t-=dt; player._purifyT=(player._purifyT||0)+dt;
+      if(player._purifyT>=1){ player._purifyT=0; const spi=(s.attrs&&s.attrs.spi)||10;
+        if(Math.random()<Math.min(.65,.06+spi*.006)){ player.aDebuff=null;
+          addText({x:player.x,y:player.y-104,vy:-36,txt:'✨ 精神淨化成功！A案debuff解除',col:'#8dffb0',sz:12,life:.9,max:.9}); } } }
+    // 遠程型投射物
+    for(let i=MONSYS.eShots.length-1;i>=0;i--){ const sh=MONSYS.eShots[i]; sh.x+=sh.vx*dt; sh.y+=sh.vy*dt; sh.life-=dt;
+      if(Math.hypot(sh.x-player.x,sh.y-(player.y-36))<34){ MONSYS.eShots.splice(i,1);
+        if(player.inv<=0&&Math.random()>=s.evade)hurtPlayer(sh.src,Math.round(sh.dmg*(1-s.dmgRed)),{label:'🏹遠程 '}); continue; }
+      if(sh.life<=0)MONSYS.eShots.splice(i,1); }
     if (keys.Space) castAtk();
 
     const ip = INTERACT_PILL;
@@ -2106,8 +2221,11 @@
       if (spawnT <= 0 && enemies.length < getDensity().cap) {
         spawnT = getDensity().spawn;
         const a = Math.random()*Math.PI*2;
-        const rr = Math.random();
-        const rk = rr < 0.15 ? 'mage' : rr < 0.35 ? 'brute' : rr < 0.45 ? 'elite' : 'minion';
+        const rr = Math.random(), eco=worldEco();
+        // 世界線生態：危險越高精英/小王/大王越常出現（小王大王場上各最多一隻，spawnEnemy守門）
+        let rk = rr < 0.15 ? 'mage' : rr < 0.35 ? 'brute' : rr < 0.35+eco.eliteRate ? 'elite' : 'minion';
+        if(!profile.inTower&&Math.random()<eco.majorRate*.12)rk='majorBoss';
+        else if(!profile.inTower&&Math.random()<eco.miniRate*.15)rk='miniBoss';
         spawnEnemy(rk, player.x + Math.cos(a)*410, player.y + Math.sin(a)*310);
       }
     }
@@ -2115,6 +2233,10 @@
     for (let i = enemies.length-1; i>=0; i--) {
       const e = enemies[i]; if (e.hp<=0) { enemies.splice(i,1); continue; }
       e.flash = Math.max(0, e.flash-dt); e.atkCd = Math.max(0, e.atkCd-dt); e.buffTimer = Math.max(0, e.buffTimer-dt);
+      e.counterCd=Math.max(0,(e.counterCd||0)-dt); e.behaviorCd=Math.max(0,(e.behaviorCd||0)-dt); e.groupAmpCd=Math.max(0,(e.groupAmpCd||0)-dt);
+      // 群體增幅：精英/小王/大王施放，同一時間只有一種
+      if(['elite','miniBoss','majorBoss'].includes(e.rank)&&e.groupAmpCd<=0&&Math.hypot(player.x-e.x,player.y-e.y)<560){
+        e.groupAmpCd=9+Math.random()*5; castGroupAmp(e); }
       if(e.buffs)Object.keys(e.buffs).forEach(k=>e.buffs[k]=Math.max(0,e.buffs[k]-dt));
       if(e.buffs&&e.buffs.regen>0)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*0.012*dt); // 再生增益
       if(e.poisonT>0){ e.poisonT-=dt; e._poisonTick=(e._poisonTick||0)+dt; if(e._poisonTick>=0.5){ e._poisonTick=0; const pd=Math.max(1,Math.round((e.poisonDps||0)*0.5)); e.hp-=pd; addText({x:e.x+14,y:e.y-e.sz*0.5,vy:-34,txt:`☠️${pd}`,col:'#69db7c',sz:11,life:.55,max:.55}); if(e.hp<=0)onKill(e); } } // 弓手毒箭持續毒傷
@@ -2149,46 +2271,38 @@
       if(['zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(e.rank)&&!e.summoned&&e.hp<e.maxHp*0.50){ e.summoned=true;
         for(let k=0;k<3;k++)spawnEnemy(k===0?'mage':'minion',e.x+(k-1)*130,e.y+90);
         addText({x:e.x,y:e.y-e.sz-30,vy:-34,txt:'👹 召喚援軍！',col:'#ff8844',sz:14,life:1.1,max:1.1}); }
-      if(e.slamT>0){ e.slamT-=dt; if(e.slamT<=0&&d<200&&player.inv<=0){ let inc=Math.round(e.dmg*1.6*(1-s.dmgRed));
-          if(player.sh>0){const ab=Math.min(player.sh,inc);player.sh-=ab;inc-=ab;}
-          if(inc>0){player.hp=Math.max(0,player.hp-inc);player.recentDmg=(player.recentDmg||0)+inc;player.lastHitDmg=inc;if(player.hp>0)smartHealTick(s);
-            addText({x:player.x,y:player.y-84,vy:-45,txt:`💥震地 -${inc}`,col:'#ff6b6b',sz:15,life:.8,max:.8});
-            if(player.hp<=0){state='dead';document.getElementById('deadModal').classList.remove('hidden');return;}} } }
+      if(e.slamT>0){ e.slamT-=dt; if(e.slamT<=0&&d<200&&player.inv<=0){ hurtPlayer(e,Math.round(e.dmg*1.6*(1-s.dmgRed)),{label:'💥震地 '}); if(state==='dead')return; } }
       else if(BOSS_RANKS.includes(e.rank)&&e.skillCd<=0&&d<250){ e.skillCd=7; e.slamT=0.8;
         addText({x:e.x,y:e.y-e.sz-30,vy:-30,txt:'⚠️ 震地預警！快閃開',col:'#ffd042',sz:13,life:.85,max:.85}); }
-      if(e.rank==='mage'&&e.skillCd<=0&&d<470&&d>120){ e.skillCd=3.2; let inc=Math.round(e.dmg*0.85*(1-s.magicDef)*(1-s.resist/100)*(1-s.dmgRed));
-          if(player.sh>0){const ab=Math.min(player.sh,inc);player.sh-=ab;inc-=ab;}
-          if(inc>0&&player.inv<=0){player.hp=Math.max(0,player.hp-inc);player.recentDmg=(player.recentDmg||0)+inc;player.lastHitDmg=inc;if(player.hp>0)smartHealTick(s);
-            addText({x:player.x,y:player.y-84,vy:-45,txt:`🔮魔法彈 -${inc}`,col:'#d896ff',sz:13,life:.75,max:.75});
-            if(player.hp<=0){state='dead';document.getElementById('deadModal').classList.remove('hidden');return;}} }
+      if(e.rank==='mage'&&e.skillCd<=0&&d<470&&d>120){ e.skillCd=3.2; hurtPlayer(e,Math.round(e.dmg*0.85*(1-s.magicDef)*(1-s.resist/100)*(1-s.dmgRed)),{label:'🔮魔法彈 '}); if(state==='dead')return; }
       if(e.rank==='brute'&&e.skillCd<=0&&d>170&&d<400){ e.skillCd=5; e.chargeT=0.38;
         addText({x:e.x,y:e.y-e.sz-20,vy:-30,txt:'💨 衝鋒！',col:'#ffaa5c',sz:12,life:.7,max:.7}); }
+      // 行為反演化：衝鋒型拉近爆發一擊額外破盾 / 遠程型保持距離射擊靠近後退（非目標全場冷卻防圍毆）
+      if(e.behavior==='charge'&&e.behaviorCd<=0&&MONSYS.behaviorCd<=0&&d>180&&d<430){ e.behaviorCd=5; MONSYS.behaviorCd=1.1; e.chargeT=0.42; e.chargeHit=true;
+        addText({x:e.x,y:e.y-e.sz-20,vy:-30,txt:'🐗 衝鋒型衝鋒！',col:'#ffaa5c',sz:12,life:.7,max:.7}); }
+      if(e.behavior==='ranged'&&e.behaviorCd<=0&&d<520&&d>110){ e.behaviorCd=2.6;
+        const _a=Math.atan2((player.y-36)-e.y,player.x-e.x);
+        MONSYS.eShots.push({x:e.x,y:e.y-40,vx:Math.cos(_a)*520,vy:Math.sin(_a)*520,dmg:Math.round(e.dmg*.8),life:1.4,src:e});
+        addText({x:e.x,y:e.y-e.sz-20,vy:-30,txt:'🏹 遠程射擊',col:'#ffd8a8',sz:11,life:.6,max:.6}); }
+      if(e.chargeT>0&&e.chargeHit&&d<e.r+44){ e.chargeHit=false;
+        hurtPlayer(e,Math.round(e.dmg*1.45*(1-s.dmgRed)),{label:'🐗衝鋒 ',pierce:aPlanFor(e).pierce+.15}); }
       if(e.chargeT>0){ e.chargeT-=dt; e.x+=(dx/d)*effSpd*4.2*dt; e.y+=(dy/d)*effSpd*3.6*dt; e.phase+=dt*14; }
-      else if(e.rank==='mage'&&d<215){ e.x-=(dx/d)*effSpd*dt; e.y-=(dy/d)*effSpd*0.85*dt; e.phase+=dt*7; } // 法師保持距離
+      else if((e.rank==='mage'||e.behavior==='ranged')&&d<215){ e.x-=(dx/d)*effSpd*dt; e.y-=(dy/d)*effSpd*0.85*dt; e.phase+=dt*7; } // 法師/遠程型保持距離，靠近後退
+      else if(e.behavior==='ranged'&&d<=360){ /* 遠程型站定射擊 */ }
       else if(e.rank==='mage'&&d<=330){ /* 法師站定施法，不貼臉 */ }
       else if (d > e.r + 32) { e.x += (dx/d)*effSpd*dt; e.y += (dy/d)*effSpd*0.85*dt; e.phase += dt*7; }
       else if (e.atkCd<=0 && player.inv<=0) {
         e.atkCd = 1.15*(e.adaptAtkCdMul||1);
-        if(Math.random()<s.evade*(hasAdapt(e,'accuracy')?0.5:1)){gainBehavior('agi',2.5);addText({x:player.x,y:player.y-74,vy:-45,txt:'閃避',col:'#9ce3ff',sz:13,life:.6,max:.6});e.atkCd=1.15;continue;} const _defDown=debuffOn('defDown')?0.12:0, _resDown=debuffOn('resDown')?18:0;
+        if(Math.random()<s.evade*(hasAdapt(e,'accuracy')?0.5:1)){gainBehavior('agi',2.5);addText({x:player.x,y:player.y-74,vy:-45,txt:'閃避',col:'#9ce3ff',sz:13,life:.6,max:.6});e.atkCd=1.15;continue;}
+        const _aDef=player.aDebuff&&player.aDebuff.t>0?player.aDebuff.def:0; // A案降三防
+        const _defDown=(debuffOn('defDown')?0.12:0)+_aDef, _resDown=(debuffOn('resDown')?18:0)+_aDef*100;
         const _physDef=Math.max(0,s.physDef-_defDown), _magicDef=Math.max(0,s.magicDef-_defDown), _resist=Math.max(0,s.resist-_resDown);
-        // 物理/魔法/屬性減傷分段：物理吃物理防禦、魔法吃魔法防禦+抗性、混合各半
         const _physPart=(1-_physDef), _magicPart=(1-_magicDef)*(1-_resist/100);
         const typedRed=e.dmgType==='magic'?_magicPart:e.dmgType==='mixed'?(_physPart+_magicPart)/2:_physPart*(1-_resist/400);
-        let inc = Math.round(e.dmg * ((e.buffs&&e.buffs.atk>0)?1.25:e.buffTimer>0?1.12:1.0) * (1 - s.dmgRed) * typedRed * (1+Math.max(0,(e.monLv||profile.stageLv||1)-profile.level)*0.09)); if(s.thorns)dmgEnemy(e,Math.max(1,Math.round(inc*s.thorns)),false);
-        gainBehavior('vit',Math.min(4,.8+inc/220)); if(player.sh>0)gainBehavior('spi',.35); if (player.sh > 0) { const _absorb=hasAdapt(e,'shieldBreak')?0.5:1; const ab = Math.min(player.sh, Math.round(inc*_absorb)); player.sh -= ab; inc -= ab; } if(hasAdapt(e,'atkDown'))applyPlayerDebuff('atkDown',e);
-        if (inc > 0) {
-          player.hp = Math.max(0, player.hp - inc); player.recentDmg=(player.recentDmg||0)+inc; player.lastHitDmg=inc; if(player.hp>0)smartHealTick(s);
-          addText({ x:player.x, y:player.y-74, vy:-45, txt:`-${inc}`, col:'#ff6b6b', sz:14, life:0.68, max:0.68 });
-          if (player.hp<=0) { const _lr=enemies.find(x=>LADDER_RANKS.includes(x.rank)&&x.hp>0);
-          if(_lr){ const C=causalState(); const partKey=C.date+':'+_lr.rank;
-            if(!C.partXp[partKey]){ C.partXp[partKey]=1; const part=addXpPct(causalBasePct(_lr.rank,profile.level||1)*(_lr.causalXpMult||1)*0.2).pct;
-              toast(`☯ 參與經驗 +${part}%（${RANK_CFG[_lr.rank].label}基礎20%，不疊組隊/藥水加成）`,'#9ce3ff'); }
-            if(_lr.rank==='yearBoss'){ C.yearPending=true; C.yearHoldUntil=addDaysKey(C.date,5); saveNow();
-              toast('☯ 年王連戰中斷保留：封印待機5天，可調整裝備無限次再挑戰（前三王不用重打）','#b197fc'); }
-            else { const out=causalSettle(_lr.rank,'loss'); C.cancelled=true; saveNow();
-              toast(`☯ ${RANK_CFG[_lr.rank].label}戰敗：陰能量+${out.add.yin}，下次遇弱則弱・今日連戰結束`,'#ffd042'); } }
-          state = 'dead'; document.getElementById('deadModal').classList.remove('hidden'); return; }
-        }
+        const inc = Math.round(e.dmg * ((e.buffs&&e.buffs.atk>0)?1.25:e.buffTimer>0?1.12:1.0) * (1 - s.dmgRed) * typedRed * (1+Math.max(0,(e.monLv||profile.stageLv||1)-profile.level)*0.09) * (0.9+Math.random()*0.2)); // 傷害浮動區間
+        if(s.thorns)dmgEnemy(e,Math.max(1,Math.round(inc*s.thorns)),false);
+        if(hasAdapt(e,'atkDown'))applyPlayerDebuff('atkDown',e);
+        hurtPlayer(e,inc,{}); if(state==='dead')return;
       }
     }
 
@@ -2394,11 +2508,11 @@
         ctx.restore();
         ctx.fillStyle='rgba(0,0,0,0.8)'; ctx.fillRect(_ep.x-26, _ep.y-e.sz+2, 52, 6);
         ctx.fillStyle=e.col; ctx.fillRect(_ep.x-25, _ep.y-e.sz+3, 50*Math.max(0,e.hp/e.maxHp), 4);
-        ctx.font='800 9.5px sans-serif'; ctx.textAlign='center'; ctx.fillStyle=e.col; ctx.fillText(`${BOSS_RANKS.includes(e.rank)?RANK_CFG[e.rank].label+'・':''}${e.name} Lv.${e.monLv||''} ${e.element||''}屬`, _ep.x, _ep.y-e.sz-3);
+        ctx.font='800 9.5px sans-serif'; ctx.textAlign='center'; ctx.fillStyle=e.col; ctx.fillText(`${BOSS_RANKS.includes(e.rank)?RANK_CFG[e.rank].label+'・':''}${e.name} Lv.${e.monLv||''} ${e.element||''}屬${monLabel(e)}`, _ep.x, _ep.y-e.sz-3);
         ctx.font='800 8.5px sans-serif'; ctx.fillStyle='#9ce3ff';
         ctx.fillText(`物防${Math.round((e.physDef||0)*100)}% 魔防${Math.round((e.magicDef||0)*100)}% 屬抗${Math.round((e.elemResist||0)*100)}%${e.buffTimer>0?' ✨'+(e.buffKind||'增益'):''}`, _ep.x, _ep.y-e.sz+8);
         if(BOSS_RANKS.includes(e.rank)){ ctx.fillStyle='#ffb36b'; ctx.fillText(`物減${Math.round((e.physRed||0)*100)}% 魔減${Math.round((e.magicRed||0)*100)}% 屬減${Math.round((e.elemRed||0)*100)}%`, _ep.x, _ep.y-e.sz+19); }
-        const _adaptTxt=[adaptLabel(e),e.adaptLv>0?`🧬抗${e.adaptEl} Lv.${e.adaptLv}`:''].filter(Boolean).join(' ');
+        const _adaptTxt=[adaptLabel(e),e.adaptLv>0?`🧬抗${e.adaptEl} Lv.${e.adaptLv}`:'',e.wlAffix||'',MONSYS.groupAmp?'📣'+MONSYS.groupAmp.name:''].filter(Boolean).join(' ');
         if(_adaptTxt){ ctx.font='800 9px sans-serif'; ctx.fillStyle='#c97aff'; ctx.fillText(_adaptTxt, _ep.x, _ep.y-e.sz-14); }
       } else {
         const _pp = interpPos(player); ctx.save(); ctx.translate(_pp.x, _pp.y);
@@ -2468,6 +2582,7 @@
     });
     bolts.forEach(b => { ctx.save(); ctx.strokeStyle=b.col; ctx.globalAlpha=b.life/b.max; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(b.x1,b.y1); ctx.lineTo((b.x1+b.x2)/2+(Math.random()-0.5)*26,(b.y1+b.y2)/2+(Math.random()-0.5)*26); ctx.lineTo(b.x2,b.y2); ctx.stroke(); ctx.restore(); });
     arrows.forEach(a => { ctx.save(); ctx.translate(a.x,a.y); ctx.rotate(a.a); ctx.strokeStyle=a.col; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(-18,0); ctx.lineTo(14,0); ctx.stroke(); ctx.restore(); });
+    MONSYS.eShots.forEach(sh=>{ ctx.save(); ctx.fillStyle='#ffd8a8'; ctx.beginPath(); ctx.arc(sh.x,sh.y,5,0,Math.PI*2); ctx.fill(); ctx.restore(); });
     beams.forEach(bm => { ctx.save(); ctx.globalAlpha=bm.life/bm.max; ctx.fillStyle='rgba(255,232,125,0.55)'; ctx.fillRect(bm.x-bm.r*0.35,bm.y-280,bm.r*0.7,295); ctx.restore(); });
     novas.forEach(n => { ctx.save(); ctx.globalAlpha=n.life/n.max; ctx.translate(n.x,n.y); ctx.scale(1,0.48); ctx.strokeStyle=n.col; ctx.lineWidth=10; ctx.beginPath(); ctx.arc(0,0,n.r,0,Math.PI*2); ctx.stroke(); ctx.restore(); });
     // Bloom sparks/embers + parallax mist (world space)
@@ -3249,7 +3364,7 @@
   const TOWER_DENS={low:{name:'初密度',mult:.7},mid:{name:'中密度',mult:1},high:{name:'高密度',mult:1.5}};
   SYS.orbs=[]; SYS.orbT=0;
   const _spawnEnemyOrig=spawnEnemy;
-  spawnEnemy=function(rank,x,y){ _spawnEnemyOrig(rank,x,y); const e=enemies[enemies.length-1]; if(!e)return;
+  spawnEnemy=function(rank,x,y,opts){ _spawnEnemyOrig(rank,x,y,opts); const e=enemies[enemies.length-1]; if(!e)return;
     const s=sysEnsure();
     if(profile.inTower){ const md=TOWER_MODES[s.towerMode]||TOWER_MODES.normal,dn=TOWER_DENS[s.towerDensity]||TOWER_DENS.mid;
       const waveScale=1+((profile.towerStage||1)-1)*.35+((profile.towerWave||1)-1)*.06; // 怪等級隨波次成長
@@ -3295,7 +3410,11 @@
       .map(([k,n])=>`${n} ${Math.round(w[k]||0)}`).join('・')}<br>
       <button type="button" class="btn-dark" id="sysPurify">✨ 淨化（腐敗-10・淨化+8）</button>
       <button type="button" class="btn-dark" id="sysAbsorb">🌀 吸收（腐敗+10・繁榮+6・掉寶提升）</button>
-      <span style="color:var(--dim);font-size:11px">六線≥20時怪物帶對應詞綴・區域王招式隨主導線變化</span></div>`;
+      <span style="color:var(--dim);font-size:11px">六線≥20時怪物帶對應詞綴・區域王招式隨主導線變化</span><br>
+      🧬 反演化壓力 ${Math.round(monPressure())}/100（新生怪血+${Math.round((pressureFx().hp-1)*100)}%・減傷+${Math.round(pressureFx().red*100)}%${pressureFx().core?'・高壓掉演化核心':''}，停打/回村衰減）<br>
+      🌐 世界線生態危險 ${worldEco().danger}（精英率${Math.round(worldEco().eliteRate*100)}%・變異率${Math.round(worldEco().variantRate*100)}%・小王率${Math.round(worldEco().miniRate*100)}%・大王率${Math.round(worldEco().majorRate*100)}%）<br>
+      📣 群體增幅：${MONSYS.groupAmp?MONSYS.groupAmp.name+' 剩'+Math.ceil(MONSYS.groupAmp.t)+'秒':'無（精英/小王/大王施放，同一時間一種）'}<br>
+      <span style="color:var(--dim);font-size:11px">全怪物：A案降攻/降三防/降屬性/破盾/半血回血・傷害+1級(王除外)・反擊爆擊・分裂/衝鋒/遠程行為・精神淨化</span></div>`;
     return `<h3>🌳 進化樹三主幹</h3>${tree}<h3>💎 寶石 1主動+4輔助真連結</h3>${linkHtml}
       <h3>⚔️ 六基本技能設定（勾選才能釋放・按鍵1-6或點技能列）</h3>${skills}<h3>👕 七色套裝/詞綴</h3>${setHtml}
       <h3>🗼 練功塔五模式×三密度</h3>${tower}<h3>🌐 世界線六線</h3>${wl}<div id="sysExtra"></div>`; }
@@ -3554,7 +3673,7 @@
   // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
   // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
   // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-skillcheck-adapt-1';
+  const GAME_VERSION='2026.12.29-monster-all-1';
   SYS.version=GAME_VERSION;
   function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
   function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
@@ -3729,6 +3848,52 @@
       s.skillOn={k1:false,k2:true}; openSysPanel(); renderSkillBar(); document.querySelector('[data-skill-on="k1"]')?.scrollIntoView({block:'center'});
       document.body.dataset.skillCheckTest=`manualOff=${manualOff} cdOff=${cdOff} manualOn=${manualOn} autoOff=${autoOff} autoOn=${autoOn} savedK1=${saved?.sys?.skillOn?.k1} savedK2=${saved?.sys?.skillOn?.k2} adapt=${adaptRows.join(',')} minion1000=${JSON.stringify(counts)} bossLabel=${adaptLabel(enemies[0])}`;
       console.log(document.body.dataset.skillCheckTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='monsterall'){ profile.classId='knight'; profile.level=13; profile.stage=3; enterMap('crypt'); state='playing';
+      const R={};
+      // A案+破盾+爆擊結算：護盾1000打1000傷，小怪破盾15%穿盾
+      enemies=[]; spawnEnemy('minion',player.x+200,player.y,{force:true}); const m1=enemies[0]; m1.behavior=null; m1.variant=false;
+      player.hp=getStats().maxHp; player.sh=1000; player.inv=0; player.aDebuff=null;
+      const hp0=player.hp; hurtPlayer(m1,1000,{noCrit:true}); R.aPlan=player.aDebuff?`atk${player.aDebuff.atk}/def${player.aDebuff.def}/elem${player.aDebuff.elem}/t${player.aDebuff.t}`:'none';
+      R.pierceHpLoss=hp0-player.hp; R.shieldLeft=player.sh;
+      // 半血回血一次
+      enemies=[]; spawnEnemy('elite',player.x+200,player.y,{force:true}); const el=enemies[0]; el.behavior=null;
+      el.hp=Math.round(el.maxHp*.6); dmgEnemy(el,Math.round(el.maxHp*.2),false); R.halfHeal=`${el.halfHealed}/${Math.round(el.hp/el.maxHp*100)}%`;
+      const hpAfterHeal=el.hp; dmgEnemy(el,10,false); R.halfHealOnce=el.hp<=hpAfterHeal;
+      // 爆擊率模擬
+      let critN=0; const cm={rank:'minion',variant:false,hp:100,maxHp:100}; for(let i=0;i<10000;i++)if(monCritRoll(cm)>1)critN++;
+      let bossCritFull=0; const cb={rank:'zoneBoss',variant:false,hp:100,maxHp:100}; for(let i=0;i<1000;i++)if(monCritRoll(cb)>1)bossCritFull++;
+      let bossCritHalf=0; cb.hp=40; for(let i=0;i<10000;i++)if(monCritRoll(cb)>1)bossCritHalf++;
+      R.crit=`minion${(critN/100).toFixed(1)}%/bossFull${bossCritFull}/bossHalf${(bossCritHalf/100).toFixed(1)}%`;
+      // 傷害+1級
+      R.dmgPlus1=`minion${m1.dmgPlus1}/zone${(()=>{enemies=[];spawnEnemy('zoneBoss',player.x+260,player.y,{force:true});return enemies[0].dmgPlus1;})()}`;
+      // 壓力
+      profile.monPressure=0; let hpP0=0; for(let i=0;i<50;i++){enemies=[];spawnEnemy('minion',player.x+200,player.y,{force:true});hpP0+=enemies[0].maxHp;} hpP0/=50;
+      profile.monPressure=100; let hpP1=0; for(let i=0;i<50;i++){enemies=[];spawnEnemy('minion',player.x+200,player.y,{force:true});hpP1+=enemies[0].maxHp;} hpP1/=50;
+      R.pressure=`fxHp${pressureFx().hp.toFixed(2)}/red${pressureFx().red}/core${pressureFx().core}/avgHpRatio${(hpP1/Math.max(1,hpP0)).toFixed(2)}`;
+      profile.monPressure=30;
+      // 分裂
+      enemies=[]; spawnEnemy('minion',player.x+200,player.y,{force:true,behavior:'split'}); const sp=enemies[0]; sp.hp=1; dmgEnemy(sp,999999,false);
+      R.split=`children${enemies.filter(e=>e.splitChild&&e.hp>0).length}`;
+      // 小王大王各最多一隻
+      enemies=[]; spawnEnemy('miniBoss',player.x+200,player.y); spawnEnemy('miniBoss',player.x+300,player.y);
+      spawnEnemy('majorBoss',player.x+400,player.y); spawnEnemy('majorBoss',player.x+500,player.y);
+      R.ecoCap=`mini${enemies.filter(e=>e.rank==='miniBoss').length}/major${enemies.filter(e=>e.rank==='majorBoss').length}/danger${worldEco().danger}`;
+      // 群體增幅只有一種+護盾/補血
+      MONSYS.groupAmp=null; MONSYS.groupAmpCd=0; const cast1=castGroupAmp(enemies[0]); const amp1=MONSYS.groupAmp&&MONSYS.groupAmp.name;
+      const cast2=castGroupAmp(enemies[0]); R.groupAmp=`${cast1}/${amp1}/second${cast2}`;
+      // 遠程行為射擊
+      enemies=[]; spawnEnemy('minion',player.x+320,player.y,{force:true,behavior:'ranged'}); const rg=enemies[0]; rg.behaviorCd=0; MONSYS.eShots=[];
+      for(let k=0;k<10;k++)update(1/30); R.ranged=`shots${MONSYS.eShots.length}/behavior${rg.behavior}`;
+      // 衝鋒行為
+      enemies=[]; spawnEnemy('brute',player.x+300,player.y,{force:true,behavior:'charge'}); const ch=enemies[0]; ch.behaviorCd=0; MONSYS.behaviorCd=0;
+      update(1/30); R.charge=`chargeT${(ch.chargeT||0).toFixed(2)}`;
+      // 反擊
+      enemies=[]; spawnEnemy('elite',player.x+120,player.y,{force:true}); const ct=enemies[0]; ct.hp=ct.maxHp=999999; ct.counterCd=0; MONSYS.behaviorCd=0;
+      player.hp=getStats().maxHp; player.sh=0; player.inv=0; let counterSeen=false;
+      for(let k=0;k<60&&!counterSeen;k++){ ct.counterCd=0; MONSYS.behaviorCd=0; const before=player.hp; dmgEnemy(ct,10,false); if(player.hp<before)counterSeen=true; }
+      R.counter=counterSeen;
+      document.body.dataset.monsterAllTest=Object.entries(R).map(([k,v])=>k+'='+v).join(' ');
+      console.log(document.body.dataset.monsterAllTest); }
     const _panel=(new URLSearchParams(location.search).get('autotest')||'');
     if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
       if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
