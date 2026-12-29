@@ -2263,12 +2263,13 @@
     } else {
       ip.classList.add('hidden');
       spawnT -= dt;
-      if (spawnT <= 0 && enemies.length < getDensity().cap && !enemies.some(e=>e.hp>0&&['zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(e.rank)&&Math.hypot(e.x-player.x,e.y-player.y)<900)) { // 區王戰暫停環境刷怪，單吃吃力但公平
-        spawnT = getDensity().spawn;
+      const _sz=profile.inTower?null:(typeof mapSizeInfo==='function'?mapSizeInfo():null);
+      if (spawnT <= 0 && enemies.length < Math.round(getDensity().cap*(_sz?_sz.capMult:1)) && !enemies.some(e=>e.hp>0&&['zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(e.rank)&&Math.hypot(e.x-player.x,e.y-player.y)<900)) { // 區王戰暫停環境刷怪，單吃吃力但公平；地圖大小綁密度：大圖/危險圖怪更多更密
+        spawnT = getDensity().spawn*(_sz?_sz.spawnMult:1);
         const a = Math.random()*Math.PI*2;
         const rr = Math.random(), eco=worldEco();
         // 世界線生態：危險越高精英/小王/大王越常出現（小王大王場上各最多一隻，spawnEnemy守門）
-        let rk = rr < 0.15 ? 'mage' : rr < 0.35 ? 'brute' : rr < 0.35+eco.eliteRate ? 'elite' : 'minion';
+        let rk = rr < 0.15 ? 'mage' : rr < 0.35 ? 'brute' : rr < 0.35+eco.eliteRate+(_sz?_sz.eliteBonus:0) ? 'elite' : 'minion';
         if(!profile.inTower&&Math.random()<eco.majorRate*.12)rk='majorBoss';
         else if(!profile.inTower&&Math.random()<eco.miniRate*.15)rk='miniBoss';
         spawnEnemy(rk, player.x + Math.cos(a)*410, player.y + Math.sin(a)*310);
@@ -2701,11 +2702,23 @@
     }
     enemies.forEach(e => { mCtx.fillStyle = e.col; mCtx.beginPath(); mCtx.arc(mx(e.x), my(e.y), (e.rank==='minion'?1.8:3)*(miniBig?1.5:1), 0, Math.PI*2); mCtx.fill(); });
     loots.forEach(l => { if (l.item||l.gem||l.potion) { mCtx.fillStyle = l.item?getRar(l.item.rarity).color:l.gem?gemColorOf(l.gem).color:(l.potion==='hp'?'#ff6b6b':'#4dabf7'); mCtx.fillRect(mx(l.x)-1.5, my(l.y)-1.5, 3, 3); } });
+    // 小地圖探索迷霧（照 AnimA）：走過的路線才亮，沒走過的地方是黑的（村莊/練功塔不套）
+    if(!m.isSafe&&!profile.inTower&&window.__SYS&&__SYS.route&&__SYS.route.length>1){
+      const cell=80, GW=Math.ceil(ARENA_W/cell), GH=Math.ceil(ARENA_H/cell);
+      if(!__SYS.explored)__SYS.explored=new Set();
+      for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
+        const cx=gx*cell+cell/2, cy=gy*cell+cell/2;
+        if((cx-player.x)*(cx-player.x)+(cy-player.y)*(cy-player.y)<300*300)__SYS.explored.add(gy*GW+gx); }
+      mCtx.fillStyle='rgba(2,2,6,0.92)';
+      for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){ if(__SYS.explored.has(gy*GW+gx))continue;
+        mCtx.fillRect(mx(gx*cell),my(gy*cell),Math.ceil(cell*sxm)+1,Math.ceil(cell*sym)+1); }
+      __SYS.explorePct=Math.round(__SYS.explored.size/(GW*GH)*100);
+    }
     mCtx.fillStyle='#ffffff';mCtx.beginPath();mCtx.arc(mx(player.x),my(player.y),miniBig?5:3.4,0,Math.PI*2);mCtx.fill();
     mCtx.strokeStyle='#5caeff';mCtx.lineWidth=1.6;mCtx.beginPath();mCtx.arc(mx(player.x),my(player.y),miniBig?8:5.4,0,Math.PI*2);mCtx.stroke();
     mCtx.strokeStyle='#3c3227';mCtx.strokeRect(1,1,mw-2,mh-2);
     mCtx.font='800 8px sans-serif';mCtx.textAlign='left';mCtx.fillStyle='rgba(255,227,148,0.9)';
-    mCtx.fillText(miniBig?'點圖縮小':'點圖放大',4,mh-4); }
+    mCtx.fillText((!m.isSafe&&window.__SYS&&__SYS.explorePct!=null?`探索${__SYS.explorePct}%・`:'')+(miniBig?'點圖縮小':'點圖放大'),4,mh-4); }
   }
 
   const _elCache={}; function elById(id){ return _elCache[id]||(_elCache[id]=document.getElementById(id)); }
@@ -3164,11 +3177,23 @@
 
   // ===== 2.5D回歸整合：20張練功地圖(1-5…96-100)每圖怪混等級帶/程序地圖/練功塔/組隊房間 =====
   const REGION_NAMES=['暮光修道院','寒霧墓園','修道院鐘塔','荊棘大教堂','腐沼邊境','毒霧林地','沉沒神殿','沼澤王庭','熔岩裂谷','黑曜礦坑','炎魔祭壇','熔火王座','霜蝕邊境','冰脈廢墟','永冬聖殿','冰冠王庭','虛空裂口','星界迴廊','終焉祭壇','虛空王座'];
+  // 地圖大小跟主題綁定（照 AnimA 花園取證）：花園/地下室/監獄類小到中型快速推進；
+  // 森林/雪山/沙漠/黑土地類大型長路線岔路多；地獄口/不透水路徑類大型+危險高密度。
+  // scale=路線長度縮放、capMult/spawnMult=怪物密度、props=增益石/寶箱/酒桶數、extra=沿路線預置怪群、eliteBonus=精英率加成
+  const MAP_SIZE_KINDS={
+    small:{id:'small',label:'小型・快速推進',scale:.60,capMult:.75,spawnMult:1.25,props:8,extra:0,eliteBonus:0},
+    medium:{id:'medium',label:'中型',scale:.80,capMult:1,spawnMult:1,props:12,extra:2,eliteBonus:0},
+    large:{id:'large',label:'大型・長路線',scale:1,capMult:1.35,spawnMult:.8,props:18,extra:5,eliteBonus:.02},
+    danger:{id:'danger',label:'大型危險・高密度',scale:1,capMult:1.6,spawnMult:.65,props:20,extra:7,eliteBonus:.06}};
+  const MAP_SIZES=['small','small','medium','medium','medium','large','medium','large','large','medium','medium','large','large','large','medium','large','danger','large','danger','danger'];
+  function mapSizeInfo(n){ return MAP_SIZE_KINDS[MAP_SIZES[Math.max(1,Math.min(20,n||profile.stage||1))-1]]; }
   const THEME_MAPS=['graveyard','crypt','swamp','lava','frost','abyss'];
   let procProps=[], procRoute='';
   function seededRand(seed){let x=seed%2147483647; if(x<=0)x+=2147483646; return()=> (x=x*16807%2147483647)/2147483647;}
   function genProcedural(){ const seed=Date.now()%100000+ (profile.stage||1)*7919; const rnd=seededRand(seed); procProps=[];
-    for(let i=0;i<14;i++)procProps.push({type:i%5===0?'stone':i%5===1?'chest':i%5===2?'barrel':'rock',x:260+rnd()*2040,y:260+rnd()*980,used:false,cd:0});
+    const sz=mapSizeInfo(); // 大圖增益石/寶箱分散更多，小圖快速推進放少一點
+    const cyc=(sz.id==='large'||sz.id==='danger')?['stone','chest','barrel','rock','chest','stone','barrel','rock']:['stone','chest','barrel','rock','rock'];
+    for(let i=0;i<sz.props;i++)procProps.push({type:cyc[i%cyc.length],x:260+rnd()*2040,y:260+rnd()*980,used:false,cd:0});
  }
   const _enterMapOrig=enterMap;
   enterMap=function(mapId,riftTier=0){ if(mapId!=='citadel'&&!profile.inTower){} _enterMapOrig(mapId,riftTier); player.buffT=0; decals.length=0;ghosts.length=0;sparks.length=0;dusts.length=0;releaseMemory(false);embers=Array.from({length:26},()=>({x:BOUNDS.x1+Math.random()*(BOUNDS.x2-BOUNDS.x1),y:BOUNDS.y1+Math.random()*(BOUNDS.y2-BOUNDS.y1),vx:(Math.random()-0.5)*16,vy:-10-Math.random()*22,sz:1.4+Math.random()*2.2,ph:Math.random()*6})); genProcedural();
@@ -3183,7 +3208,7 @@
     profile.stage=map; profile.stageLv=mapBaseLv(map)+2; profile.inTower=false;
     const theme=map<=3?'graveyard':map<=6?'crypt':map<=9?'swamp':map<=12?'lava':map<=16?'frost':'abyss';
     document.getElementById('mapModal').classList.add('hidden'); enterMap(theme,0); state='playing';
-    toast(`練功地圖(${mapBaseLv(map)}-${mapTopLv(map)}) ${REGION_NAMES[map-1]}・怪Lv.${mapBaseLv(map)}-${mapTopLv(map)}混在同一圖・T${Math.min(5,Math.ceil(map/4))}`,'#ffe394'); }
+    toast(`練功地圖(${mapBaseLv(map)}-${mapTopLv(map)}) ${REGION_NAMES[map-1]}・${mapSizeInfo(map).label}・怪Lv.${mapBaseLv(map)}-${mapTopLv(map)}混在同一圖・T${Math.min(5,Math.ceil(map/4))}`,'#ffe394'); }
   function renderMapModal(){ ensureProfile(); const dt=document.getElementById('diffTabs'); dt.innerHTML='';
     DIFFS.forEach(d=>{const b=document.createElement('button');b.type='button';b.className='diff-btn'+(profile.diff===d.id?' act':'');b.textContent=(diffUnlocked(d.id)?'':'🔒')+d.name;b.onclick=()=>{if(!diffUnlocked(d.id))return toast('需先通關上一難度（正式規則：普通20圖全過才開困難）','#ff8787');profile.diff=d.id;saveNow();renderMapModal();updateHud();};dt.appendChild(b);});
     const dr=document.getElementById('densityRow'); if(dr){dr.innerHTML=''; DENSITIES.forEach(dn=>{const b=document.createElement('button');b.type='button';b.className='diff-btn'+(profile.density===dn.id?' act':'');b.textContent=dn.name;b.onclick=()=>{profile.density=dn.id;saveNow();renderMapModal();updateHud();};dr.appendChild(b);});}
@@ -3192,7 +3217,7 @@
     home.querySelector('button').onclick=()=>{document.getElementById('mapModal').classList.add('hidden');profile.inTower=false;enterMap('citadel');state='playing';}; ml.appendChild(home);
     for(let reg=1;reg<=20;reg++){ const chap=Math.ceil(reg/4); const base=mapBaseLv(reg), top=mapTopLv(reg); const row=document.createElement('div');row.className='wp-item';row.style.alignItems='flex-start';
       const locked=reg>profile.unlockedStage&&base>profile.level+10;
-      row.innerHTML=`<div><strong>練功地圖(${base}-${top}) ${REGION_NAMES[reg-1]}</strong>${profile.clearedStages.includes(reg)?' ✓':''}${locked?' 🔒':''}<div style="font-size:10.5px;color:var(--dim)">第${chap}章・怪Lv.${base}-${top}混在同一圖往前推・深處區域王Lv.${top}・T${chap}底材・下一階混入${{normal:0,hard:30,nightmare:50,hell:70,chaos:90}[profile.diff]}%・最高${profile.diff==='normal'?'紫史詩':'橘傳說'}・金不直掉・世界線腐敗${profile.worldline[reg]||0}</div></div><button type="button" class="btn-dark" data-map="${reg}">進入</button>`;
+      row.innerHTML=`<div><strong>練功地圖(${base}-${top}) ${REGION_NAMES[reg-1]}</strong>${profile.clearedStages.includes(reg)?' ✓':''}${locked?' 🔒':''}<div style="font-size:10.5px;color:var(--dim)">第${chap}章・${mapSizeInfo(reg).label}（路線${mapSizeInfo(reg).scale<.7?'短':mapSizeInfo(reg).scale<.9?'中':'長'}・密度×${mapSizeInfo(reg).capMult}・增益石/寶箱${mapSizeInfo(reg).props}）・怪Lv.${base}-${top}混在同一圖往前推・深處區域王Lv.${top}・T${chap}底材・下一階混入${{normal:0,hard:30,nightmare:50,hell:70,chaos:90}[profile.diff]}%・最高${profile.diff==='normal'?'紫史詩':'橘傳說'}・金不直掉・世界線腐敗${profile.worldline[reg]||0}</div></div><button type="button" class="btn-dark" data-map="${reg}">進入</button>`;
       row.querySelector('[data-map]').onclick=()=>enterStage(reg); ml.appendChild(row); } }
   const TOWER_TIERS=[{t:1,name:'青銅練功塔',stages:4,fee:20000,col:'#cd7f32'},{t:2,name:'銀練功塔',stages:6,fee:200000,col:'#dce2ec'},{t:3,name:'黃金練功塔',stages:8,fee:500000,col:'#ffd042'},{t:4,name:'鉑金練功塔',stages:10,fee:1000000,col:'#74c0fc'}];
   function renderRift(){ const rg=document.getElementById('riftGrid'); rg.innerHTML='';
@@ -3577,12 +3602,19 @@
     const forced=forceId||(params.has('autotest')?params.get('shape'):null);
     const shape=ROUTE_SHAPES.find(r=>r.id===forced)||ROUTE_SHAPES[Math.floor(Math.random()*ROUTE_SHAPES.length)];
     SYS.wallShape=shape.name; procRoute=shape.name;
+    const sz=mapSizeInfo(); SYS.mapSize=sz; SYS.explored=new Set(); // 小地圖探索：沒走過的地方是黑的
     const mx=Math.random()<.5, my=Math.random()<.5;
-    const jit=()=>Math.round((Math.random()-.5)*110);
+    const jit=()=>Math.round((Math.random()-.5)*110*sz.scale);
     const xf=pts=>pts.map(([x,y],i)=>{ const jx=(i>0&&i<pts.length-1)?jit():0, jy=(i>0&&i<pts.length-1)?jit():0;
-      let nx=x+jx, ny=y+jy; if(mx)nx=ARENA_W-nx; if(my)ny=ARENA_H-ny;
+      // 路線長度跟地圖大小綁定：小圖路線壓縮快速推進，大圖用滿場地長路線
+      let nx=ARENA_W/2+(x+jx-ARENA_W/2)*sz.scale, ny=ARENA_H/2+(y+jy-ARENA_H/2)*sz.scale;
+      if(mx)nx=ARENA_W-nx; if(my)ny=ARENA_H-ny;
       return [Math.max(BOUNDS.x1+60,Math.min(BOUNDS.x2-60,nx)),Math.max(BOUNDS.y1+60,Math.min(BOUNDS.y2-60,ny))]; });
     SYS.route=xf(shape.pts); SYS.branches=shape.branch?[xf(shape.branch)]:[];
+    if((sz.id==='large'||sz.id==='danger')&&!shape.open){ // 大圖岔路多：再加一條支線（死路放寶箱/增益石）
+      const bp=routePointAt(SYS.route,.55), bl=420*sz.scale;
+      const bx=Math.max(BOUNDS.x1+80,Math.min(BOUNDS.x2-80,bp.x-bp.dy*bl)), by=Math.max(BOUNDS.y1+80,Math.min(BOUNDS.y2-80,bp.y+bp.dx*bl));
+      SYS.branches.push([[Math.round(bp.x),Math.round(bp.y)],[Math.round(bx),Math.round(by)]]); }
     const HALF=150, TH=30; // 走廊半寬150（全寬300可戰鬥），牆厚30
     const addWall=(cx,cy,w,h)=>{ if(w<50&&h<50)return;
       SYS.walls.push({x:Math.max(BOUNDS.x1,Math.min(BOUNDS.x2,cx)),y:Math.max(BOUNDS.y1,Math.min(BOUNDS.y2,cy)),w,h}); };
@@ -3617,6 +3649,14 @@
       const rp=routePointAt(SYS.route,t), off=(i%2?1:-1)*98;
       pr.x=rp.x-rp.dy*off; pr.y=rp.y+rp.dx*off; });
     SYS.routeLen=Math.round(routePointAt(SYS.route,1).total);
+    // 大圖/危險圖沿路線預置更多怪群（群落分布），小圖不加、快速推進
+    for(let i=0;i<sz.extra;i++){ const t=.16+(i/Math.max(1,sz.extra-1||1))*.62;
+      const rp=routePointAt(SYS.route,t), off=(i%2?1:-1)*78;
+      spawnEnemy(i%3===2?'brute':'minion',rp.x-rp.dy*off,rp.y+rp.dx*off); }
+    // 支線死路盡頭放較好獎勵（寶箱/增益石），探索有回報
+    (SYS.branches||[]).forEach((b,bi)=>{ const end=b[b.length-1];
+      const pr=procProps.find(p=>p.type==='chest'&&!p._branch)||procProps.find(p=>!p._branch);
+      if(pr){pr._branch=1;pr.x=end[0];pr.y=end[1];} });
   }
   function resolveWalls(o,r){ SYS.walls.forEach(w=>{ const cx=Math.max(w.x-w.w/2,Math.min(w.x+w.w/2,o.x));
       const cy=Math.max(w.y-w.h/2,Math.min(w.y+w.h/2,o.y)); const dx=o.x-cx,dy=o.y-cy,d=Math.hypot(dx,dy);
@@ -3626,7 +3666,7 @@
           if(m===left)o.x=w.x-w.w/2-r; else if(m===right)o.x=w.x+w.w/2+r; else if(m===top)o.y=w.y-w.h/2-r; else o.y=w.y+w.h/2+r; } } }); }
   const _enterMapOrig2=enterMap;
   enterMap=function(mapId,riftTier){ _enterMapOrig2(mapId,riftTier); genWalls(); SYS.summons=[]; SYS.orbs=[];
-    if(!getMap(profile.map).isSafe)setTimeout(()=>toast(`🧱 程序地圖：${SYS.wallShape}（入口→深處區域王・每次進入路線不同）`,'#9ce3ff'),500); };
+    if(!getMap(profile.map).isSafe&&!profile.inTower)setTimeout(()=>toast(`🧱 程序地圖：${SYS.wallShape}・${SYS.mapSize?SYS.mapSize.label:''}・路線長${SYS.routeLen||0}（入口→深處區域王・每次進入路線不同・小地圖走過才亮）`,'#9ce3ff'),500); };
   // ---- 8. 召喚實體：召喚寶石+寵物，獨立模型跟隨攻擊 ----
   SYS.summons=[];
   function summonDefs(){ const s=sysEnsure(),defs=[];
@@ -3838,7 +3878,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-procmap-1';
+  const GAME_VERSION='2026.12.29-mapsize-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4174,6 +4214,21 @@
       player.inv=9999;
       document.body.dataset.mapShapeTest=rows.join(' ');
       console.log(document.body.dataset.mapShapeTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='mapsize'){
+      const rows=[];
+      [1,3,6,10,13,17,20].forEach(n=>{ profile.stage=n; profile.inTower=false;
+        enterMap(n<=3?'graveyard':n<=6?'crypt':n<=9?'swamp':n<=12?'lava':n<=16?'frost':'abyss'); state='playing'; genWalls('loop');
+        const sz=mapSizeInfo(n);
+        rows.push(`圖${n}${REGION_NAMES[n-1]}:${sz.label}/路線${SYS.routeLen}/牆${SYS.walls.length}/支線${SYS.branches.length}/道具${procProps.length}(石${procProps.filter(p=>p.type==='stone').length}箱${procProps.filter(p=>p.type==='chest').length})/怪${enemies.length}/密度上限${Math.round(getDensity().cap*sz.capMult)}`);
+      });
+      // 探索迷霧：入口附近亮、深處黑；走到深處後亮
+      profile.stage=6; enterMap('crypt'); state='playing'; genWalls('loop'); render(); render();
+      const pct0=SYS.explorePct||0, en=SYS.route[SYS.route.length-1];
+      player.x=en[0]; player.y=en[1]; render(); render();
+      rows.push(`探索:入口${pct0}%→深處${SYS.explorePct||0}%`);
+      player.inv=9999;
+      document.body.dataset.mapSizeTest=rows.join(' | ');
+      console.log(document.body.dataset.mapSizeTest); }
     const _panel=(new URLSearchParams(location.search).get('autotest')||'');
     if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
       if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
