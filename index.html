@@ -768,6 +768,7 @@
       <span class="chip" id="uiEvoChip">演化：未適應</span>
       <span class="chip" id="uiCausalChip" style="border-color:#9775fa;color:#d0bfff">☯ 因果王：—</span>
       <span class="chip" id="uiXpChip" style="border-color:#4dabf7;color:#a5d8ff">經驗 0%</span>
+      <span class="chip" id="uiDebuffChip" style="display:none;border-color:#ff6b6b;color:#ffb3b3;background:rgba(90,10,10,.72)">降益：無</span>
     </div>
   </div>
 
@@ -2136,7 +2137,7 @@
       hp: Math.round(sc.hp*ls*_hpMul*ecoHp), maxHp: Math.round(sc.hp*ls*_hpMul*ecoHp), dmg: Math.round(sc.dmg*ls*_dmgMul*ecoDmg), adaptTypes, adaptAtkCdMul:_atkCdMul, xp: sc.xp*(opts.splitChild?.4:variant?1.6:1), monLv,
       variant, behavior, splitChild:!!opts.splitChild, halfHealed:false, counterCd:0, behaviorCd:2+Math.random()*3, groupAmpCd:5+Math.random()*5, monShield:0, dmgPlus1:Math.round(dmgPlus1*100)/100, causalYang:LADDER_RANKS.includes(rank)?causalState().pools[rank].yang:0, causalYin:LADDER_RANKS.includes(rank)?causalState().pools[rank].yin:0, causalStr:ls, causalXpMult:LADDER_RANKS.includes(rank)?causalXpMult(causalState().pools[rank]):1,
       physDef:_pDef, magicDef:_mDef, elemResist, physRed, magicRed, elemRed, element, dmgType, elasticF: sc.factor,
-      buffs:{atk:0,def:0,spd:0,shield:0,regen:0}, buffKind:'', debuffCd: 4+Math.random()*3, selfBuffCd: 6+Math.random()*4, skillCd: 2.5+Math.random()*2, chargeT:0, slamT:0, enraged:false, summoned:false,
+      buffs:{atk:0,def:0,spd:0,shield:0,regen:0}, buffKind:'', debuffCd: 1.6+Math.random()*1.6, selfBuffCd: 6+Math.random()*4, skillCd: 2.5+Math.random()*2, chargeT:0, slamT:0, enraged:false, summoned:false,
       adaptEl: dominantElement(), adaptLv: adaptLevel(dominantElement()), spd: (rank==='brute'?58:rank==='mage'?60:72)*_spdMul,
       r: cfg.sz * 0.28, sz: cfg.sz, col: cfg.col, atkCd: 0.8, buffCd: 3.5, buffTimer: 0, flash: 0, phase: Math.random()*6, right: false
     });
@@ -2148,12 +2149,18 @@
     else if(kind==='shield') e.buffs.shield=5;
     else e.buffs[kind]=5; return b; }
   // 怪物降益技能：降攻/降防/降抗/緩速/中毒/吸魔，對玩家生效有時限
-  const MON_DEBUFFS=[{id:'atkDown',name:'降攻',ico:'⬇️⚔️',dur:6},{id:'defDown',name:'破防',ico:'⬇️🛡️',dur:6},{id:'resDown',name:'降抗',ico:'⬇️✨',dur:6},{id:'slow',name:'緩速',ico:'🐌',dur:4},{id:'poison',name:'中毒',ico:'☠️',dur:5},{id:'manaDrain',name:'吸魔',ico:'🌀',dur:1}];
+  const MON_DEBUFFS=[{id:'atkDown',name:'降攻',ico:'⬇️⚔️',dur:7,fx:'攻擊-32%'},{id:'defDown',name:'破防',ico:'⬇️🛡️',dur:7,fx:'物魔防-18%'},{id:'resDown',name:'降抗',ico:'⬇️✨',dur:7,fx:'抗性-26'},{id:'slow',name:'緩速',ico:'🐌',dur:5,fx:'移速-48%'},{id:'poison',name:'中毒',ico:'☠️',dur:6,fx:'每秒-1.8%血'},{id:'manaDrain',name:'吸魔',ico:'🌀',dur:3,fx:'法力-70'}]; // 2026-12-30 降益沒感覺：頻率/效果/圖示浮字全面加強
   function applyPlayerDebuff(kind,src){ player.debuffs=player.debuffs||{}; const d=MON_DEBUFFS.find(x=>x.id===kind)||MON_DEBUFFS[0];
-    if(kind==='manaDrain') player.mp=Math.max(0,(player.mp||0)-40);
-    else player.debuffs[kind]=Math.max(player.debuffs[kind]||0,d.dur);
-    addText({x:player.x,y:player.y-96,vy:-36,txt:`${d.ico} ${src?src.name+'・':''}${d.name}`,col:'#ff8787',sz:12,life:0.95,max:0.95}); return d; }
+    if(kind==='manaDrain') player.mp=Math.max(0,(player.mp||0)-70);
+    player.debuffs[kind]=Math.max(player.debuffs[kind]||0,d.dur);
+    player._debuffCount=(player._debuffCount||0)+1; player._lastDebuff=d.id;
+    addText({x:player.x,y:player.y-104,vy:-38,txt:`${d.ico} ${d.name} ${d.fx}（${d.dur}秒）`,col:'#ff6b6b',sz:15,life:1.4,max:1.4}); renderDebuffChip(); return d; }
   function debuffOn(id){ return !!(player.debuffs&&player.debuffs[id]>0); }
+  function renderDebuffChip(){ const c=document.getElementById('uiDebuffChip'); if(!c)return;
+    const act=MON_DEBUFFS.filter(d=>player.debuffs&&player.debuffs[d.id]>0);
+    const hasA=player.aDebuff&&player.aDebuff.t>0;
+    c.textContent=(act.length||hasA)?('⬇️降益 '+act.map(d=>`${d.ico}${d.name}${Math.ceil(player.debuffs[d.id])}s`).join(' ')+(hasA?` ⬇️A案${Math.ceil(player.aDebuff.t)}s`:'')):'';
+    c.style.display=(act.length||hasA)?'':'none'; }
 
   function enterMap(mapId, riftTier = 0) {
     profile.map = mapId; activeRiftTier = riftTier;
@@ -2272,7 +2279,7 @@
     const s = getStats(), cid = profile.classId;
     player.atkCd = Math.max(0.12, 0.34 / s.atkSpd * (1-s.cdr));
     player.atkAnim = 0.26; player.atkMax = 0.26; player.swingDir = -(player.swingDir || 1);
-    const evo=skillEvoFx('main'), dmgBase=s.rawDmg*evo.mult*(debuffOn('atkDown')?0.78:1)*(player.aDebuff&&player.aDebuff.t>0?1-player.aDebuff.atk:1); // 怪物降攻+A案降攻生效 player.atkCd*=evo.cdMult; player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse(); gainSkillUse('main'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',.55); if(cid==='priest')gainBehavior('cha',.12);
+    const evo=skillEvoFx('main'), dmgBase=s.rawDmg*evo.mult*(debuffOn('atkDown')?0.68:1)*(player.aDebuff&&player.aDebuff.t>0?1-player.aDebuff.atk:1); // 怪物降攻+A案降攻生效 player.atkCd*=evo.cdMult; player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse(); gainSkillUse('main'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',.55); if(cid==='priest')gainBehavior('cha',.12);
     const t = nearest(player.x, player.y, 580);
     if (t) { player.angle = Math.atan2(t.y - player.y, t.x - player.x); player.right = Math.cos(player.angle) >= 0; }
     const crit = Math.random() < s.critC;
@@ -2472,7 +2479,7 @@
     const ml = Math.sqrt(mx*mx+my*my); if (ml > 1) { mx/=ml; my/=ml; }
     if (player.dashT > 0) { player.dashT -= dt; player.x += player.dx*660*dt; player.y += player.dy*560*dt; gainBehavior('agi',dt*7); }
     else if (ml > 0.08) {
-      player.moving = true; const _spd=s.spd*(debuffOn('slow')?0.62:1); player.x += mx*_spd*dt; player.y += my*(_spd*0.85)*dt; // 緩速生效 gainBehavior('agi',dt*1.15);
+      player.moving = true; const _spd=s.spd*(debuffOn('slow')?0.52:1); player.x += mx*_spd*dt; player.y += my*(_spd*0.85)*dt; // 緩速生效 gainBehavior('agi',dt*1.15);
       player.angle = Math.atan2(my, mx); if (Math.abs(mx)>0.1) player.right = mx > 0;
       const pv = Math.floor(player.walk/Math.PI); player.walk += dt*11; if(window.__kwPhase!=null)player.walk=window.__kwPhase;
       if (Math.floor(player.walk/Math.PI) !== pv) {
@@ -2483,7 +2490,7 @@
     player.y = Math.max(BOUNDS.y1, Math.min(BOUNDS.y2, player.y));
     if(player.debuffs){ Object.keys(player.debuffs).forEach(k=>player.debuffs[k]=Math.max(0,player.debuffs[k]-dt));
       if(player.debuffs.poison>0 && !m.isSafe){ player._poisonT=(player._poisonT||0)+dt;
-        if(player._poisonT>=1){ player._poisonT=0; const pd=Math.max(1,Math.round(s.maxHp*0.012)); player.hp=Math.max(1,player.hp-pd);
+        if(player._poisonT>=1){ player._poisonT=0; const pd=Math.max(1,Math.round(s.maxHp*0.018)); player.hp=Math.max(1,player.hp-pd);
           addText({x:player.x,y:player.y-74,vy:-40,txt:`☠️-${pd}`,col:'#69db7c',sz:12,life:.6,max:.6}); } } }
     // 反演化壓力衰減：停打慢慢降，回村降更快
     profile.monPressure=Math.max(0,monPressure()-dt*(m.isSafe?3.2:(gTime-(MONSYS.lastKillAt||0)>6?.9:.18)));
@@ -2556,9 +2563,10 @@
       // 怪物降益技能：法師/精英/王對玩家降攻破防降抗緩速中毒吸魔
       if (e.rank==='mage'||BOSS_RANKS.includes(e.rank)) { e.debuffCd=(e.debuffCd??5)-dt;
         const _pd=Math.hypot(player.x-e.x,player.y-e.y);
-        if(e.debuffCd<=0 && _pd<460){ e.debuffCd=BOSS_RANKS.includes(e.rank)?6.5:8;
+        if(e.debuffCd<=0 && _pd<560){ const _boss=BOSS_RANKS.includes(e.rank); e.debuffCd=_boss?4:5;
           e._debuffIdx=((e._debuffIdx||0)+1)%MON_DEBUFFS.length;
-          applyPlayerDebuff(MON_DEBUFFS[e._debuffIdx].id,e); } }
+          applyPlayerDebuff(MON_DEBUFFS[e._debuffIdx].id,e);
+          if(_boss)applyPlayerDebuff(MON_DEBUFFS[(e._debuffIdx+3)%MON_DEBUFFS.length].id,e); } } // 王一次雙降益，法師單降益，頻率加強
       let dx = player.x-e.x, dy = player.y-e.y; const d = Math.sqrt(dx*dx+dy*dy)||1;
       if(d>300&&window.__routeWaypoint){ const wp=__routeWaypoint(e,player); if(wp){dx=wp.x-e.x;dy=wp.y-e.y;} } // 手動 sqrt 比 hypot 快（座標量級普通） e.right = dx>=0;
       e.slowT=Math.max(0,(e.slowT||0)-dt); const effSpd = e.spd * ((e.buffs&&e.buffs.spd>0) ? 1.30 : e.buffTimer>0 ? 1.12 : 1.0) * (e.enraged?1.25:1) * (e.slowT>0?0.55:1);
@@ -2593,7 +2601,7 @@
         e.atkCd = 1.15*(e.adaptAtkCdMul||1);
         if(Math.random()<s.evade*(hasAdapt(e,'accuracy')?0.5:1)){gainBehavior('agi',2.5);addText({x:player.x,y:player.y-74,vy:-45,txt:'閃避',col:'#9ce3ff',sz:13,life:.6,max:.6});e.atkCd=1.15;continue;}
         const _aDef=player.aDebuff&&player.aDebuff.t>0?player.aDebuff.def:0; // A案降三防
-        const _defDown=(debuffOn('defDown')?0.12:0)+_aDef, _resDown=(debuffOn('resDown')?18:0)+_aDef*100;
+        const _defDown=(debuffOn('defDown')?0.18:0)+_aDef, _resDown=(debuffOn('resDown')?26:0)+_aDef*100;
         const _physDef=Math.max(0,s.physDef-_defDown), _magicDef=Math.max(0,s.magicDef-_defDown), _resist=Math.max(0,s.resist-_resDown);
         const _physPart=(1-_physDef), _magicPart=(1-_magicDef)*(1-_resist/100);
         const typedRed=e.dmgType==='magic'?_magicPart:e.dmgType==='mixed'?(_physPart+_magicPart)/2:_physPart*(1-_resist/400);
@@ -2992,7 +3000,7 @@
     setText(elById('uiMapTitle'),m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`練功地圖(${mapBaseLv()}-${mapTopLv()})・怪Lv.${mapBaseLv()}-${mapTopLv()}混・腐敗${(profile.worldline||{})[mapNo()]||0}`));
     setText(elById('uiDiffTitle'),d.name + '・' + getDensity().name);
     ensureProfile(); const _el=dominantElement(); setText(elById('uiEvoChip'),`演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:''));
-    setText(elById('uiHpPot'),player.hpPot); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCap(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
+    setText(elById('uiHpPot'),player.hpPot); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCap(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
     setText(elById('uiMpPot'),player.mpPot);
     setText(elById('atkIco'),cm.pIco); setText(elById('atkLbl'),cm.pLbl);
     setText(elById('ultIco'),cm.uIco); setText(elById('ultLbl'),cm.uLbl);
@@ -4249,7 +4257,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-priestboss-2';
+  const GAME_VERSION='2026.12.30-debuff-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4610,6 +4618,19 @@
       document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); openSysPanel();
       document.body.dataset.auditTest=Object.entries(R).map(([k,v])=>k+'='+v).join(' ');
       console.log(document.body.dataset.auditTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='debuff'){
+      profile.classId='priest'; profile.level=21; profile.subClass=null; profile.diff='normal'; profile.auto=false;
+      profile.heal={on:true,pct:50,potUses:0,healUses:0,emergency:0}; profile.stage=3; profile.unlockedStage=3;
+      enterMap('crypt'); profile.stageLv=15; state='playing'; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden'));
+      const st0=getStats(); player.hp=st0.maxHp; player.sh=st0.maxShield; player.mp=st0.maxMp; player.hpPot=20; player.mpPot=20; player.debuffs={}; player._debuffCount=0; player.inv=0;
+      enemies=[]; loots=[]; spawnEnemy('zoneBoss',player.x+170,player.y); spawnEnemy('mage',player.x-170,player.y);
+      enemies.forEach(e=>{e.hp=e.maxHp=9999999; e.dmg=1;});
+      const mp0=player.mp; let maxActive=0;
+      for(let k=0;k<600;k++){ update(1/30); player.hp=st0.maxHp; maxActive=Math.max(maxActive,MON_DEBUFFS.filter(d=>player.debuffs[d.id]>0).length); }
+      renderDebuffChip();
+      const chip=document.getElementById('uiDebuffChip');
+      document.body.dataset.debuffTest=`count20s=${player._debuffCount} maxActive=${maxActive} activeNow=${MON_DEBUFFS.filter(d=>player.debuffs[d.id]>0).map(d=>d.id+Math.ceil(player.debuffs[d.id])).join('+')} chip=${chip?chip.textContent+'|disp'+chip.style.display:'none'} atkMul=${debuffOn('atkDown')?0.68:1} last=${player._lastDebuff}`;
+      console.log(document.body.dataset.debuffTest); }
     if(new URLSearchParams(location.search).get('autotest')==='bossfight'){
       const R={};
       ['knight','archer','mage','priest'].forEach(c=>{
