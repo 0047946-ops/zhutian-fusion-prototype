@@ -245,8 +245,28 @@
   body.login-mode .bc-bar, body.login-mode #btnMenuToggle, body.login-mode #interactPill, body.login-mode .boss-hud { display:none !important; }
   .inp {
     width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #6b5740;
-    background: #120f14; color: #fff; font-size: 13px; font-weight: 700; margin-bottom: 6px;
+    background: #120f14; color: #fff; font-size: 16px; font-weight: 700; margin-bottom: 6px;
   }
+  /* 創角名字列：隨機名字免打字，鍵盤彈出不遮擋 */
+  .name-row { display:flex; gap:6px; align-items:stretch; }
+  .name-row .inp { flex:1; min-width:0; margin-bottom:0; }
+  #btnRandomName { flex:0 0 auto; font-size:13px; padding:8px 12px; white-space:nowrap; }
+  .name-hint { font-size:10.5px; color:var(--dim); margin:4px 0 2px; }
+  #charModal .modal-box { max-width:min(680px,96vw); }
+  /* 輸入法開啟（visualViewport 變矮）：框貼齊可視區上緣、內容壓縮、名字列與建立鈕固定可見 */
+  #charModal.kb-open { align-items:flex-start; padding:4px; }
+  #charModal.kb-open .modal-box { max-height:calc(var(--vvh,100vh) - 8px); padding:8px 12px; }
+  #charModal.kb-open .modal-head { margin-bottom:5px; padding-bottom:4px; }
+  #charModal.kb-open .name-row { position:sticky; top:0; z-index:2; background:var(--panel); padding:2px 0; }
+  #charModal.kb-open .name-hint { display:none; }
+  #charModal.kb-open .class-grid { margin:5px 0; }
+  #charModal.kb-open .class-card { padding:4px 2px; }
+  #charModal.kb-open .class-card .portrait { height:22px; }
+  #charModal.kb-open .name-row .inp, #charModal.kb-open #btnRandomName { padding-top:6px; padding-bottom:6px; }
+  #charModal.kb-open .modal-head h2 { font-size:14px; }
+  #charModal.kb-open .class-card .ds { display:none; }
+  #charModal.kb-open #birthPresets, #charModal.kb-open #birthRow, #charModal.kb-open #charStanceRow { display:none !important; } /* 打字時暫藏，收鍵盤自動回來 */
+  #charModal.kb-open #btnCreateGo { position:sticky; bottom:0; z-index:2; padding:7px 14px; }
 
   /* Tri-Panel Grid: Left NPC | Center Gear & Stats | Right 20-Slot Bag */
   .tri-grid { display: grid; grid-template-columns: 1.05fr 1.1fr 1.15fr; gap: 10px; }
@@ -356,6 +376,13 @@
     .boss-head { font-size:9.5px; } .boss-bg { height:7px; }
     .modal-box { padding:10px 12px; max-height:96vh; }
     .tri-col { min-height:0; }
+    #charModal { align-items:flex-start; padding:6px; }
+    #charModal .modal-box { max-height:calc(100dvh - 12px); padding:8px 12px; }
+    #charModal .modal-head { margin-bottom:6px; padding-bottom:5px; }
+    #charModal .class-grid { margin:6px 0; }
+    #charModal .class-card { padding:5px 3px; }
+    #charModal .class-card .portrait { height:54px; }
+    #charModal .class-card .ds { display:none; }
   }
 </style>
 </head>
@@ -452,7 +479,8 @@
   <div class="modal-bg hidden" id="charModal">
     <div class="modal-box">
       <div class="modal-head"><h2>建立角色</h2><button type="button" class="btn-dark" id="btnCharBack">返回</button></div>
-      <input id="charNameInp" class="inp" maxlength="12" value="" placeholder="輸入角色名稱（必填）" autocomplete="off" />
+      <div class="name-row"><input id="charNameInp" class="inp" maxlength="12" value="" placeholder="輸入角色名稱（必填）" autocomplete="off" enterkeyhint="done" /><button type="button" class="btn-dark" id="btnRandomName" title="不想打字就用隨機名字">🎲 隨機名字</button></div>
+      <div class="name-hint">不想打字：點「🎲 隨機名字」直接建立，不用開輸入法。</div>
       <div class="class-grid" id="charClassGrid">
         <div class="class-card sel" data-c="knight"><img class="portrait" data-portrait="knight" alt="騎士外觀：紅披風重甲大劍"><div class="nm">⚔️ 騎士</div><div class="ds">紅披風重甲・雙手大劍/劍盾</div></div>
         <div class="class-card" data-c="archer"><img class="portrait" data-portrait="archer" alt="弓手外觀：兜帽皮甲長弓"><div class="nm">🏹 弓手</div><div class="ds">兜帽皮甲・翠綠長弓<br>遠程物理・毒箭暴擊閃避</div></div>
@@ -778,7 +806,7 @@
     profile.stage=Math.max(1,Math.min(20,profile.stage)); profile.unlockedStage=Math.max(1,Math.min(20,profile.unlockedStage));
     if(!profile.inTower) profile.stageLv=mapBaseLv(profile.stage)+2; else profile.stageLv=profile.stageLv||profile.level||1; profile.worldline=profile.worldline||{}; profile.towerBest=profile.towerBest||{}; profile.bossLadder=profile.bossLadder||{};
     profile.equipped=profile.equipped||{}; if(profile.equipped.ring&&!profile.equipped.ring1){profile.equipped.ring1=profile.equipped.ring; delete profile.equipped.ring;}
-    (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); profile.bag=normalizeStacks(profile.bag||[]); profile.stash=normalizeStacks(profile.stash||[]); profile.gemProf=profile.gemProf||{}; profile.gemProfType=profile.gemProfType||{}; profile.gemCodex=profile.gemCodex||{}; profile.bagFilter=profile.bagFilter||'all'; normalizeTalents(); ensureAttrs(); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(it=>{normalizeItemAttrs(it);normalizeItemSockets(it);}); profile.saveVer=9; [...(profile.bag||[]),...(profile.stash||[])].forEach(it=>{if(it.kind==='gem')recordCodex(it.gemCat,it.gemType||gemType(it.gemCat)?.id,it.tier,0,it.gemColor);}); Object.values(profile.equipped||{}).forEach(it=>(it?.socketed||[]).forEach(g=>{const OLD={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi'};if(g.gemCat==='ability'&&OLD[g.gemType])g.gemType=OLD[g.gemType];g.gemType=g.gemType||gemType(g.gemCat)?.id;g.name=gemType(g.gemCat,g.gemType).name;normalizeGemColor(g);recordCodex(g.gemCat,g.gemType,g.tier,0,g.gemColor);})); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(normalizeItemSockets); if(profile.bag.length>BAG_CAP){profile.stash.push(...profile.bag.splice(BAG_CAP));} }
+    (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); profile.bag=normalizeStacks(profile.bag||[]); profile.stash=normalizeStacks(profile.stash||[]); profile.gemProf=profile.gemProf||{}; profile.gemProfType=profile.gemProfType||{}; profile.gemCodex=profile.gemCodex||{}; profile.bagFilter=profile.bagFilter||'all'; normalizeTalents(); ensureAttrs(); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(it=>{normalizeItemAttrs(it);normalizeItemSockets(it);}); profile.saveVer=10; [...(profile.bag||[]),...(profile.stash||[])].forEach(it=>{if(it.kind==='gem')recordCodex(it.gemCat,it.gemType||gemType(it.gemCat)?.id,it.tier,0,it.gemColor);}); [['function:fPickup','function:fMove'],['function:fAutoPickup','function:fEvade']].forEach(([o,n])=>{ const oc=profile.gemCodex[o]; if(oc){ const nc=profile.gemCodex[n]||(profile.gemCodex[n]={seen:0,maxTier:0,maxColor:0}); nc.seen+=oc.seen||0; nc.maxTier=Math.max(nc.maxTier||0,oc.maxTier||0); nc.maxColor=Math.max(nc.maxColor||0,oc.maxColor||0); delete profile.gemCodex[o]; } const op=profile.gemProfType[o]; if(op){ const np=profile.gemProfType[n]; if(!np||op.lv>np.lv)profile.gemProfType[n]=op; delete profile.gemProfType[o]; } }); Object.values(profile.equipped||{}).forEach(it=>(it?.socketed||[]).forEach(g=>{const OLD={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi',fPickup:'fMove',fAutoPickup:'fEvade'};if(OLD[g.gemType])g.gemType=OLD[g.gemType];g.gemType=g.gemType||gemType(g.gemCat)?.id;g.name=gemType(g.gemCat,g.gemType).name;normalizeGemColor(g);recordCodex(g.gemCat,g.gemType,g.tier,0,g.gemColor);})); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(normalizeItemSockets); if(profile.bag.length>BAG_CAP){profile.stash.push(...profile.bag.splice(BAG_CAP));} }
   const MAPS = [
     { id:'citadel',   name:'命令要塞', isSafe:true,  bg:'bg_village',   lv:[0,0],   desc:'安全主城・NPC 交易／賭注／合成／倉庫／傳送' },
     { id:'graveyard', name:'荒廢墓園', isSafe:false, bg:'bg_graveyard', lv:[1,15],  desc:'Lv.1–15',
@@ -808,7 +836,7 @@
     {id:'enchant',name:'附魔寶石',ico:'🟣',color:'#c97aff',w:10,gate:(r)=>r!=='minion',desc:'元素附魔與命中觸發'},
     {id:'ability',name:'能力寶石',ico:'🟠',color:'#ffa94d',w:9,gate:()=>true,desc:'六維能力：力量/體質/敏捷/智力/精神/魅力，補裝備需求缺口'},
     {id:'resist',name:'抗性寶石',ico:'🛡️',color:'#74c0fc',w:8,gate:()=>true,desc:'元素抗性與減傷'},
-    {id:'function',name:'功能寶石',ico:'⚙️',color:'#ced4da',w:6,gate:(r)=>r!=='minion',desc:'掉寶率/拾取/藥水/冷卻等功能'},
+    {id:'function',name:'功能寶石',ico:'⚙️',color:'#ced4da',w:6,gate:(r)=>r!=='minion',desc:'掉寶率/移速/閃避/藥水/冷卻等功能（自動撿拾為內建，不需寶石）'},
     {id:'summon',name:'召喚寶石',ico:'👁️',color:'#b197fc',w:4,gate:(r)=>['elite','miniBoss','zoneBoss','majorBoss'].includes(r)&&(profile.stageLv||1)>=21,desc:'召喚守衛協戰（怪Lv.21起精英以上）'},
     {id:'aura',name:'光環寶石',ico:'🌟',color:'#ffe066',w:3.5,gate:(r)=>['elite','miniBoss','zoneBoss','majorBoss'].includes(r)&&(profile.stageLv||1)>=41,desc:'常駐光環（怪Lv.41起精英以上）'},
     {id:'memory',name:'記憶石',ico:'🧠',color:'#63e6be',w:2.5,gate:(r)=>['miniBoss','zoneBoss','majorBoss'].includes(r)&&['nightmare','hell','chaos'].includes(profile.diff),desc:'保存技能記憶與熟練加成（惡夢以上小王）'},
@@ -829,7 +857,7 @@
     enchant:[GT('eFireBarrier','火焰結界寶石','barrier',1.6),GT('eIceBarrier','寒冰結界寶石','barrier',1.8),GT('eThunderBarrier','雷霆結界寶石','barrier',1.7),GT('ePoisonBarrier','劇毒結界寶石','barrier',1.5),GT('eHolyBarrier','聖光結界寶石','barrier',2),GT('eShadowBarrier','暗影結界寶石','barrier',1.9),GT('eThorns','荊棘附魔寶石','thorns',.045),GT('eShield','護盾附魔寶石','shield',65),GT('eKillHeal','擊殺回血附魔寶石','killHeal',.006),GT('eKillMana','擊殺回魔附魔寶石','killMana',4)],
     ability:[GT('abStr','力量能力寶石','attr_str',2),GT('abVit','體質能力寶石','attr_vit',2),GT('abAgi','敏捷能力寶石','attr_agi',2),GT('abInt','智力能力寶石','attr_int',2),GT('abSpi','精神能力寶石','attr_spi',2),GT('abCha','魅力能力寶石','attr_cha',2),GT('abAll','全能力寶石','attr_all',1,2.5)],
     resist:[GT('rFire','火焰抗性寶石','resist',1.6),GT('rIce','寒冰抗性寶石','resist',1.6),GT('rThunder','雷電抗性寶石','resist',1.6),GT('rPoison','劇毒抗性寶石','resist',1.6),GT('rHoly','聖光抗性寶石','resist',1.6),GT('rShadow','暗影抗性寶石','resist',1.6),GT('rPhysical','物理抗性寶石','resist',1.4),GT('rMagic','魔法抗性寶石','resist',1.4),GT('rChaos','混沌抗性寶石','resist',1.2),GT('rAll','全抗寶石','resist',2.4,4),GT('rCap','抗性上限寶石','resistCap',1.5,3)],
-    function:[GT('fPickup','拾取範圍功能寶石','pickup',14),GT('fGold','金幣尋獲功能寶石','goldFind',5),GT('fTreasure','掉寶率功能寶石','mf',5),GT('fXp','經驗功能寶石','xpGain',3),GT('fPotion','藥水效果功能寶石','potion',6),GT('fPotionCd','藥水冷卻功能寶石','potionCd',5),GT('fCooldown','技能冷卻功能寶石','cdr',.016),GT('fMpRegen','法力回復功能寶石','mpRegen',1.6),GT('fHpRegen','生命回復功能寶石','regen',1.6),GT('fQuality','掉落品質功能寶石','mf',4),GT('fAutoPickup','自動拾取功能寶石','pickup',20),GT('fPotionCarry','藥水攜帶功能寶石','potionCarry',1),GT('fRevive','復活保護功能寶石','reviveGuard',.7)],
+    function:[GT('fMove','移動速度功能寶石','spd',5),GT('fGold','金幣尋獲功能寶石','goldFind',5),GT('fTreasure','掉寶率功能寶石','mf',5),GT('fXp','經驗功能寶石','xpGain',3),GT('fPotion','藥水效果功能寶石','potion',6),GT('fPotionCd','藥水冷卻功能寶石','potionCd',5),GT('fCooldown','技能冷卻功能寶石','cdr',.016),GT('fMpRegen','法力回復功能寶石','mpRegen',1.6),GT('fHpRegen','生命回復功能寶石','regen',1.6),GT('fQuality','掉落品質功能寶石','mf',4),GT('fEvade','閃避功能寶石','evade',.007),GT('fPotionCarry','藥水攜帶功能寶石','potionCarry',1),GT('fRevive','復活保護功能寶石','reviveGuard',.7)],
     summon:[GT('sumSkeleton','骷髏守衛召喚寶石','summon',.035),GT('sumWolf','狼靈召喚寶石','summon',.04),GT('sumGolem','石魔像召喚寶石','summon',.045),GT('sumFire','火焰精靈召喚寶石','summon',.05),GT('sumIce','冰霜精靈召喚寶石','summon',.048),GT('sumHoly','聖光守護者召喚寶石','summon',.055,5)],
     aura:[GT('auPower','力量光環寶石','auraPower',.028),GT('auGuard','守護光環寶石','auraGuard',.018),GT('auWind','疾風光環寶石','auraWind',.025),GT('auLeech','吸血光環寶石','auraLeech',.7),GT('auElement','元素光環寶石','auraElement',.03),GT('auLuck','掉寶率光環寶石','auraLuck',6),GT('auHoly','神聖光環寶石','auraHoly',.024,5)],
     memory:[GT('memBattle','戰鬥記憶石','memoryBattle',.02),GT('memSkill','技能記憶石','profGain',.12),GT('memElement','元素記憶石','memoryElement',.025),GT('memWorld','世界線記憶石','memoryWorld',1,5)],
@@ -841,7 +869,7 @@
   function recordCodex(cat,type,tier,count=1,color=null){ profile.gemCodex=profile.gemCodex||{}; const k=cat+':'+type; const e=profile.gemCodex[k]||(profile.gemCodex[k]={seen:0,maxTier:0,maxColor:0}); e.seen+=count; e.maxTier=Math.max(e.maxTier,tier||1); if(color)e.maxColor=Math.max(e.maxColor||0,gemColorIdx(color)); }
   function makeGem(catId,tier=1,count=1,typeId=null,colorId=null){ const c=gemCat(catId); const t=gemType(catId,typeId); const col=GEM_COLORS.some(x=>x.id===colorId)?colorId:(catId==='core'?'orange':'white'); return {kind:'gem',id:nextId++,gemCat:c.id,gemType:t.id,name:t.name,tier:Math.max(1,Math.min(5,tier)),count,gemColor:col,rarity:col}; }
   function gemKey(it){ if(it&&it.kind==='gem')normalizeGemColor(it); return it&&it.kind==='gem' ? `${it.gemCat}:${it.gemType||gemType(it.gemCat)?.id}:${it.tier}:${it.gemColor}` : null; }
-  function normalizeStacks(list){ const out=[],seen={}; const OLD_ABILITY={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi'}; (list||[]).forEach(it=>{ if(!it)return; if(it.kind==='gem'){ if(it.gemCat==='ability'&&OLD_ABILITY[it.gemType])it.gemType=OLD_ABILITY[it.gemType]; const t=gemType(it.gemCat,it.gemType); it.gemType=t.id; it.name=t.name; it.count=Math.max(1,it.count||1); it.tier=Math.max(1,Math.min(5,it.tier||1)); normalizeGemColor(it); const k=gemKey(it); if(seen[k])seen[k].count+=it.count; else{seen[k]=it;out.push(it);} } else out.push(it); }); return out; }
+  function normalizeStacks(list){ const out=[],seen={}; const OLD_ABILITY={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi'}; const OLD_FUNCTION={fPickup:'fMove',fAutoPickup:'fEvade'}; const convGem=g=>{ if(g.gemCat==='ability'&&OLD_ABILITY[g.gemType])g.gemType=OLD_ABILITY[g.gemType]; if(g.gemCat==='function'&&OLD_FUNCTION[g.gemType])g.gemType=OLD_FUNCTION[g.gemType]; }; (list||[]).forEach(it=>{ if(!it)return; (it.socketed||[]).forEach(convGem); if(it.kind==='gem'){ convGem(it); const t=gemType(it.gemCat,it.gemType); it.gemType=t.id; it.name=t.name; it.count=Math.max(1,it.count||1); it.tier=Math.max(1,Math.min(5,it.tier||1)); normalizeGemColor(it); const k=gemKey(it); if(seen[k])seen[k].count+=it.count; else{seen[k]=it;out.push(it);} } else out.push(it); }); return out; }
   function addToBag(it){ ensureProfile(); if(it.kind==='gem'){ normalizeGemColor(it); recordCodex(it.gemCat,it.gemType,it.tier,it.count||1,it.gemColor); const ex=profile.bag.find(x=>gemKey(x)===gemKey(it)); if(ex){ex.count+=it.count||1;return true;} } if(profile.bag.length>=BAG_CAP)return false; profile.bag.push(it); return true; }
   function consumeGem(catId,tier,count=1,typeId=null,colorId=null){ const i=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemCat===catId&&x.tier===tier&&(!typeId||x.gemType===typeId)&&(!colorId||normalizeGemColor(x).gemColor===colorId)&&(x.count||1)>=count); if(i<0)return false; profile.bag[i].count-=count; if(profile.bag[i].count<=0)profile.bag.splice(i,1); return true; }
   function gemCount(catId,tier,typeId=null,colorId=null){ return profile.bag.filter(x=>x.kind==='gem'&&x.gemCat===catId&&(tier===undefined||x.tier===tier)&&(!typeId||x.gemType===typeId)&&(!colorId||normalizeGemColor(x).gemColor===colorId)).reduce((a,x)=>a+(x.count||1),0); }
@@ -1350,7 +1378,7 @@
       level: 1, xp: 0, xpNext: 100, xpPoints:0, xpNextPoints:1000000, xpPotions:0, xpBoost:null, party:{size:1,levelGap:0}, diff: 'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map: 'citadel',
       gold: 600, blueDiamonds: 30, shopOwned:{}, dailyBlueDay:'', souls: 4, shards: 6, talentPts: 1, attrPts:0, attrsAlloc:blankAttrs(), attrGrow:blankAttrs(), behavior:blankAttrs(),
       equipped: { weapon:makeItem('weapon',0,1), offhand:makeItem('offhand',0,1), helm:makeItem('helm',0,1), armor:makeItem('armor',0,1), gloves:makeItem('gloves',0,1), belt:makeItem('belt',0,1), boots:makeItem('boots',0,1), amulet:makeItem('amulet',1,1), ring1:makeItem('ring1',1,1), ring2:makeItem('ring2',0,1), earring1:makeItem('earring1',0,1), earring2:makeItem('earring2',0,1) }, stage:1, stageLv:3, unlockedStage:1, clearedStages:[], worldline:{}, towerBest:{},
-      bag: [makeItem('weapon',2,1), makeItem('armor',1,1), makeGem('attr',1,3), makeGem('support',1,2)], stash: [], gemProf:{}, gemProfType:{}, gemCodex:{}, bagFilter:'all', saveVer:9,
+      bag: [makeItem('weapon',2,1), makeItem('armor',1,1), makeGem('attr',1,3), makeGem('support',1,2)], stash: [], gemProf:{}, gemProfType:{}, gemCodex:{}, bagFilter:'all', saveVer:10,
       gems: { chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
       talents: ['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}
     };
@@ -2483,13 +2511,32 @@
       pendingDeleteSlot=-1; const a=readSlots(); const nm=a[i]?.name||''; a[i]=null; writeSlots(a);
       if(i===slotIdx && hasActiveHero){ state='menu'; hasActiveHero=false; enemies=[]; loots=[]; document.body.classList.add('login-mode'); }
       renderSlots(); toast(`🗑️ 已刪除人物 ${nm}`,'#ff8787'); });
-    box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { pendingDeleteSlot=-1; if(state==='playing'&&hasActiveHero) saveNow(); slotIdx=+b.dataset.n; document.getElementById('charNameInp').value=''; fillClassPortraits(); document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('charModal').classList.remove('hidden'); setTimeout(()=>document.getElementById('charNameInp').focus(),50); });
+    box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { pendingDeleteSlot=-1; if(state==='playing'&&hasActiveHero) saveNow(); slotIdx=+b.dataset.n; document.getElementById('charNameInp').value=''; fillClassPortraits(); document.getElementById('slotsModal').classList.add('hidden'); document.getElementById('charModal').classList.remove('hidden'); /* 不自動 focus：避免輸入法立刻彈出佔半屏；玩家點名字欄才打字，或點隨機名字免打字 */ });
   }
   function openCharSelect(){ pendingDeleteSlot=-1; renderSlots(); document.getElementById('slotsModal').classList.remove('hidden'); }
 
   // ---- Input Wiring ----
   document.getElementById('btnTitleNew').onclick = () => { Snd.init(); document.getElementById('titleModal').classList.add('hidden'); openCharSelect(); };
-  document.getElementById('btnCharBack').onclick = () => { document.getElementById('charModal').classList.add('hidden'); openCharSelect(); };
+  document.getElementById('btnCharBack').onclick = () => { document.getElementById('charNameInp').blur(); document.getElementById('charModal').classList.add('hidden'); openCharSelect(); };
+  // ---- 隨機名字（免打字）+ 輸入法不遮擋 ----
+  const RANDOM_NAME_A=['暮色','深淵','星塵','夜行','晨曦','霜雪','烈焰','雷霆','月影','蒼穹','幽冥','聖光','疾風','寒冰','熾陽','暗影','流光','歸墟','破曉','長夜'];
+  const RANDOM_NAME_B=['行者','騎士','獵手','法師','祭司','劍客','旅人','守望者','吟遊者','戰魂','之子','使者','君主','浪客','先知','勇者'];
+  function randomHeroName(){ const taken=new Set(readSlots().filter(Boolean).map(x=>x.name));
+    for(let i=0;i<40;i++){ const n=RANDOM_NAME_A[Math.floor(Math.random()*RANDOM_NAME_A.length)]+RANDOM_NAME_B[Math.floor(Math.random()*RANDOM_NAME_B.length)];
+      if(!taken.has(n))return n; }
+    return '行者'+Math.floor(100+Math.random()*900); }
+  document.getElementById('btnRandomName').onclick = () => { const inp=document.getElementById('charNameInp');
+    inp.value=randomHeroName(); inp.blur(); toast(`🎲 隨機名字：${inp.value}（可再點換一個，或直接建立）`,'#9ce3ff'); };
+  document.getElementById('charNameInp').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('charNameInp').blur(); document.getElementById('btnCreateGo').click(); } });
+  (function(){ const modal=document.getElementById('charModal'), inp=document.getElementById('charNameInp');
+    const syncKb=()=>{ const vv=window.visualViewport; const h=vv?vv.height:window.innerHeight;
+      document.documentElement.style.setProperty('--vvh',h+'px');
+      const kb = document.activeElement===inp || h < window.innerHeight*0.78;
+      modal.classList.toggle('kb-open', kb && !modal.classList.contains('hidden')); };
+    if(window.visualViewport){ visualViewport.addEventListener('resize',syncKb); visualViewport.addEventListener('scroll',syncKb); }
+    inp.addEventListener('focus',()=>setTimeout(syncKb,60));
+    inp.addEventListener('blur',()=>setTimeout(syncKb,60));
+    window.addEventListener('resize',syncKb); syncKb(); })();
   document.getElementById('btnSlotsClose').onclick = () => { document.getElementById('slotsModal').classList.add('hidden'); if (state!=='playing') { document.body.classList.add('login-mode'); document.getElementById('titleModal').classList.remove('hidden'); } };
   document.querySelectorAll('#charClassGrid .class-card').forEach(c => c.onclick = () => {
     pendingClass = c.dataset.c; document.querySelectorAll('#charClassGrid .class-card').forEach(x=>x.classList.toggle('sel',x.dataset.c===pendingClass));
@@ -2497,7 +2544,7 @@
   });
   document.getElementById('st2hBtn').onclick = () => { pendingStance='2h'; };
   document.getElementById('st1hBtn').onclick = () => { pendingStance='1h'; };
-  document.getElementById('btnCreateGo').onclick = () => { Snd.init(); const nm=document.getElementById('charNameInp').value.trim(); if(!nm){ toast('請先輸入角色名稱','#ff8787'); document.getElementById('charNameInp').focus(); return; } if(!newHero(nm, pendingClass, pendingStance)){ toast('4 個人物欄已滿，請先刪除人物','#ff8787'); return; } document.getElementById('charModal').classList.add('hidden'); document.body.classList.remove('login-mode'); enterMap('citadel'); state='playing'; Snd.shield(); toast(`👤 ${profile.name}（${CLASSES[profile.classId].name}）進入遊戲`); };
+  document.getElementById('btnCreateGo').onclick = () => { document.getElementById('charNameInp').blur(); Snd.init(); const nm=document.getElementById('charNameInp').value.trim(); if(!nm){ toast('請先輸入角色名稱','#ff8787'); document.getElementById('charNameInp').focus(); return; } if(!newHero(nm, pendingClass, pendingStance)){ toast('4 個人物欄已滿，請先刪除人物','#ff8787'); return; } document.getElementById('charModal').classList.add('hidden'); document.body.classList.remove('login-mode'); enterMap('citadel'); state='playing'; Snd.shield(); toast(`👤 ${profile.name}（${CLASSES[profile.classId].name}）進入遊戲`); };
 
 
   const SHOP_ITEMS=[
@@ -3123,7 +3170,7 @@
       s.birth={mode:'open',preset:SYS.birthPreset,bonus:p}; }
     saveNow(); return ok; };
   // ---- 熱更新免停服：版本檢查提示，不中斷遊戲，存檔保留 ----
-  const GAME_VERSION='2026.12.29-rand-synth-1';
+  const GAME_VERSION='2026.12.29-no-pickup-gem-1';
   SYS.version=GAME_VERSION;
   function hotUpdateCheck(){ if(location.protocol==='file:')return;
     fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(txt=>{
@@ -3162,6 +3209,17 @@
     if(new URLSearchParams(location.search).get('autotest')==='gems'){ profile.diff='hell';profile.stage=17;profile.stageLv=83;profile.souls=9;profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.map(t=>makeGem(t.cat,t.cat==='core'||t.cat==='drill'?1:2,t.id==='str'?3:2,t.id))]); GEM_TYPE_LIST.forEach(t=>recordCodex(t.cat,t.id,2,1)); profile.equipped.weapon.sockets=3; synthesizeGem('attr',2,'str'); socketGem('aura',2,'weapon',true,'auPower'); socketGem('summon',2,'weapon',false,'sumHoly'); useDrill('armor','drillDivine'); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); announce('🏆 區域王擊敗！','公告自動消失・不用按確定・保持橫版',{}); }
     if(new URLSearchParams(location.search).get('autotest')==='gemcolors'){ profile.diff='normal'; profile.bag=normalizeStacks([...GEM_COLORS.map((c,i)=>makeGem('attr',2,i===0?3:1,'str',c.id)),makeGem('support',3,3,'sChain','orange'),makeGem('ability',3,1,'abStr','blue')]); const drops={}; ['normal','hard','chaos'].forEach(d=>{profile.diff=d;drops[d]={};for(let i=0;i<4000;i++){const col=rollGemColor('zoneBoss',300);drops[d][col]=(drops[d][col]||0)+1;}}); profile.diff='normal'; synthesizeGem('attr',2,'str','white'); synthesizeGem('support',3,'sChain','orange'); profile.equipped.weapon.sockets=3; profile.equipped.weapon.socketed=[]; socketGem('ability',3,'weapon',false,'abStr','blue'); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemColor==='gold'); npcTab='cube'; renderTri(); document.getElementById('triModal').classList.remove('hidden'); document.body.dataset.gemColorTest=`bag=${profile.bag.map(x=>x.gemColor+'T'+x.tier+'x'+x.count).join(',')} socketed=${profile.equipped.weapon.socketed.map(g=>g.gemColor).join(',')} drops=${JSON.stringify(drops)} statsPower=${getStats().power}`; console.log(document.body.dataset.gemColorTest); }
     if(new URLSearchParams(location.search).get('autotest')==='attrs'){ profile.level=20;profile.attrPts=8;profile.attrsAlloc={str:10,vit:6,agi:4,int:8,spi:6,cha:4};profile.attrGrow={str:5,vit:3,agi:4,int:6,spi:4,cha:2};profile.behavior={str:72,vit:40,agi:88,int:65,spi:52,cha:30};profile.bag=normalizeStacks([...profile.bag,makeItem('weapon',5,5),makeItem('amulet',4,4),makeGem('ability',3,3,'abCha'),makeGem('memory',2,1,'memSkill')]);selectedBagIdx=profile.bag.findIndex(x=>x.kind!=='gem'&&x.tier>=5);renderTri();document.getElementById('triModal').classList.remove('hidden'); }
+    if((new URLSearchParams(location.search).get('autotest')||'').startsWith('namekb')){ const kbSim=new URLSearchParams(location.search).get('autotest')==='namekb'; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden'));
+      document.body.classList.add('login-mode'); const cm=document.getElementById('charModal'); cm.classList.remove('hidden'); fillClassPortraits();
+      document.getElementById('btnRandomName').click(); const nm=document.getElementById('charNameInp').value;
+      if(kbSim){ document.documentElement.style.setProperty('--vvh','206px'); cm.classList.add('kb-open'); }
+      const fake=document.createElement('div'); fake.id='fakeIme';
+      fake.style.cssText='position:absolute;left:0;right:0;bottom:0;height:206px;z-index:55;background:#1c1f26;color:#8b93a5;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;border-top:2px solid #333a47';
+      fake.textContent='⌨️ 模擬輸入法（佔下半屏）'; if(kbSim)document.getElementById('app').appendChild(fake);
+      const box=cm.querySelector('.modal-box').getBoundingClientRect(), inpR=document.getElementById('charNameInp').getBoundingClientRect(),
+        goR=document.getElementById('btnCreateGo').getBoundingClientRect(), diceR=document.getElementById('btnRandomName').getBoundingClientRect();
+      document.body.dataset.nameKbTest=`name=${nm} boxBottom=${Math.round(box.bottom)} inpTop=${Math.round(inpR.top)} inpBottom=${Math.round(inpR.bottom)} diceRight=${Math.round(diceR.right)} goTop=${Math.round(goR.top)} goBottom=${Math.round(goR.bottom)} kbTop=206 visible=${inpR.bottom<=206&&goR.bottom<=206}`;
+      console.log(document.body.dataset.nameKbTest); }
     if(new URLSearchParams(location.search).get('autotest')==='behavior'){ profile.level=20;delete profile.attrsAlloc;delete profile.attrGrow;delete profile.behavior;delete profile.attrPts;ensureProfile();const migratedPts=profile.attrPts;gainBehavior('str',260);gainBehavior('agi',180);gainBehavior('cha',120);profile.attrPts-=2;profile.attrsAlloc.str+=2;const hard=makeItem('weapon',5,5);profile.bag.push(hard);selectedBagIdx=profile.bag.length-1;renderTri();document.getElementById('triModal').classList.remove('hidden');document.body.dataset.attrTest=`migratedPts=${migratedPts} strGrow=${profile.attrGrow.str} agiGrow=${profile.attrGrow.agi} chaGrow=${profile.attrGrow.cha} reqOk=${reqCheck(hard).ok} req=${JSON.stringify(hard.req)} attrs=${JSON.stringify(getStats().attrs)}`;console.log(document.body.dataset.attrTest); }
     if(new URLSearchParams(location.search).get('autotest')==='sockets'){ profile.level=40; Object.keys(SLOTS).forEach((sl,i)=>{const it=makeItem(sl,3+(i%3),3+(i%3));it.sockets=socketCap(sl);profile.equipped[sl]=it;}); profile.bag=normalizeStacks([...profile.bag,makeGem('attr',3,3,'str'),makeGem('drill',1,3,'drillNormal'),makeItem('offhand',5,5),makeItem('weapon',5,6)]); socketGem('attr',3,'offhand',false,'str'); const before=profile.equipped.armor.sockets; profile.equipped.armor.sockets=Math.max(0,before-1); useDrill('armor','drillNormal'); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemCat==='drill'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); document.getElementById('equipGrid').scrollIntoView(); document.body.dataset.socketTest=Object.keys(SLOTS).map(sl=>sl+':'+(profile.equipped[sl].socketed||[]).length+'/'+profile.equipped[sl].sockets+'/'+socketCap(sl)).join(','); console.log(document.body.dataset.socketTest); }
     if(new URLSearchParams(location.search).get('autotest')==='randsynth'){ profile.bag=normalizeStacks([makeGem('attr',2,2,'str','white'),makeGem('skill',3,1,'kSlash','blue'),makeGem('support',1,2,'sChain','green'),makeGem('function',2,1,'fTreasure','yellow')]);
@@ -3196,6 +3254,15 @@
       const fullLeft=loots.length, toastTxt=[...document.querySelectorAll('#toastWrap .toast')].map(t=>t.textContent).join('|');
       document.body.dataset.pickupTest=`left=${picked.left} bagDelta=${picked.bagDelta} goldDelta=${picked.goldDelta} hpPot=${picked.hpPot} gemInBag=${picked.gemInBag} fullLeft=${fullLeft} bag=${profile.bag.length} toast=${toastTxt}`;
       console.log(document.body.dataset.pickupTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='nopickup'){ const spd0=getStats().spd, ev0=getStats().evade;
+      profile.bag=[{kind:'gem',id:900001,gemCat:'function',gemType:'fPickup',name:'拾取範圍功能寶石',tier:3,count:2,gemColor:'blue',rarity:'blue'},{kind:'gem',id:900002,gemCat:'function',gemType:'fAutoPickup',name:'自動拾取功能寶石',tier:2,count:1,gemColor:'green',rarity:'green'}];
+      profile.stash=[{kind:'gem',id:900003,gemCat:'function',gemType:'fPickup',name:'拾取範圍功能寶石',tier:1,count:1,gemColor:'white',rarity:'white'}];
+      profile.equipped.weapon.sockets=3; profile.equipped.weapon.socketed=[{gemCat:'function',gemType:'fPickup',tier:2,gemColor:'yellow',rarity:'yellow'},{gemCat:'function',gemType:'fAutoPickup',tier:3,gemColor:'purple',rarity:'purple'}];
+      profile.gemCodex={'function:fPickup':{seen:5,maxTier:3,maxColor:2},'function:fAutoPickup':{seen:3,maxTier:2,maxColor:1}};
+      profile.gemProfType={'function:fPickup':{lv:4,xp:10},'function:fAutoPickup':{lv:3,xp:5}};
+      ensureProfile(); const st=getStats();
+      document.body.dataset.noPickupTest=`bag=${profile.bag.map(x=>x.gemType+'/'+x.name+'T'+x.tier+'x'+x.count).join(',')} stash=${profile.stash.map(x=>x.gemType).join(',')} socketed=${profile.equipped.weapon.socketed.map(g=>g.gemType+'/'+g.name).join(',')} codex=${Object.keys(profile.gemCodex).filter(k=>k.startsWith('function:')).join(',')} prof=${Object.keys(profile.gemProfType).join(',')} spd=${spd0}->${Math.round(st.spd)} evade=${ev0.toFixed(3)}->${st.evade.toFixed(3)} pickup=${st.pickup} types=${GEM_TYPES.function.length}/${GEM_TYPE_LIST.length} saveVer=${profile.saveVer}`;
+      console.log(document.body.dataset.noPickupTest); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='map'){ renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='boss'){ const zb=enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss'); if(zb){ zb.hp=1; dmgEnemy(zb,99999999,true); } }
     if(new URLSearchParams(location.search).get('autotest')==='ladder'){ enemies=[]; LADDER_RANKS.forEach((r,i)=>spawnEnemy(r,900+i*260,560));
