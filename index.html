@@ -877,7 +877,7 @@
   // ===== 因果王輪迴（Zhang 2026-12-29 採用：100% 升一級）=====
   // 經驗一律以「升級百分比」計：xpNext 固定 100，四階段基準表照規格數值。
   const XP_STAGE_BASE=[1.50,0.50,0.15,0.03]; // 1-20 / 21-50 / 51-80 / 81-100 同級小怪 %
-  const XP_RANK_MULT={minion:1,brute:2.5,mage:2.5,miniBoss:8,elite:15,majorBoss:40,zoneBoss:100};
+  const XP_RANK_MULT={minion:1,brute:2.5,mage:2.5,miniBoss:8,elite:15,majorBoss:40,zoneBoss:25/1.5}; // Zhang 2026-12-29 定案：區王 1-20級=25%（原150%），後段同比例 8.33/2.5/0.5%
   function xpStageIdx(lv){ return lv<=20?0:lv<=50?1:lv<=80?2:3; }
   function xpLevelFactor(diff){ // 等級差修正：±5 內100%；怪高6+每級+4%封頂+30%；怪低6+每級-15%、差12歸零
     if(Math.abs(diff)<=5) return 1;
@@ -890,7 +890,7 @@
     return base*xpLevelFactor((monLv||playerLv)-playerLv);
   }
   // 因果王基礎經驗 %（零能量）：週王21級、月王35級、年王51級解鎖
-  const CAUSAL_BASE={dayBoss:[100,35,12,3.5],weekBoss:[250,100,40,14.5],monthBoss:[0,220,100,42],yearBoss:[0,0,200,120]};
+  const CAUSAL_BASE={dayBoss:[50,17.5,6,1.75],weekBoss:[125,50,20,7.25],monthBoss:[0,110,50,21],yearBoss:[0,0,100,60]}; // Zhang 2026-12-29 定案：日王 1-20級=50%（原100%減半），週/月/年同比例連動減半
   const CAUSAL_UNLOCK={dayBoss:1,weekBoss:21,monthBoss:35,yearBoss:51};
   const CAUSAL_WEIGHT={dayBoss:1,weekBoss:3,monthBoss:10,yearBoss:0};
   function causalBasePct(rank,lv){ if(lv<(CAUSAL_UNLOCK[rank]||1))return 0; return (CAUSAL_BASE[rank]||[0,0,0,0])[xpStageIdx(lv)]; }
