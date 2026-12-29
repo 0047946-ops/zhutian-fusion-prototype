@@ -1,5 +1,5 @@
 // 快取優化：主檔 stale-while-revalidate（秒開＋背景更新），version.json 永遠走網路（熱更新即時）
-const CACHE = 'fusion-perf-core-v1';
+const CACHE = 'fusion-perf-all-v2';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
