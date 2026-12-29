@@ -1738,11 +1738,16 @@
     const magicDef = Math.min(.55, defBase*sc.factor*(rank==='mage'?1.3:0.85));
     const element = MON_ELEMENTS[(mapNo()+monLv+(rank==='mage'?2:0))%MON_ELEMENTS.length];
     const elemResist = Math.min(.50, defBase*0.8*sc.factor + adaptLevel(element)*0.03);
+    // 物理/魔法/屬性減傷：與三防分開的第二層減傷，依階級與彈性浮動，乘算疊加
+    const redBase = {minion:.01,brute:.04,mage:.02,elite:.05,miniBoss:.07,zoneBoss:.09,majorBoss:.11,dayBoss:.10,weekBoss:.12,monthBoss:.14,yearBoss:.16}[rank]||.01;
+    const physRed = Math.min(.40, redBase*sc.factor*(rank==='mage'?0.6:1.15));
+    const magicRed = Math.min(.40, redBase*sc.factor*(rank==='mage'?1.3:0.85));
+    const elemRed = Math.min(.35, redBase*0.8*sc.factor);
     const dmgType = rank==='mage' ? 'magic' : (BOSS_RANKS.includes(rank) ? 'mixed' : 'phys');
     enemies.push({
       rank, name: nm, buffName: m.m.mageBuff, x: Math.max(BOUNDS.x1, Math.min(BOUNDS.x2, x)), y: Math.max(BOUNDS.y1, Math.min(BOUNDS.y2, y)),
       hp: Math.round(sc.hp*ls), maxHp: Math.round(sc.hp*ls), dmg: Math.round(sc.dmg*ls), xp: sc.xp, monLv, causalYang:LADDER_RANKS.includes(rank)?causalState().pools[rank].yang:0, causalYin:LADDER_RANKS.includes(rank)?causalState().pools[rank].yin:0, causalStr:ls, causalXpMult:LADDER_RANKS.includes(rank)?causalXpMult(causalState().pools[rank]):1,
-      physDef, magicDef, elemResist, element, dmgType, elasticF: sc.factor,
+      physDef, magicDef, elemResist, physRed, magicRed, elemRed, element, dmgType, elasticF: sc.factor,
       buffs:{atk:0,def:0,spd:0,shield:0,regen:0}, buffKind:'', debuffCd: 4+Math.random()*3, selfBuffCd: 6+Math.random()*4, skillCd: 2.5+Math.random()*2, chargeT:0, slamT:0, enraged:false, summoned:false,
       adaptEl: dominantElement(), adaptLv: adaptLevel(dominantElement()), spd: rank==='brute'?58:rank==='mage'?60:72,
       r: cfg.sz * 0.28, sz: cfg.sz, col: cfg.col, atkCd: 0.8, buffCd: 3.5, buffTimer: 0, flash: 0, phase: Math.random()*6, right: false
@@ -1795,10 +1800,10 @@
     if (!e || e.hp<=0) return;
     const adaptRed = e.adaptEl===CLASSES[profile.classId].element ? 1-(e.adaptLv||0)*0.04 : 1;
     const _pType=(profile.classId==='mage'||profile.classId==='priest')?'magic':'phys';
-    const typedRed = 1-(_pType==='magic'?(e.magicDef||0):(e.physDef||0)); // 物理/魔法防禦減傷
-    const elemRed = CLASSES[profile.classId].element===e.element ? 1-(e.elemResist||0) : 1-(e.elemResist||0)*0.35; // 屬性防禦減傷
+    const typedRed = (1-(_pType==='magic'?(e.magicDef||0):(e.physDef||0))) * (1-(_pType==='magic'?(e.magicRed||0):(e.physRed||0))); // 物理/魔法防禦＋物理/魔法減傷兩層
+    const elemFactor = CLASSES[profile.classId].element===e.element ? (1-(e.elemResist||0))*(1-(e.elemRed||0)) : (1-(e.elemResist||0)*0.35)*(1-(e.elemRed||0)*0.35); // 屬性防禦＋屬性減傷兩層
     const buffRed = (e.buffs&&e.buffs.def>0)?0.82:1; const shieldRed=(e.buffs&&e.buffs.shield>0)?0.75:1;
-    const red = adaptRed * typedRed * elemRed * buffRed * shieldRed;
+    const red = adaptRed * typedRed * elemFactor * buffRed * shieldRed;
     const over=Math.max(0,(e.monLv||profile.stageLv||1)-profile.level); const overF=Math.pow(0.93,over)*(player.buffT>0?1.25:1); const _gs=getStats(); const execF=e.hp<e.maxHp*.25?1+_gs.execute:1; const _evoElite=BOSS_RANKS.includes(e.rank)?Math.max(skillEvoFx('main').eliteMult,skillEvoFx('ult').eliteMult):1; const final = Math.max(1, Math.round(amt * red * overF * execF * _evoElite));
     e.hp -= final; e.flash = 0.12; spawnSparks(e.x,e.y-36,crit?'#ffe25c':'#ffb36b',crit?12:6); if(crit||e.rank==='zoneBoss'||e.rank==='majorBoss'){zoomPunch=Math.max(zoomPunch,crit?0.022:0.012); decals.push({x:e.x,y:e.y+4,r:crit?54:78,col:'rgba(255,120,60,',life:6,max:6});}
     addText({ x:e.x+(Math.random()-0.5)*22, y:e.y-e.sz*0.58, vy:-52, txt:crit?`暴 ${final}`:`${final}`, col:crit?'#ffe25c':'#fff', sz:crit?19:14, life:0.78, max:0.78 });
@@ -2370,7 +2375,9 @@
         ctx.fillStyle=e.col; ctx.fillRect(_ep.x-25, _ep.y-e.sz+3, 50*Math.max(0,e.hp/e.maxHp), 4);
         ctx.font='800 9.5px sans-serif'; ctx.textAlign='center'; ctx.fillStyle=e.col; ctx.fillText(`${BOSS_RANKS.includes(e.rank)?RANK_CFG[e.rank].label+'・':''}${e.name} Lv.${e.monLv||''} ${e.element||''}屬`, _ep.x, _ep.y-e.sz-3);
         ctx.font='800 8.5px sans-serif'; ctx.fillStyle='#9ce3ff';
-        ctx.fillText(`物防${Math.round((e.physDef||0)*100)}% 魔防${Math.round((e.magicDef||0)*100)}% 屬抗${Math.round((e.elemResist||0)*100)}%${e.buffTimer>0?' ✨'+(e.buffKind||'增益'):''}`, _ep.x, _ep.y-e.sz+8); if(e.adaptLv>0){ ctx.font='800 9px sans-serif'; ctx.fillStyle='#c97aff'; ctx.fillText(`🧬抗${e.adaptEl} Lv.${e.adaptLv}`, _ep.x, _ep.y-e.sz-14); }
+        ctx.fillText(`物防${Math.round((e.physDef||0)*100)}% 魔防${Math.round((e.magicDef||0)*100)}% 屬抗${Math.round((e.elemResist||0)*100)}%${e.buffTimer>0?' ✨'+(e.buffKind||'增益'):''}`, _ep.x, _ep.y-e.sz+8);
+        if(BOSS_RANKS.includes(e.rank)){ ctx.fillStyle='#ffb36b'; ctx.fillText(`物減${Math.round((e.physRed||0)*100)}% 魔減${Math.round((e.magicRed||0)*100)}% 屬減${Math.round((e.elemRed||0)*100)}%`, _ep.x, _ep.y-e.sz+19); }
+        if(e.adaptLv>0){ ctx.font='800 9px sans-serif'; ctx.fillStyle='#c97aff'; ctx.fillText(`🧬抗${e.adaptEl} Lv.${e.adaptLv}`, _ep.x, _ep.y-e.sz-14); }
       } else {
         const _pp = interpPos(player); ctx.save(); ctx.translate(_pp.x, _pp.y);
         ctx.fillStyle='rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(0,6,30,9,0,0,Math.PI*2); ctx.fill();
@@ -3511,7 +3518,7 @@
   // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
   // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
   // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-monster-ai-1';
+  const GAME_VERSION='2026.12.29-monster-3def-1';
   SYS.version=GAME_VERSION;
   function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
   function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
@@ -3648,6 +3655,16 @@
       const el1=elasticFor(800,35,'normal',-1), el2=elasticFor(3400,35,'normal',1);
       document.body.dataset.ladderTest=`ranks=${enemies.map(e=>e.rank+':'+e.maxHp+'/'+e.dmg+'/物防'+Math.round(e.physDef*100)+'/魔防'+Math.round(e.magicDef*100)+'/'+e.element+e.dmgType).join(',')} buff=${mg.buffKind} debuffs=${Object.keys(player.debuffs).filter(k=>player.debuffs[k]>0).join('+')} floatWeak=${el1.hpF.toFixed(2)} floatStrong=${el2.hpF.toFixed(2)} width=${el1.width.toFixed(3)}`;
       console.log(document.body.dataset.ladderTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='threedef'){ profile.level=13; profile.stage=3; profile.stageLv=13; enemies=[]; spawnEnemy('zoneBoss',player.x+280,player.y-40); const e=enemies[0]; e.adaptLv=0; e.buffs={atk:0,def:0,spd:0,shield:0,regen:0};
+      const real={physDef:e.physDef,magicDef:e.magicDef,elemResist:e.elemResist,physRed:e.physRed,magicRed:e.magicRed,elemRed:e.elemRed,element:e.element};
+      const hit=(cid)=>{ profile.classId=cid; e.hp=e.maxHp; const b=e.hp; dmgEnemy(e,400,false); return b-e.hp; };
+      const knight13=hit('knight'); profile.level=e.monLv;
+      const knightReal=hit('knight'), mageReal=hit('mage');
+      const iso=(patch,cid)=>{ Object.assign(e,{physDef:0,magicDef:0,elemResist:0,physRed:0,magicRed:0,elemRed:0,element:'火'},patch); return hit(cid); };
+      const t={base:iso({},'knight'),physDefK:iso({physDef:.3},'knight'),physDefM:iso({physDef:.3},'mage'),magicDefM:iso({magicDef:.3},'mage'),magicDefK:iso({magicDef:.3},'knight'),elemSame:iso({elemResist:.3,element:'雷'},'knight'),elemDiff:iso({elemResist:.3},'knight'),physRedK:iso({physRed:.3},'knight'),physRedM:iso({physRed:.3},'mage'),magicRedM:iso({magicRed:.3},'mage'),magicRedK:iso({magicRed:.3},'knight'),elemRedSame:iso({elemRed:.3,element:'雷'},'knight'),elemRedDiff:iso({elemRed:.3},'knight')};
+      Object.assign(e,real); e.hp=e.maxHp; profile.classId='knight'; enemies=[e]; e.x=player.x+250; e.y=player.y-10; spawnT=9999; texts=[]; document.getElementById('announceWrap').innerHTML='';
+      document.body.dataset.threeDefTest=`zoneBossLv${e.monLv} hp${e.maxHp} 物防${Math.round(real.physDef*100)}% 魔防${Math.round(real.magicDef*100)}% 屬抗${Math.round(real.elemResist*100)}% 物減${Math.round(real.physRed*100)}% 魔減${Math.round(real.magicRed*100)}% 屬減${Math.round(real.elemRed*100)}% 元素${real.element} 彈性${e.elasticF.toFixed(2)} | 實戰400傷 13級騎士打區王實際${knight13} 同級騎士物理${knightReal} 法師魔法${mageReal} | 隔離30% base${t.base} 物防騎${t.physDefK}/法${t.physDefM} 魔防法${t.magicDefM}/騎${t.magicDefK} 屬抗同${t.elemSame}/異${t.elemDiff} 物減騎${t.physRedK}/法${t.physRedM} 魔減法${t.magicRedM}/騎${t.magicRedK} 屬減同${t.elemRedSame}/異${t.elemRedDiff}`;
+      console.log(document.body.dataset.threeDefTest); }
     if(new URLSearchParams(location.search).get('autotest')==='elastic'){ const rows=[800,1700,3400].map(p=>{const e=elasticFor(p,35,'normal');return `pow${p}:ratio${e.ratio.toFixed(2)}/hpF${e.hpF.toFixed(2)}/dmgF${e.dmgF.toFixed(2)}`;}); document.body.dataset.elasticTest=`power=${getStats().power} chip=${document.getElementById('uiElasticChip').textContent} ${rows.join(' ')} enemies=${enemies.map(e=>e.rank+':'+e.maxHp+'/'+e.dmg).join(',')}`; console.log(document.body.dataset.elasticTest); }
     if(new URLSearchParams(location.search).get('autotest')==='causal'){
       const reg=[1,20,21,50,51,80,81,100].map(lv=>`Lv${lv}小怪${regularXpPct('minion',lv,lv)}%/區王${regularXpPct('zoneBoss',lv,lv)}%`).join(' ');
