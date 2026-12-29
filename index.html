@@ -876,6 +876,57 @@
     const out=doSynthGem(catId,tier,stack.gemType,stack.gemColor); Snd.shield(); toast(`🔷 三合一升色成功：${out} ×1`,'#ffe25c'); saveNow(); renderTri(); renderPoe(); }
   function synthReadyStacks(){ return profile.bag.filter(x=>x.kind==='gem'&&(x.count||1)>=3&&!(normalizeGemColor(x).gemColor==='gold'&&x.tier>=5)); }
   function synthesizeAllGems(){ let n=0; const lines=[]; for(let guard=0;guard<300;guard++){ const st=synthReadyStacks()[0]; if(!st)break; const out=doSynthGem(st.gemCat,st.tier,st.gemType,st.gemColor); if(!out)break; n++; lines.push(out); } if(!n)return toast('沒有可合成的寶石：需要同種類同階同色 ×3','#ff8787'); Snd.shield(); toast(`🔷 一鍵合成升色 ${n} 次：${lines.slice(0,3).join('、')}${n>3?'…':''}`,'#ffe25c'); saveNow(); renderTri(); renderPoe(); }
+  // ===== 自定義合成：隨機搭配、隨機出貨（任意3寶石）=====
+  let randSynthSel=[]; // gemKey 陣列，最多3，同堆疊可重複放入至持有數
+  function randSynthStacks(){ return profile.bag.filter(x=>x.kind==='gem'); }
+  function randSynthTotal(){ return randSynthStacks().reduce((a,x)=>a+(x.count||1),0); }
+  function randSynthSelValid(){ // 清掉已不存在/超量的選擇
+    const cnt={}; randSynthSel=randSynthSel.filter(k=>{ const st=randSynthStacks().find(x=>gemKey(x)===k); if(!st)return false; cnt[k]=(cnt[k]||0)+1; return cnt[k]<=(st.count||1); }); return randSynthSel; }
+  function randSynthPick(key){ randSynthSelValid(); if(randSynthSel.length>=3)return toast('合成爐已放滿 3 顆，點槽位可取下','#ff8787');
+    const st=randSynthStacks().find(x=>gemKey(x)===key); if(!st)return; const used=randSynthSel.filter(k=>k===key).length;
+    if(used>=(st.count||1))return toast('這組寶石已全放入合成爐','#ff8787'); randSynthSel.push(key); renderTri(); }
+  function randSynthRandomFill(){ // 隨機搭配：從背包隨機抽3顆放入
+    const pool=[]; randSynthStacks().forEach(x=>{for(let i=0;i<(x.count||1);i++)pool.push(gemKey(x));});
+    if(pool.length<3)return toast(`寶石不足：任意合成需要 3 顆（目前 ${pool.length} 顆）`,'#ff8787');
+    randSynthSel=[]; for(let i=0;i<3;i++){ const j=Math.floor(Math.random()*pool.length); randSynthSel.push(pool.splice(j,1)[0]); } renderTri(); }
+  function rollRandSynth(inputs){ // inputs: 3顆 {tier,gemColor}；回傳隨機出貨 {cat,type,tier,color,pityHit}
+    const avgTier=inputs.reduce((a,g)=>a+g.tier,0)/3, avgCol=inputs.reduce((a,g)=>a+gemColorIdx(g),0)/3;
+    // 種類：12類全隨機（依掉落權重，灌注核心/打洞器/記憶石稀有）
+    let pick=Math.random()*GEM_CATS.reduce((a,c)=>a+c.w,0),cat=GEM_CATS[0];
+    for(const c of GEM_CATS){pick-=c.w;if(pick<=0){cat=c;break;}}
+    const types=GEM_TYPES[cat.id]; let tp=Math.random()*types.reduce((a,t)=>a+t.w,0),type=types[0];
+    for(const t of types){tp-=t.w;if(tp<=0){type=t;break;}}
+    // 階級：平均為基準隨機浮動，保底不低於平均向下取整
+    const tierRoll=Math.random(); let tier=Math.round(avgTier)+(tierRoll<0.18?1:tierRoll<0.23?2:0);
+    tier=Math.max(Math.floor(avgTier),Math.min(5,Math.max(1,tier)));
+    if(cat.id==='core'||cat.id==='drill')tier=1;
+    // 顏色：平均為基準隨機升色，保底不低於平均向下取整；金需材料含橘/金
+    const colRoll=Math.random(); let col=Math.floor(avgCol)+(colRoll<0.30?1:colRoll<0.40?2:colRoll<0.44?3:0);
+    const hasOrangePlus=inputs.some(g=>gemColorIdx(g)>=5);
+    col=Math.max(Math.floor(avgCol),Math.min(hasOrangePlus?6:5,col));
+    if(cat.id==='core')col=Math.max(col,5);
+    // 保底計數：連續9次未出紫以上，第10次保底紫以上
+    profile.randSynthPity=profile.randSynthPity||0;
+    let pityHit=false;
+    if(col<4&&profile.randSynthPity>=9){ col=4; pityHit=true; }
+    if(col>=4)profile.randSynthPity=0; else profile.randSynthPity++;
+    return {cat:cat.id,type:type.id,tier,color:GEM_COLORS[col].id,pityHit}; }
+  function doRandSynth(){ randSynthSelValid();
+    if(randSynthSel.length<3)return toast(`合成爐還差 ${3-randSynthSel.length} 顆：任意寶石放滿 3 顆即可隨機合成`,'#ff8787');
+    const inputs=randSynthSel.map(k=>randSynthStacks().find(x=>gemKey(x)===k));
+    if(inputs.some(x=>!x))return toast('材料已變動，請重新放入','#ff8787');
+    // 背包滿且沒有堆疊會被吃完時擋下，避免出貨無處放被吞
+    const freesSlot=randSynthSel.some(k=>{const st=inputs.find(x=>gemKey(x)===k);return randSynthSel.filter(x=>x===k).length>=(st.count||1);});
+    if(profile.bag.length>=BAG_CAP&&!freesSlot)return toast('背包已滿，先整理出 1 格再隨機合成（避免出貨被吞）','#ff8787');
+    const desc=inputs.map(g=>`${gemColorLabel(g)}${g.name}T${g.tier}`).join('＋');
+    randSynthSel.forEach(k=>{ const st=randSynthStacks().find(x=>gemKey(x)===k); consumeGem(st.gemCat,st.tier,1,st.gemType,st.gemColor); });
+    const out=rollRandSynth(inputs);
+    const gem=makeGem(out.cat,out.tier,1,out.type,out.color);
+    if(!addToBag(gem)){ profile.bag.push(gem); } // 保底不吞貨
+    gainGemProf(out.cat,15,out.type);
+    randSynthSel=[]; Snd.shield();
+    toast(`🎲 隨機合成出貨：${gemColorLabel(gem)}${gem.name} T${gem.tier}${out.pityHit?'（保底紫以上！）':''}（材料：${desc}）`,gemColorOf(gem).color);
+    saveNow(); renderTri(); renderPoe(); return gem; }
   function unsocketGem(slot,idx){const eq=profile.equipped[slot];if(!eq||!eq.socketed?.[idx])return;const g=eq.socketed.splice(idx,1)[0];normalizeGemColor(g);profile.bag=normalizeStacks([...profile.bag,makeGem(g.gemCat,g.tier,1,g.gemType,g.gemColor)]);toast(`取下 ${gemColorLabel(g)}${gemType(g.gemCat,g.gemType).name} T${g.tier} 回背包`,'#9ce3ff');saveNow();renderTri();renderPoe();updateHud();}
   function socketGem(catId,tier,slot='weapon',divine=false,typeId=null,colorId=null){ const eq=profile.equipped[slot]; if(!eq)return toast('該部位未裝備','#ff8787'); normalizeItemSockets(eq);
     if(catId==='core'||catId==='drill')return toast(catId==='core'?'灌注核心在合成商人使用':'打洞器用來開孔，不鑲嵌','#ff8787');
@@ -2281,6 +2332,20 @@
       nb.appendChild(gs);
       const allBtn=gs.querySelector('#nSynthAll'); if(allBtn)allBtn.onclick=()=>synthesizeAllGems();
       gs.querySelectorAll('[data-nsynth]').forEach(b=>b.onclick=()=>{const [c,t,ty,col]=b.dataset.nsynth.split(':');synthesizeGem(c,+t,ty,col);});
+      const rs=document.createElement('div'); rs.style.cssText='margin-top:8px;border-top:1px solid #3f3428;padding-top:8px;';
+      randSynthSelValid();
+      const selDesc=randSynthSel.map(k=>{const st=randSynthStacks().find(x=>gemKey(x)===k);return st?`${gemColorLabel(st)}${st.name}T${st.tier}`:'？';});
+      rs.innerHTML=`<b style="color:#ffe394;">🎲 自定義合成（隨機搭配・隨機出貨）</b><div style="color:var(--dim);font-size:11px;">任意 3 顆寶石（不限種類/階級/顏色，含技能寶石）放入合成爐 → 隨機出 1 顆隨機種類/顏色/階級。保底：出貨階級與顏色不低於材料平均（向下取整）；連續 9 次未出紫以上，第 10 次保底紫以上（目前保底計數 ${profile.randSynthPity||0}/10）；金色需材料含橘/金才可能出。背包共 ${randSynthTotal()} 顆寶石。</div>`
+        +`<div style="display:flex;gap:4px;margin:6px 0;flex-wrap:wrap;">${[0,1,2].map(i=>`<button type="button" class="btn-dark" data-rslot="${i}" style="flex:1;min-width:90px;${selDesc[i]?'border-color:#ffd43b;color:#ffe25c;':'opacity:.6'}">${selDesc[i]||'＋ 空槽 '+(i+1)}</button>`).join('')}</div>`
+        +`<div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="btn-dark" id="nRandFill">🎲 隨機搭配 3 顆</button><button type="button" class="btn-dark" id="nRandClear">清空</button><button type="button" class="btn-dark" id="nRandSynth" style="${randSynthSel.length>=3?'border-color:#ffd43b;color:#ffe25c;font-weight:900;':'opacity:.55'}">🎲 隨機合成（${randSynthSel.length}/3）</button></div>`
+        +`<div style="font-size:10px;color:var(--dim);margin-top:4px;">點下方寶石放入合成爐，點槽位取下：</div>`
+        +randSynthStacks().map(x=>{normalizeGemColor(x);const gc=gemColorOf(x);const used=randSynthSel.filter(k=>k===gemKey(x)).length;return `<div class="wp-item"><span style="color:${gc.color};">${gemCat(x.gemCat).ico} ${gemColorLabel(x)}${x.name} T${x.tier} ×${x.count}${used?'（已放 '+used+'）':''}</span><button type="button" class="btn-dark" data-rpick="${gemKey(x)}" style="${used<(x.count||1)&&randSynthSel.length<3?'border-color:#ffd43b;color:#ffe25c;':'opacity:.5'}">放入</button></div>`;}).join('');
+      nb.appendChild(rs);
+      rs.querySelectorAll('[data-rslot]').forEach(b=>b.onclick=()=>{const i=+b.dataset.rslot;if(randSynthSel[i]){randSynthSel.splice(i,1);renderTri();}});
+      rs.querySelectorAll('[data-rpick]').forEach(b=>b.onclick=()=>randSynthPick(b.dataset.rpick));
+      rs.querySelector('#nRandFill').onclick=()=>randSynthRandomFill();
+      rs.querySelector('#nRandClear').onclick=()=>{randSynthSel=[];renderTri();};
+      rs.querySelector('#nRandSynth').onclick=()=>doRandSynth();
       const fuse=document.createElement('button');fuse.type='button';fuse.className='btn-dark full';fuse.textContent='💠 灌注融合：黃裝+橘傳說+灌注核心 → 金神話';nb.appendChild(fuse);
       fuse.onclick=()=>{const yi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.rarity==='yellow'),oi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.rarity==='orange');if(yi<0||oi<0||gemCount('core',1)<1)return toast('需要背包黃裝×1、橘傳說×1、灌注核心×1','#ff8787');const base=profile.bag[yi];[yi,oi].sort((a,b)=>b-a).forEach(i=>profile.bag.splice(i,1));consumeGem('core',1,1);base.rarity='gold';base.name='神話・'+base.name;base.dmg=Math.round((base.dmg||0)*1.45);base.hp=Math.round((base.hp||0)*1.45);base.shield=Math.round((base.shield||0)*1.45);normalizeItemSockets(base);base.sockets=socketCap(base.slot);base.socketed=base.socketed||[];profile.bag.push(base);gainGemProf('core',20);Snd.shield();toast('💠 灌注融合成功：金神話誕生！','#ffd042');saveNow();renderTri();};
     } else if (npcTab==='stash') {
@@ -2318,7 +2383,7 @@
     let invBox=document.getElementById('gemInvBox'); if(!invBox){invBox=document.createElement('div');invBox.id='gemInvBox';invBox.style.cssText='color:#f5ead2;flex:none;margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto;';gb.before(invBox);}
     ensureProfile();
     const discovered=GEM_TYPE_LIST.filter(t=>profile.gemCodex?.[t.cat+':'+t.id]?.seen>0||profile.gemCodex?.[t.cat+':'+t.id]?.maxTier>0).length;
-    invBox.innerHTML=`<b>寶石圖鑑 ${discovered}/${GEM_TYPE_LIST.length} 種・12類掉落表・熟練</b><div style="font-size:10.5px;color:#ffe394;">🌈 寶石七色：白胚子→綠共鳴→藍專精→黃工藝→紫技能改造→橘傳說→金神話。🔷 同種類同階同色 ×3 合成升色（金色再合升T階，最高T5金）；普通最高紫、困難以上橘、金永不直掉，MF不破閘門。${synthReadyStacks().length?`目前 ${synthReadyStacks().length} 組可合成。`:''}</div><div style="font-size:10px;color:var(--dim)">屬性16（含6雙融合）・技能16（四職業各4）・輔助16・附魔10（結界6+荊棘/護盾/擊殺回血/回魔）・能力7（含全能力）・抗性11（9抗+全抗+上限）・功能13封頂・召喚6・光環7不疊・記憶4・灌注3・打洞3。權重先抽類別再抽種類；灌注核心地獄以上區王、打洞器困難以上精英。</div>`
+    invBox.innerHTML=`<b>寶石圖鑑 ${discovered}/${GEM_TYPE_LIST.length} 種・12類掉落表・熟練</b><div style="font-size:10.5px;color:#ffe394;">🌈 寶石七色：白胚子→綠共鳴→藍專精→黃工藝→紫技能改造→橘傳說→金神話。🔷 同種類同階同色 ×3 合成升色（金色再合升T階，最高T5金）；🎲 自定義合成：任意3顆隨機搭配隨機出貨（合成商人，保底不低於材料平均、10次保底紫以上）；普通最高紫、困難以上橘、金永不直掉，MF不破閘門。${synthReadyStacks().length?`目前 ${synthReadyStacks().length} 組可合成。`:''}</div><div style="font-size:10px;color:var(--dim)">屬性16（含6雙融合）・技能16（四職業各4）・輔助16・附魔10（結界6+荊棘/護盾/擊殺回血/回魔）・能力7（含全能力）・抗性11（9抗+全抗+上限）・功能13封頂・召喚6・光環7不疊・記憶4・灌注3・打洞3。權重先抽類別再抽種類；灌注核心地獄以上區王、打洞器困難以上精英。</div>`
       +GEM_CATS.map(c=>{const types=GEM_TYPES[c.id];const found=types.filter(t=>profile.gemCodex?.[c.id+':'+t.id]?.maxTier>0).length;const stacks=profile.bag.filter(x=>x.kind==='gem'&&x.gemCat===c.id);const total=stacks.reduce((a,x)=>a+x.count,0);const prof=profile.gemProf[c.id]||{lv:1,xp:0};
       return `<div class="gem-row"><div><span style="color:${c.color};font-weight:900">${c.ico} ${c.name}</span> <span style="color:var(--dim)">圖鑑${found}/${types.length}・類權重${c.w}・持有${total}・熟練Lv.${prof.lv}</span><div style="font-size:9.5px;color:var(--dim)">${types.map(t=>{const e=profile.gemCodex?.[c.id+':'+t.id];const tp=profile.gemProfType?.[c.id+':'+t.id];return e?.maxTier?`${t.name}★T${e.maxTier}${tp?'熟'+tp.lv:''}`:`？${t.name}`;}).join('｜')}</div>${stacks.length?`<div style="font-size:9.5px;color:#ffe394">背包：${stacks.map(x=>gemColorLabel(x)+x.name+' T'+x.tier+'×'+x.count).join('、')}</div>`:''}</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end">${stacks.map(x=>{normalizeGemColor(x);const ok=x.count>=3&&!(x.gemColor==='gold'&&x.tier>=5);return `<button type="button" class="btn-dark" data-synth="${c.id}:${x.tier}:${x.gemType}:${x.gemColor}" style="${ok?'border-color:'+gemColorOf(x).color+';color:'+gemColorOf(x).color+';font-weight:900;':'opacity:.5'}">🔷${gemColorOf(x).name}T${x.tier}升色(${x.count}/3)</button><button type="button" class="btn-dark" data-sock="${c.id}:${x.tier}:${x.gemType}:${x.gemColor}">${c.id==='drill'?'武器打洞':'鑲武器'}</button>`;}).join('')}</div></div>`;}).join('')
       +`<div style="font-size:10.5px;color:var(--dim);line-height:1.7;">12部位洞數（●已鑲 ○空孔 ·可打洞）：<br>${Object.keys(SLOTS).map(sl=>{const e=profile.equipped[sl];if(e)normalizeItemSockets(e);return e?`${SLOTS[sl].ico}${SLOTS[sl].name} <span style="color:#9ce3ff">${socketIcons(e)} ${(e.socketed||[]).length}/${e.sockets}孔</span>${(e.socketed||[]).map((g,gi)=>` <button type="button" class="btn-dark" data-unsock="${sl}:${gi}" style="font-size:9px;padding:1px 4px;" title="取下回背包">${gemColorLabel(g)}${gemType(g.gemCat,g.gemType).name}T${g.tier}✕</button>`).join('')}`:`${SLOTS[sl].ico}${SLOTS[sl].name}未裝備`;}).join('｜')}<br>光環只取最強一顆，其餘不疊加。打洞器在背包點選後選目標部位擴洞。</div>`;
@@ -3058,7 +3123,7 @@
       s.birth={mode:'open',preset:SYS.birthPreset,bonus:p}; }
     saveNow(); return ok; };
   // ---- 熱更新免停服：版本檢查提示，不中斷遊戲，存檔保留 ----
-  const GAME_VERSION='2026.12.29-friend-test-2';
+  const GAME_VERSION='2026.12.29-rand-synth-1';
   SYS.version=GAME_VERSION;
   function hotUpdateCheck(){ if(location.protocol==='file:')return;
     fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(txt=>{
@@ -3099,6 +3164,17 @@
     if(new URLSearchParams(location.search).get('autotest')==='attrs'){ profile.level=20;profile.attrPts=8;profile.attrsAlloc={str:10,vit:6,agi:4,int:8,spi:6,cha:4};profile.attrGrow={str:5,vit:3,agi:4,int:6,spi:4,cha:2};profile.behavior={str:72,vit:40,agi:88,int:65,spi:52,cha:30};profile.bag=normalizeStacks([...profile.bag,makeItem('weapon',5,5),makeItem('amulet',4,4),makeGem('ability',3,3,'abCha'),makeGem('memory',2,1,'memSkill')]);selectedBagIdx=profile.bag.findIndex(x=>x.kind!=='gem'&&x.tier>=5);renderTri();document.getElementById('triModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='behavior'){ profile.level=20;delete profile.attrsAlloc;delete profile.attrGrow;delete profile.behavior;delete profile.attrPts;ensureProfile();const migratedPts=profile.attrPts;gainBehavior('str',260);gainBehavior('agi',180);gainBehavior('cha',120);profile.attrPts-=2;profile.attrsAlloc.str+=2;const hard=makeItem('weapon',5,5);profile.bag.push(hard);selectedBagIdx=profile.bag.length-1;renderTri();document.getElementById('triModal').classList.remove('hidden');document.body.dataset.attrTest=`migratedPts=${migratedPts} strGrow=${profile.attrGrow.str} agiGrow=${profile.attrGrow.agi} chaGrow=${profile.attrGrow.cha} reqOk=${reqCheck(hard).ok} req=${JSON.stringify(hard.req)} attrs=${JSON.stringify(getStats().attrs)}`;console.log(document.body.dataset.attrTest); }
     if(new URLSearchParams(location.search).get('autotest')==='sockets'){ profile.level=40; Object.keys(SLOTS).forEach((sl,i)=>{const it=makeItem(sl,3+(i%3),3+(i%3));it.sockets=socketCap(sl);profile.equipped[sl]=it;}); profile.bag=normalizeStacks([...profile.bag,makeGem('attr',3,3,'str'),makeGem('drill',1,3,'drillNormal'),makeItem('offhand',5,5),makeItem('weapon',5,6)]); socketGem('attr',3,'offhand',false,'str'); const before=profile.equipped.armor.sockets; profile.equipped.armor.sockets=Math.max(0,before-1); useDrill('armor','drillNormal'); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemCat==='drill'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); document.getElementById('equipGrid').scrollIntoView(); document.body.dataset.socketTest=Object.keys(SLOTS).map(sl=>sl+':'+(profile.equipped[sl].socketed||[]).length+'/'+profile.equipped[sl].sockets+'/'+socketCap(sl)).join(','); console.log(document.body.dataset.socketTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='randsynth'){ profile.bag=normalizeStacks([makeGem('attr',2,2,'str','white'),makeGem('skill',3,1,'kSlash','blue'),makeGem('support',1,2,'sChain','green'),makeGem('function',2,1,'fTreasure','yellow')]);
+      // 模擬10000次出貨分佈（白T2+藍T3+綠T1 混合材料）
+      const simInputs=[{tier:2,gemColor:'white'},{tier:3,gemColor:'blue'},{tier:1,gemColor:'green'}]; const dist={color:{},tier:{},cat:{}}; profile.randSynthPity=0;
+      for(let i=0;i<10000;i++){const o=rollRandSynth(simInputs);dist.color[o.color]=(dist.color[o.color]||0)+1;dist.tier[o.tier]=(dist.tier[o.tier]||0)+1;dist.cat[o.cat]=(dist.cat[o.cat]||0)+1;}
+      // 保底驗證：計數9時必出紫以上
+      profile.randSynthPity=9; const pityOut=rollRandSynth([{tier:1,gemColor:'white'},{tier:1,gemColor:'white'},{tier:1,gemColor:'white'}]);
+      // 實際合成：任意3顆不同種
+      randSynthSel=[gemKey(profile.bag[0]),gemKey(profile.bag[1]),gemKey(profile.bag[2])]; const before=randSynthTotal(); const outGem=doRandSynth(); const after=randSynthTotal();
+      npcTab='cube'; renderTri(); document.getElementById('triModal').classList.remove('hidden'); document.getElementById('nRandSynth')?.scrollIntoView({block:'center'});
+      document.body.dataset.randSynthTest=`dist=${JSON.stringify(dist)} pity=${pityOut.color}/${pityOut.pityHit} before=${before} after=${after} out=${outGem?outGem.gemColor+'T'+outGem.tier+' '+outGem.name:'null'}`;
+      console.log(document.body.dataset.randSynthTest); }
     if(new URLSearchParams(location.search).get('autotest')==='bag'){ profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.slice(0,40).map(t=>makeGem(t.cat,2,2,t.id))]); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
     if(new URLSearchParams(location.search).get('autotest')==='heal'){ profile.classId='priest'; profile.level=35; profile.subClass=null; profile.heal={on:true,pct:50,potUses:0,healUses:0,emergency:0}; enterMap('crypt'); state='playing'; const s0=getStats(); player.inv=0; player.hp=Math.round(s0.maxHp*0.44); player.sh=0; player.mp=s0.maxMp; player.hpPot=5; player.hpPotCd=0; player.manualPotCd=0; player.healCd=0; const th=smartHealThreshold(s0), hpBefore=player.hp; smartHealTick(s0); const afterPriest={hp:player.hp,pot:player.hpPot,state:player.healState};
