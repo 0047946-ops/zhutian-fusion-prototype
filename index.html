@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="暮色深淵" />
 <meta name="theme-color" content="#0b0d12" />
 <link rel="manifest" href="manifest.json" />
-<title>暮色深淵 · AnimA × PoE 融合版（極致2.5D光影版）</title>
+<title>暮色深淵</title>
 <style>
   :root {
     --bg-dark: #07080c;
@@ -43,7 +43,7 @@
   #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; contain: strict; }
   .hud-chip,.toast,.announce { contain: layout paint; will-change: transform; }
 
-  /* Top-Left AnimA Dragon-Style Horizontal Bars */
+  /* Top-Left Dragon-Style Horizontal Bars */
   .tl-hud {
     position: absolute; top: 10px; left: 10px; z-index: 15;
     display: flex; flex-direction: column; gap: 5px; pointer-events: none; max-width: 270px;
@@ -108,7 +108,7 @@
   #minimapCanvas { display: block; width: 132px; height: 84px; border-radius: 6px; background: #0d0b10; }
   .diff-badge { color: #ffad6b; }
 
-  /* Bottom-Center AnimA Stone Menu Bar */
+  /* Bottom-Center Stone Menu Bar */
   .bc-bar {
     position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
     z-index: 16; display: flex; gap: 4px; padding: 4px 6px;
@@ -139,7 +139,7 @@
     border: 1.5px solid #ffe49e; pointer-events: none;
   }
 
-  /* Bottom-Right AnimA Circular Skill Buttons */
+  /* Bottom-Right Circular Skill Buttons */
   .br-skills {
     position: absolute; bottom: 18px; right: 16px; z-index: 15;
     display: flex; align-items: flex-end; gap: 8px;
@@ -219,7 +219,7 @@
     border:1.5px solid #ffd56b; background:linear-gradient(180deg,#b8842c,#6e4814); color:#fff; font-size:14.5px; font-weight:900; }
   #iosFullOverlay button.alt { background:rgba(40,36,48,.9); border-color:var(--border); }
 
-  /* Modals & Tri-Panel AnimA Dark UI */
+  /* Modals & Tri-Panel Dark UI */
   .modal-bg {
     position: absolute; inset: 0; z-index: 30;
     background: rgba(5, 4, 8, 0.78); backdrop-filter: blur(4px);
@@ -334,7 +334,7 @@
   .up { color: #5be87f; font-weight: 800; }
   .dn { color: #ff6969; font-weight: 800; }
 
-  /* PoE Gem Links & Talent SVG */
+  /* Gem Links & Talent SVG */
   .gem-row {
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
     background: #141016; border: 1px solid #493b2d; border-radius: 8px; padding: 6px 8px; font-size: 11px;
@@ -573,15 +573,15 @@
   .modal-box.tri .tri-col{ min-height:0; max-height:none!important; overflow:hidden; }
   .modal-box.tri #triModal .tri-col:nth-child(2), #triModal .tri-col:nth-child(2){ overflow-y:auto; }
   .modal-box.tri #npcBody{ flex:1 1 auto; min-height:0; max-height:none; }
-  #poeModal #gemBox{ flex:1 1 auto; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
-  #poeModal .tri-col:nth-child(2){ overflow-y:auto; }
+  #gemModal #gemBox{ flex:1 1 auto; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
+  #gemModal .tri-col:nth-child(2){ overflow-y:auto; }
   @media (max-width:860px){
     .modal-box.tri .tri-grid{ grid-template-columns:1fr!important; grid-template-rows:none; grid-auto-rows:max-content; align-content:start; }
     .modal-box.tri .tri-col{ height:auto; max-height:none!important; overflow:visible!important; }
-    #triModal .tri-col:nth-child(2), #poeModal .tri-col:nth-child(2){ overflow:visible!important; }
+    #triModal .tri-col:nth-child(2), #gemModal .tri-col:nth-child(2){ overflow:visible!important; }
     .modal-box.tri #npcBody{ flex:none; max-height:260px!important; }
     .modal-box.tri .tri-col>.bag-grid{ flex:none; height:260px; max-height:260px; }
-    #poeModal #gemBox{ flex:none; max-height:300px; }
+    #gemModal #gemBox{ flex:none; max-height:300px; }
   }
 
   /* === AnimA面板版面：左天賦/技能，右人物/背包/寵物/翅膀/商城 === */
@@ -607,7 +607,7 @@
   }
 
   /* === 書本=技能快捷鍵（Zhang 2026-12-29 更正：下面書本是技能快捷，不是任務）===
-     乾淨組織照 AnimA：左上血魔、右上小地圖(眼睛組隊)、小地圖下傳送門/信件/設定/任務、
+     乾淨組織照 ：左上血魔、右上小地圖(眼睛組隊)、小地圖下傳送門/信件/設定/任務、
      左天賦/技能、右人物/背包/寵物/翅膀/商城、下面書本技能快捷+中六技能、右下動作鈕、左下浮動搖桿 */
   #skillBar6{ z-index:21!important; }
   .br-skills{ z-index:21!important; }
@@ -811,7 +811,7 @@
   <div class="bc-bar" id="bcBar">
     <button type="button" class="menu-btn stance-btn hidden" id="btnSwapStance">⚔️ 雙手劍</button>
     <button type="button" class="menu-btn" id="btnOpenTri">👤 人物/裝備</button>
-    <button type="button" class="menu-btn" id="btnOpenPoE">💎 寶石/天賦</button>
+    <button type="button" class="menu-btn" id="btnOpenGem">💎 寶石/天賦</button>
     <button type="button" class="menu-btn" id="btnOpenMap">🌀 地圖/難度</button>
     <button type="button" class="menu-btn" id="btnOpenSlots" style="border-color:#69db7c;color:#b2f2bb;font-weight:900">🔄 回人物選擇</button>
     <button type="button" class="menu-btn" id="btnOpenShop" style="border-color:#339af0;color:#a5d8ff">🛒 商城 🔷</button>
@@ -820,7 +820,7 @@
     <button type="button" class="menu-btn" id="btnMute">🔊</button>
   </div>
 
-  <!-- Bottom-Right AnimA Circular Skill Controls -->
+  <!-- Bottom-Right Circular Skill Controls -->
   <div class="br-skills">
     <button type="button" class="sk-btn pot" id="btnHpPot">🧪<span class="cnt" id="uiHpPot">5</span></button>
     <button type="button" class="sk-btn pot mp-pot" id="btnMpPot">💧<span class="cnt" id="uiMpPot">5</span></button>
@@ -833,8 +833,8 @@
   <!-- TITLE SCREEN -->
   <div class="modal-bg" id="titleModal">
     <div class="modal-box" style="text-align:center;">
-      <h2 style="font-size:22px;color:var(--gold-bright);margin:4px 0 6px;">暮色深淵 · AnimA × PoE</h2>
-      <p style="font-size:12px;color:var(--dim);margin:0 0 14px;">命令要塞三欄式暗黑 UI・五難度（普通／困難／惡夢／地獄／混亂）・三合一：Gemini可玩殼＋GPT資料骨架＋演化定案・七色裝（白綠藍黃紫橘金，橘傳說／金神話融合不直掉）× T1–T6・每圖專屬怪物與增益法師・遇強則強彈性縮放</p>
+      <h2 style="font-size:22px;color:var(--gold-bright);margin:4px 0 6px;">暮色深淵</h2>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 14px;">五難度（普通／困難／惡夢／地獄／混亂）・20張練功地圖・七色裝（白綠藍黃紫橘金，橘傳說／金神話不直掉）・寶石連結・遇強則強彈性縮放</p>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button type="button" class="btn-gold" id="btnTitleNew">⚔️ 登入遊戲（人物選擇）</button>
       </div>
@@ -869,7 +869,7 @@
     </div>
   </div>
 
-  <!-- TRI-PANEL ANIMA UI: Left NPC | Center Gear & Stats | Right Bag -->
+  <!-- TRI-PANEL UI: Left NPC | Center Gear & Stats | Right Bag -->
   <div class="modal-bg hidden" id="triModal" data-tab="char">
     <div class="modal-box tri">
       <div class="modal-head">
@@ -912,10 +912,10 @@
     </div>
   </div>
 
-  <!-- PoE GEM LINKING + TALENT CONSTELLATION -->
-  <div class="modal-bg hidden" id="poeModal">
+  <!-- GEM LINKING + TALENT CONSTELLATION -->
+  <div class="modal-bg hidden" id="gemModal">
     <div class="modal-box tri" style="max-width:780px;">
-      <div class="modal-head"><h2>💎 技能寶石連結（PoE）＆ ✦ 天賦樹</h2><button type="button" class="btn-dark" id="btnPoeClose">關閉</button></div>
+      <div class="modal-head"><h2>💎 技能寶石連結 ＆ ✦ 天賦樹</h2><button type="button" class="btn-dark" id="btnGemClose">關閉</button></div>
       <div class="tri-grid" style="grid-template-columns:1fr 1fr;">
         <div class="tri-col" style="min-height:280px;">
           <div class="col-title"><span>輔助寶石連結</span><span id="uiManaMult">魔耗 1.0x</span></div>
@@ -1280,9 +1280,9 @@
   function synthesizeGem(catId,tier,typeId=null,colorId=null){ const stack=profile.bag.find(x=>x.kind==='gem'&&x.gemCat===catId&&x.tier===tier&&(!typeId||x.gemType===typeId)&&(!colorId||normalizeGemColor(x).gemColor===colorId)); if(!stack)return toast('背包沒有這組寶石','#ff8787'); normalizeGemColor(stack);
     if(gemColorIdx(stack)>=6&&tier>=5)return toast('已是最高 T5【金・神話】，不能再合成','#ff8787');
     const have=stack.count||1; if(have<3)return toast(`還差 ${3-have} 顆：需要同種類同階同色寶石 ×3（目前 ${have}/3）`,'#ff8787');
-    const out=doSynthGem(catId,tier,stack.gemType,stack.gemColor); Snd.shield(); toast(`🔷 三合一升色成功：${out} ×1`,'#ffe25c'); saveNow(); renderTri(); renderPoe(); }
+    const out=doSynthGem(catId,tier,stack.gemType,stack.gemColor); Snd.shield(); toast(`🔷 三合一升色成功：${out} ×1`,'#ffe25c'); saveNow(); renderTri(); renderGem(); }
   function synthReadyStacks(){ return profile.bag.filter(x=>x.kind==='gem'&&(x.count||1)>=3&&!(normalizeGemColor(x).gemColor==='gold'&&x.tier>=5)); }
-  function synthesizeAllGems(){ let n=0; const lines=[]; for(let guard=0;guard<300;guard++){ const st=synthReadyStacks()[0]; if(!st)break; const out=doSynthGem(st.gemCat,st.tier,st.gemType,st.gemColor); if(!out)break; n++; lines.push(out); } if(!n)return toast('沒有可合成的寶石：需要同種類同階同色 ×3','#ff8787'); Snd.shield(); toast(`🔷 一鍵合成升色 ${n} 次：${lines.slice(0,3).join('、')}${n>3?'…':''}`,'#ffe25c'); saveNow(); renderTri(); renderPoe(); }
+  function synthesizeAllGems(){ let n=0; const lines=[]; for(let guard=0;guard<300;guard++){ const st=synthReadyStacks()[0]; if(!st)break; const out=doSynthGem(st.gemCat,st.tier,st.gemType,st.gemColor); if(!out)break; n++; lines.push(out); } if(!n)return toast('沒有可合成的寶石：需要同種類同階同色 ×3','#ff8787'); Snd.shield(); toast(`🔷 一鍵合成升色 ${n} 次：${lines.slice(0,3).join('、')}${n>3?'…':''}`,'#ffe25c'); saveNow(); renderTri(); renderGem(); }
   // ===== 自定義合成：隨機搭配、隨機出貨（任意3寶石）=====
   let randSynthSel=[]; // gemKey 陣列，最多3，同堆疊可重複放入至持有數
   function randSynthStacks(){ return profile.bag.filter(x=>x.kind==='gem'); }
@@ -1333,8 +1333,8 @@
     gainGemProf(out.cat,15,out.type);
     randSynthSel=[]; Snd.shield();
     toast(`🎲 隨機合成出貨：${gemColorLabel(gem)}${gem.name} T${gem.tier}${out.pityHit?'（保底紫以上！）':''}（材料：${desc}）`,gemColorOf(gem).color);
-    saveNow(); renderTri(); renderPoe(); return gem; }
-  function unsocketGem(slot,idx){const eq=profile.equipped[slot];if(!eq||!eq.socketed?.[idx])return;const g=eq.socketed.splice(idx,1)[0];normalizeGemColor(g);profile.bag=normalizeStacks([...profile.bag,makeGem(g.gemCat,g.tier,1,g.gemType,g.gemColor)]);toast(`取下 ${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】的 ${gemColorLabel(g)}${gemType(g.gemCat,g.gemType).name} T${g.tier} 回背包`,'#9ce3ff');saveNow();renderTri();renderPoe();updateHud();}
+    saveNow(); renderTri(); renderGem(); return gem; }
+  function unsocketGem(slot,idx){const eq=profile.equipped[slot];if(!eq||!eq.socketed?.[idx])return;const g=eq.socketed.splice(idx,1)[0];normalizeGemColor(g);profile.bag=normalizeStacks([...profile.bag,makeGem(g.gemCat,g.tier,1,g.gemType,g.gemColor)]);toast(`取下 ${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】的 ${gemColorLabel(g)}${gemType(g.gemCat,g.gemType).name} T${g.tier} 回背包`,'#9ce3ff');saveNow();renderTri();renderGem();updateHud();}
   function socketedGemsOf(it){ if(!it||it.kind==='gem')return []; normalizeItemSockets(it); return it.socketed||[]; }
   function returnSocketedGems(it){ const gems=socketedGemsOf(it).slice(); if(!gems.length)return 0; it.socketed=[]; profile.bag=normalizeStacks([...profile.bag,...gems.map(g=>{normalizeGemColor(g);return makeGem(g.gemCat,g.tier,1,g.gemType,g.gemColor);})]); return gems.length; }
   function gemNamesOfList(list){ return (list||[]).map(g=>{normalizeGemColor(g);return gemColorLabel(g)+gemType(g.gemCat,g.gemType).name+' T'+g.tier+(g.divine?'✨':'');}).join('、'); }
@@ -1359,11 +1359,11 @@
     const useDivineCore=divine&&gemCount('core',1,'coreDivine')>0;
     if(divine&&!useDivineCore&&profile.souls<2)return toast(`神聖鑲嵌到${SLOTS[slot].ico}${SLOTS[slot].name}需要神聖灌注核心或靈魂石 ×2`,'#ff8787');
     const tid=stack.gemType,gcol=stack.gemColor; consumeGem(catId,tier,1,tid,gcol); if(divine){ if(useDivineCore)consumeGem('core',1,1,'coreDivine'); else profile.souls-=2; }
-    eq.socketed.push({gemCat:catId,gemType:tid,tier,divine,gemColor:gcol,rarity:gcol}); recordCodex(catId,tid,tier,0,gcol); gainGemProf(catId,divine?15:8,tid); Snd.shield(); toast(`${divine?'✨ 神聖鑲嵌':'💎 鑲嵌'} ${gemColorLabel(gcol)}${gemType(catId,tid).name} T${tier} → ${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】（${eq.socketed.length}/${eq.sockets}孔）${divine?'（神聖效果×1.5）':''}`,'#ffe25c'); saveNow(); renderTri(); renderPoe(); updateHud(); }
+    eq.socketed.push({gemCat:catId,gemType:tid,tier,divine,gemColor:gcol,rarity:gcol}); recordCodex(catId,tid,tier,0,gcol); gainGemProf(catId,divine?15:8,tid); Snd.shield(); toast(`${divine?'✨ 神聖鑲嵌':'💎 鑲嵌'} ${gemColorLabel(gcol)}${gemType(catId,tid).name} T${tier} → ${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】（${eq.socketed.length}/${eq.sockets}孔）${divine?'（神聖效果×1.5）':''}`,'#ffe25c'); saveNow(); renderTri(); renderGem(); updateHud(); }
   function useDrill(slot,typeId=null,colorId=null){ if(!SLOTS[slot])return toast('請先選擇打洞部位（12部位）','#ff8787'); const eq=profile.equipped[slot]; if(!eq)return toast(`${SLOTS[slot].ico}${SLOTS[slot].name}未裝備，不能打洞`,'#ff8787'); normalizeItemSockets(eq);
     const stack=profile.bag.find(x=>x.kind==='gem'&&x.gemCat==='drill'&&(!typeId||x.gemType===typeId)&&(!colorId||normalizeGemColor(x).gemColor===colorId)); if(!stack)return toast('沒有打洞器（困難以上精英掉落）','#ff8787');
     const max=socketCap(slot); if(eq.sockets>=max)return toast(`${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】已達上限${max}孔`,'#ff8787');
-    const tid=stack.gemType; normalizeGemColor(stack); const dcol=stack.gemColor; consumeGem('drill',1,1,tid,dcol); eq.sockets++; if(tid==='drillDivine'||gemColorIdx(dcol)>=4)eq.divineSocket=true; if(tid==='drillChaos'||gemColorIdx(dcol)>=5)eq.chaosSocket=true; gainGemProf('drill',10,tid); Snd.shield(); toast(`🕳️ ${gemColorLabel(dcol)}${stack.name}：${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】開孔成功（${eq.sockets}/${max}孔）`,'#9ce3ff'); saveNow(); renderTri(); renderPoe(); }
+    const tid=stack.gemType; normalizeGemColor(stack); const dcol=stack.gemColor; consumeGem('drill',1,1,tid,dcol); eq.sockets++; if(tid==='drillDivine'||gemColorIdx(dcol)>=4)eq.divineSocket=true; if(tid==='drillChaos'||gemColorIdx(dcol)>=5)eq.chaosSocket=true; gainGemProf('drill',10,tid); Snd.shield(); toast(`🕳️ ${gemColorLabel(dcol)}${stack.name}：${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】開孔成功（${eq.sockets}/${max}孔）`,'#9ce3ff'); saveNow(); renderTri(); renderGem(); }
   const TALENT_TREES=[
     {id:'attack',name:'⚔️ 攻擊',desc:'物理／魔法雙支，四職業通用；騎士弓手吃物理、法師祭司吃魔法'},
     {id:'defense',name:'🛡️ 防禦',desc:'物理／魔法雙支，四職業通用；小怪物理、怪物法師魔法、區域王混合'},
@@ -2016,9 +2016,9 @@
     st.branch=branch; ensureProfile(); const el=CLASSES[profile.classId].element;
     const before=profile.evo.adapt[el]||0; profile.evo.adapt[el]=Math.max(0,before-2); profile.evo.counts[el]=profile.evo.adapt[el]*20;
     toast(`🧬 【${nm}】進化為${branch==='power'?'威力':'流轉'}分支！突破怪物抗${el} Lv.${before}→${profile.evo.adapt[el]}`,'#8dffb0');
-    saveNow(); renderPoe(); updateHud(); }
+    saveNow(); renderGem(); updateHud(); }
   const MON_ELEMENTS=['火','冰','雷','毒','風','水','土','光','暗'];
-  // 適應型（諸天版隨機反制併入，融合總綱十七章定案）：厚血/高防/高傷/破盾/降攻/抗淨化/高命中，弱玩家遲緩型
+  // 適應型（諸天版隨機反制併入，設計總綱十七章定案）：厚血/高防/高傷/破盾/降攻/抗淨化/高命中，弱玩家遲緩型
   const ADAPT_TYPES={thick:{name:'厚血型',desc:'血量+45%'},highDef:{name:'高防型',desc:'物魔防+12%'},highDmg:{name:'高傷型',desc:'攻擊+30%'},
     shieldBreak:{name:'破盾型',desc:'護盾只吸收50%，其餘直達生命'},atkDown:{name:'降攻型',desc:'命中後玩家攻擊下降'},
     purifyResist:{name:'抗淨化型',desc:'中毒/緩速效果減半'},accuracy:{name:'高命中型',desc:'玩家閃避減半'},
@@ -2033,7 +2033,7 @@
     return out; }
   function hasAdapt(e,id){ return !!(e.adaptTypes&&e.adaptTypes.some(a=>a.id===id)); }
   function adaptLabel(e){ return (e.adaptTypes||[]).map(a=>`【適應・${ADAPT_TYPES[a.id].name}${a.light?'・輕':''}】`).join(''); }
-  // ===== 全怪物實裝（諸天版清單併入融合版，Zhang 2026-12-29 貼清單逐項補齊）=====
+  // ===== 全怪物實裝（諸天版清單併入暮色深淵，Zhang 2026-12-29 貼清單逐項補齊）=====
   // A案：降攻/降三防/降屬性傷害/破盾/血過半回血一次，debuff 8 tick，精神越高自動淨化率越高
   const A_PLAN={minion:{atk:.10,def:.15,elem:.15,pierce:.15,heal:.10},brute:{atk:.10,def:.15,elem:.15,pierce:.15,heal:.10},mage:{atk:.10,def:.15,elem:.15,pierce:.15,heal:.10},
     elite:{atk:.15,def:.20,elem:.20,pierce:.25,heal:.15},miniBoss:{atk:.18,def:.24,elem:.24,pierce:.30,heal:.18},
@@ -2440,7 +2440,7 @@
     loots.forEach(l=>{ if(lootBlocked(l,st))return; const d=Math.hypot(l.x-player.x,l.y-player.y);
       if(d>range)return; const score=d+lootPrio(l)*90; if(score<bd){bd=score;best=l;} }); return best; }
   const INTERACT_PILL=document.getElementById('interactPill');
-  const PANEL_ELS=['triModal','poeModal','mapModal','riftModal','slotsModal','charModal','shopModal','titleModal','deadModal','dialogModal'].map(id=>document.getElementById(id));
+  const PANEL_ELS=['triModal','gemModal','mapModal','riftModal','slotsModal','charModal','shopModal','titleModal','deadModal','dialogModal'].map(id=>document.getElementById(id));
   function isPanelOpen(){ for(const el of PANEL_ELS) if(el&&!el.classList.contains('hidden'))return true; return false; } // DOM 參照快取，不每步 getElementById×10
   function update(dt) {
     player._px=player.x; player._py=player.y; for(const e of enemies){ e._px=e.x; e._py=e.y; } // 插值前位置（120Hz 螢幕平滑）
@@ -2642,7 +2642,7 @@
     updateHud();
   }
 
-  // AnimA 命令要塞村莊：草地＋石板廣場/路徑＋帳篷柵欄＋傳送石柱＋NPC攤位分散
+  // 命令要塞村莊：草地＋石板廣場/路徑＋帳篷柵欄＋傳送石柱＋NPC攤位分散
   let miniZoom=1, miniBig=false;
   const villageDecor=(()=>{let seed=1234567;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
     const patches=[],tufts=[],trees=[];
@@ -2950,7 +2950,7 @@
     }
     enemies.forEach(e => { mCtx.fillStyle = e.col; mCtx.beginPath(); mCtx.arc(mx(e.x), my(e.y), (e.rank==='minion'?1.8:3)*(miniBig?1.5:1), 0, Math.PI*2); mCtx.fill(); });
     loots.forEach(l => { if (l.item||l.gem||l.potion) { mCtx.fillStyle = l.item?getRar(l.item.rarity).color:l.gem?gemColorOf(l.gem).color:(l.potion==='hp'?'#ff6b6b':'#4dabf7'); mCtx.fillRect(mx(l.x)-1.5, my(l.y)-1.5, 3, 3); } });
-    // 小地圖探索迷霧（照 AnimA）：走過的路線才亮，沒走過的地方是黑的（村莊/練功塔不套）
+    // 小地圖探索迷霧（照 ）：走過的路線才亮，沒走過的地方是黑的（村莊/練功塔不套）
     if(!m.isSafe&&!profile.inTower&&window.__SYS&&__SYS.route&&__SYS.route.length>1){
       const cell=80, GW=Math.ceil(ARENA_W/cell), GH=Math.ceil(ARENA_H/cell);
       if(!__SYS.explored)__SYS.explored=new Set();
@@ -3004,7 +3004,7 @@
     else bh.classList.add('hidden');
   }
 
-  // ---- UI Renderers: Tri-Panel, PoE Gems/Talents, World Map/5 Diffs, Rift, Save Slots ----
+  // ---- UI Renderers: Tri-Panel, Gems/Talents, World Map/5 Diffs, Rift, Save Slots ----
   function renderTri() {
     const _bagScroll=document.getElementById('bagGrid')?.scrollTop||0, _cmpScroll=document.getElementById('cmpBox')?.scrollTop||0;
     const s = getStats();
@@ -3141,15 +3141,15 @@
     if(_bg&&_bagScroll)_bg.scrollTop=_bagScroll; if(_cp&&_cmpScroll)_cp.scrollTop=_cmpScroll;
   }
 
-  function renderPoe() {
+  function renderGem() {
     const s = getStats(); document.getElementById('uiManaMult').textContent = `魔耗 ${s.manaMult.toFixed(2)}x`;
     const gb = document.getElementById('gemBox'); gb.parentElement.style.overflowY='auto'; gb.parentElement.style.maxHeight='72vh';gb.parentElement.scrollTop=0; gb.innerHTML = '';
     GEM_DEFS.forEach(gd => {
       const st = profile.gems[gd.id], r = document.createElement('div'); r.className = 'gem-row';
       r.innerHTML = `<div style="display:flex;align-items:center;gap:6px;"><span class="gem-dot" style="background:${gd.color};box-shadow:0 0 8px ${gd.color}"></span><div><b>${gd.name} Lv.${st.lv}</b><div style="font-size:9.5px;color:var(--dim)">${gd.desc}${st.lv}</div></div></div>
         <div style="display:flex;gap:4px;"><button type="button" class="btn-dark" data-lk="${gd.id}">${st.on?'已連結':'連結'}</button><button type="button" class="btn-dark" data-up="${gd.id}">升</button></div>`;
-      r.querySelector('[data-lk]').onclick = () => { st.on=!st.on; saveNow(); renderPoe(); };
-      r.querySelector('[data-up]').onclick = () => { if (profile.gold<150) return toast('金幣不足 150'); profile.gold-=150; st.lv++; saveNow(); renderPoe(); toast(`${gd.name} 升至 Lv.${st.lv}`); };
+      r.querySelector('[data-lk]').onclick = () => { st.on=!st.on; saveNow(); renderGem(); };
+      r.querySelector('[data-up]').onclick = () => { if (profile.gold<150) return toast('金幣不足 150'); profile.gold-=150; st.lv++; saveNow(); renderGem(); toast(`${gd.name} 升至 Lv.${st.lv}`); };
       gb.appendChild(r);
     });
     let evoBox=document.getElementById('skillEvoBox'); if(!evoBox){evoBox=document.createElement('div');evoBox.id='skillEvoBox';evoBox.style.cssText='color:#f5ead2;flex:none;margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;display:flex;flex-direction:column;gap:5px;';gb.before(evoBox);}
@@ -3166,19 +3166,19 @@
       return `<div class="gem-row"><div><span style="color:${c.color};font-weight:900">${c.ico} ${c.name}</span> <span style="color:var(--dim)">圖鑑${found}/${types.length}・類權重${c.w}・持有${total}・熟練Lv.${prof.lv}</span><div style="font-size:9.5px;color:var(--dim)">${types.map(t=>{const e=profile.gemCodex?.[c.id+':'+t.id];const tp=profile.gemProfType?.[c.id+':'+t.id];return e?.maxTier?`${t.name}★T${e.maxTier}${tp?'熟'+tp.lv:''}`:`？${t.name}`;}).join('｜')}</div>${stacks.length?`<div style="font-size:9.5px;color:#ffe394">背包：${stacks.map(x=>gemColorLabel(x)+x.name+' T'+x.tier+'×'+x.count).join('、')}</div>`:''}</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end">${stacks.map(x=>{normalizeGemColor(x);const ok=x.count>=3&&!(x.gemColor==='gold'&&x.tier>=5);return `<button type="button" class="btn-dark" data-synth="${c.id}:${x.tier}:${x.gemType}:${x.gemColor}" style="${ok?'border-color:'+gemColorOf(x).color+';color:'+gemColorOf(x).color+';font-weight:900;':'opacity:.5'}">🔷${gemColorOf(x).name}T${x.tier}升色(${x.count}/3)</button><button type="button" class="btn-dark" data-sock="${c.id}:${x.tier}:${x.gemType}:${x.gemColor}">${c.id==='drill'?'選部位打洞':'選部位鑲嵌'}</button>`;}).join('')}</div></div>`;}).join('')
       +`<div style="font-size:10.5px;color:var(--dim);line-height:1.7;">12部位洞數（●已鑲 ○空孔 ·可打洞）：<br>${Object.keys(SLOTS).map(sl=>{const e=profile.equipped[sl];if(e)normalizeItemSockets(e);return e?`${SLOTS[sl].ico}${SLOTS[sl].name} <span style="color:#9ce3ff">${socketIcons(e)} ${(e.socketed||[]).length}/${e.sockets}孔</span>${(e.socketed||[]).map((g,gi)=>` <button type="button" class="btn-dark" data-unsock="${sl}:${gi}" style="font-size:9px;padding:1px 4px;" title="取下回背包">${gemColorLabel(g)}${gemType(g.gemCat,g.gemType).name}T${g.tier}✕</button>`).join('')}`:`${SLOTS[sl].ico}${SLOTS[sl].name}未裝備`;}).join('｜')}<br>光環只取最強一顆，其餘不疊加。打洞器在背包點選後選目標部位擴洞。</div>`;
     invBox.querySelectorAll('[data-synth]').forEach(b=>b.onclick=()=>{const [c,t,ty,col]=b.dataset.synth.split(':');synthesizeGem(c,+t,ty,col);});
-    invBox.querySelectorAll('[data-sock]').forEach(b=>b.onclick=()=>{const [c,t,ty,col]=b.dataset.sock.split(':');const idx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemCat===c&&x.tier===+t&&x.gemType===ty&&normalizeGemColor(x).gemColor===col);if(idx<0)return toast('背包沒有這顆寶石','#ff8787');selectedBagIdx=idx;document.getElementById('poeModal').classList.add('hidden');openTriTab('bag');toast(c==='drill'?'🕳️ 請點12部位選打洞目標':'💎 請點12部位選鑲嵌目標（不是只有武器）','#9ce3ff');}); invBox.querySelectorAll('[data-unsock]').forEach(b=>b.onclick=()=>{const [sl,gi]=b.dataset.unsock.split(':');unsocketGem(sl,+gi);});
+    invBox.querySelectorAll('[data-sock]').forEach(b=>b.onclick=()=>{const [c,t,ty,col]=b.dataset.sock.split(':');const idx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemCat===c&&x.tier===+t&&x.gemType===ty&&normalizeGemColor(x).gemColor===col);if(idx<0)return toast('背包沒有這顆寶石','#ff8787');selectedBagIdx=idx;document.getElementById('gemModal').classList.add('hidden');openTriTab('bag');toast(c==='drill'?'🕳️ 請點12部位選打洞目標':'💎 請點12部位選鑲嵌目標（不是只有武器）','#9ce3ff');}); invBox.querySelectorAll('[data-unsock]').forEach(b=>b.onclick=()=>{const [sl,gi]=b.dataset.unsock.split(':');unsocketGem(sl,+gi);});
     let subBox = document.getElementById('subClassBox');
     if (!subBox) { subBox = document.createElement('div'); subBox.id='subClassBox'; subBox.style.cssText='margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;'; (document.getElementById('gemInvBox')||gb).after(subBox); }
     ensureProfile();
     if (profile.level < 35) subBox.innerHTML = `<b>主副職業</b><div style="font-size:11px;color:var(--dim)">Lv.35 開放副職業（目前 Lv.${profile.level}），12 組合：主職全技能＋副職弱化核心。</div>`;
     else subBox.innerHTML = `<b>主副職業：${CLASSES[profile.classId].name}${profile.subClass?' / '+CLASSES[profile.subClass].name+'（'+SUB_COMBOS[profile.classId][profile.subClass]+'）':''}</b><div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">` + Object.keys(CLASSES).filter(c=>c!==profile.classId).map(c=>`<button type="button" class="btn-dark" data-sub="${c}">副${CLASSES[c].name}・${SUB_COMBOS[profile.classId][c]}</button>`).join('') + `</div>`;
-    subBox.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{ profile.subClass=b.dataset.sub; saveNow(); renderPoe(); updateHud(); toast('副職業：'+CLASSES[profile.subClass].name+'（'+SUB_COMBOS[profile.classId][profile.subClass]+'）'); });
+    subBox.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{ profile.subClass=b.dataset.sub; saveNow(); renderGem(); updateHud(); toast('副職業：'+CLASSES[profile.subClass].name+'（'+SUB_COMBOS[profile.classId][profile.subClass]+'）'); });
     normalizeTalents();
     document.getElementById('uiTalentPts').textContent = `可用點數: ${profile.talentPts}`;
     const ts = new Set(profile.talents);
     const tabs=document.getElementById('talentTabs');
     tabs.innerHTML=TALENT_TREES.map(t=>{const total=TALENT_NODES.filter(n=>n.tree===t.id).length;const got=TALENT_NODES.filter(n=>n.tree===t.id&&ts.has(n.id)).length;return `<button type="button" class="btn-dark" data-ttree="${t.id}" style="${activeTalentTree===t.id?'border-color:#ffd43b;color:#ffe394;':''}">${t.name} ${got}/${total}</button>`;}).join('');
-    tabs.querySelectorAll('[data-ttree]').forEach(b=>b.onclick=()=>{activeTalentTree=b.dataset.ttree;renderPoe();});
+    tabs.querySelectorAll('[data-ttree]').forEach(b=>b.onclick=()=>{activeTalentTree=b.dataset.ttree;renderGem();});
     const tree=TALENT_TREES.find(t=>t.id===activeTalentTree)||TALENT_TREES[0];
     const st2=getStats();
     document.getElementById('talentSummary').innerHTML=`${tree.desc}<br>目前：${st2.dmgType==='magic'?'魔法':'物理'}傷害 ${st2.rawDmg}（物理×${st2.physMult.toFixed(2)}／魔法×${st2.magicMult.toFixed(2)}）・生命 ${st2.maxHp}・護盾 ${st2.maxShield}・物理防禦 ${Math.round(st2.physDef*100)}%・魔法防禦 ${Math.round(st2.magicDef*100)}%・全減傷 ${Math.round(st2.dmgRed*100)}%・抗性 ${Math.round(st2.resist)}・暴擊 ${st2.critPct}%・戰力 ${st2.power}`;
@@ -3194,7 +3194,7 @@
     svg.querySelectorAll('.tn').forEach(g => g.onclick = () => {
       const nd = TALENT_NODES.find(x=>x.id===g.dataset.t);
       if (ts.has(nd.id)) return document.getElementById('talentHint').textContent = `已學習：${nd.name}（${nd.desc}）`;
-      if (profile.talentPts>0 && nd.req.some(r=>ts.has(r))) { profile.talentPts--; profile.talents.push(nd.id); Snd.shield(); saveNow(); renderPoe(); updateHud(); document.getElementById('talentHint').textContent=`已學習：${nd.name}（${nd.desc}）`; }
+      if (profile.talentPts>0 && nd.req.some(r=>ts.has(r))) { profile.talentPts--; profile.talents.push(nd.id); Snd.shield(); saveNow(); renderGem(); updateHud(); document.getElementById('talentHint').textContent=`已學習：${nd.name}（${nd.desc}）`; }
       else document.getElementById('talentHint').textContent = `${nd.name}（${nd.desc}）— ${profile.talentPts<=0?'天賦點不足，升級獲得':'需先點亮相連節點'}`;
     });
     const memCount=gemCount('memory',undefined);
@@ -3355,12 +3355,12 @@
     if(cmp)cmp.innerHTML='<b style="color:#ffe25c">🧾 賣白/綠/藍收據</b>：售出 '+sold.length+' 件，+'+earned+' 金幣'+(gemBack?'；<b style="color:#69db7c">'+gemBack+' 顆鑲嵌寶石已自動卸下回背包</b>（'+gemNames.join('、')+'），沒有跟著賣掉。':'；本次沒有鑲嵌寶石。');
     toast(`售出 ${sold.length} 件，+${earned} 金幣${gemBack?'・'+gemBack+' 顆鑲嵌寶石已自動卸下回背包':''}`,'#ffe25c');
   };
-  document.getElementById('btnOpenPoE').onclick = () => { Snd.init(); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); };
-  document.getElementById('btnPoeClose').onclick = () => document.getElementById('poeModal').classList.add('hidden');
+  document.getElementById('btnOpenGem').onclick = () => { Snd.init(); renderGem(); document.getElementById('gemModal').classList.remove('hidden'); };
+  document.getElementById('btnGemClose').onclick = () => document.getElementById('gemModal').classList.add('hidden');
   function resetTalents(useMemory){ normalizeTalents(); const rf=profile.talents.filter(id=>id!=='core').length; if(rf<=0)return toast('尚未學習天賦，無需重置');
     if(useMemory){ const stack=profile.bag.find(x=>x.kind==='gem'&&x.gemCat==='memory'); if(!stack)return toast('沒有記憶石（惡夢以上小王掉落）','#ff8787'); consumeGem('memory',stack.tier,1,stack.gemType); }
     else { if(profile.gold<300)return toast('金幣不足 300'); profile.gold-=300; }
-    profile.talents=['core']; profile.talentPts+=rf; saveNow(); renderPoe(); updateHud(); toast(`✦ 天賦已重置，返還 ${rf} 點${useMemory?'（記憶石×1）':''}`,'#ffe25c'); }
+    profile.talents=['core']; profile.talentPts+=rf; saveNow(); renderGem(); updateHud(); toast(`✦ 天賦已重置，返還 ${rf} 點${useMemory?'（記憶石×1）':''}`,'#ffe25c'); }
   document.getElementById('btnResetTal').onclick = () => resetTalents(false);
   document.getElementById('btnResetTalMemory').onclick = () => resetTalents(true);
   document.getElementById('btnOpenMap').onclick = () => { Snd.init(); renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); };
@@ -3453,7 +3453,7 @@
 
   // ===== 2.5D回歸整合：20張練功地圖(1-5…96-100)每圖怪混等級帶/程序地圖/練功塔/組隊房間 =====
   const REGION_NAMES=['暮光修道院','寒霧墓園','修道院鐘塔','荊棘大教堂','腐沼邊境','毒霧林地','沉沒神殿','沼澤王庭','熔岩裂谷','黑曜礦坑','炎魔祭壇','熔火王座','霜蝕邊境','冰脈廢墟','永冬聖殿','冰冠王庭','虛空裂口','星界迴廊','終焉祭壇','虛空王座'];
-  // 地圖大小跟主題綁定（照 AnimA 花園取證）：花園/地下室/監獄類小到中型快速推進；
+  // 地圖大小跟主題綁定（照 花園取證）：花園/地下室/監獄類小到中型快速推進；
   // 森林/雪山/沙漠/黑土地類大型長路線岔路多；地獄口/不透水路徑類大型+危險高密度。
   // scale=路線長度縮放、capMult/spawnMult=怪物密度、props=增益石/寶箱/酒桶數、extra=沿路線預置怪群、eliteBonus=精英率加成
   const MAP_SIZE_KINDS={
@@ -4186,14 +4186,14 @@
       d.innerHTML=items.map(([ico,label,fn])=>`<button type="button" data-icon="${fn}" title="${label}" style="width:42px;height:42px;border-radius:10px;border:1.5px solid #5a4932;background:rgba(15,13,18,.9);color:#ece6da;font-size:18px;cursor:pointer">${ico}<div style="font-size:8px">${label}</div></button>`).join('');
       document.getElementById('app').appendChild(d); return d; };
     mk('iconRowL','position:absolute;left:8px;top:190px;z-index:16;display:flex;flex-direction:column;gap:5px',
-      [['🌳','天賦','poe'],['⚔️','技能','sys']]);
+      [['🌳','天賦','gem'],['⚔️','技能','sys']]);
     mk('iconRowR','position:absolute;right:8px;top:190px;z-index:16;display:flex;flex-direction:column;gap:5px',
       [['👤','人物','tri'],['🎒','背包','bag'],['🦊','寵物','pet'],['🪽','翅膀','wing'],['🛒','商城','shop']]);
     mk('iconRowB','position:absolute;right:54px;top:96px;z-index:16;display:flex;gap:5px',
       [['🌀','傳送門','portal'],['✉️','信件','mail'],['⚙️','設定','settings'],['📋','任務','task']]);
     document.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{ const s=sysEnsure(),k=b.dataset.icon;
       if(k==='sys')openSysPanel();
-      else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
+      else if(k==='gem'){renderGem();document.getElementById('gemModal').classList.remove('hidden');}
       else if(k==='tri'){openTriTab('char');} // 👤人物=人物屬性/裝備分頁，不是背包
       else if(k==='bag'){openTriTab('bag');}
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
@@ -4241,7 +4241,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-gemslot-swap-1';
+  const GAME_VERSION='2026.12.29-nameclean-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4354,8 +4354,8 @@
     if(new URLSearchParams(location.search).get('autotest')==='xpint'){ profile.level=90; profile.xp=99.99; delete profile.xpPoints; profile.saveVer=8; ensureProfile(); const before=profile.xpPoints; profile.party={size:4,levelGap:0}; profile.xpPotions=1; document.getElementById('btnXpPotion').click(); const xb=xpBonusBreakdown({xpGain:80}); const mf=mfBreakdown({mf:200}); const added=addXpPoints(xpPctToPoints(0.03*xb.mult)); document.body.dataset.xpTest=`before=${before} after=${profile.xpPoints} level=${profile.level} xp=${profile.xp} bonus=${xb.gear}/${xb.party}/${xb.potion}/${xb.total} mf=${mf.player}/${mf.party}/${mf.total} dropBonus=${mf.dropChanceBonus} added=${added.points}`; console.log(document.body.dataset.xpTest); updateHud(); }
     if(new URLSearchParams(location.search).get('autotest')==='shop'){ profile.gold=5000; profile.blueDiamonds=100; profile.dailyBlueDay=''; dailyBlueCheck(); const afterDaily=profile.blueDiamonds; buyShop('memStone'); buyShop('xpPot'); buyShop('auraBlue'); renderShop(); document.getElementById('shopModal').classList.remove('hidden'); document.body.dataset.shopTest=`daily=${afterDaily} blue=${profile.blueDiamonds} gold=${profile.gold} xpPotions=${profile.xpPotions} mem=${profile.bag.some(x=>x.gemCat==='memory')} aura=${!!profile.shopOwned.auraBlue}`; console.log(document.body.dataset.shopTest); }
     if(new URLSearchParams(location.search).get('autotest')==='bluedrop'){ const sim={}; ['minion','brute','mage','elite','miniBoss'].forEach(r=>{let tot=0,hit=0;for(let i=0;i<10000;i++){const v=rollBlueDrop(r,0);tot+=v;if(v)hit++;}sim[r]=`hit${(hit/100).toFixed(1)}% avg${(tot/10000).toFixed(3)}`;}); let mfTot=0;for(let i=0;i<10000;i++)mfTot+=rollBlueDrop('minion',300); profile.blueDiamonds=30; renderShop(); document.getElementById('shopModal').classList.remove('hidden'); document.body.dataset.blueDropTest=Object.entries(sim).map(([k,v])=>k+':'+v).join(' ')+` minionMF300avg${(mfTot/10000).toFixed(3)} blue=${profile.blueDiamonds}`; console.log(document.body.dataset.blueDropTest); }
-    if(new URLSearchParams(location.search).get('autotest')==='talent'){ profile.level=40;profile.talentPts=20;profile.gold=2000;profile.bag=normalizeStacks([...profile.bag,makeGem('memory',2,2,'memSkill')]); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); }
-    if(new URLSearchParams(location.search).get('autotest')==='gems'){ profile.diff='hell';profile.stage=17;profile.stageLv=83;profile.souls=9;profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.map(t=>makeGem(t.cat,t.cat==='core'||t.cat==='drill'?1:2,t.id==='str'?3:2,t.id))]); GEM_TYPE_LIST.forEach(t=>recordCodex(t.cat,t.id,2,1)); profile.equipped.weapon.sockets=3; synthesizeGem('attr',2,'str'); socketGem('aura',2,'weapon',true,'auPower'); socketGem('summon',2,'weapon',false,'sumHoly'); useDrill('armor','drillDivine'); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); announce('🏆 區域王擊敗！','公告自動消失・不用按確定・保持橫版',{}); }
+    if(new URLSearchParams(location.search).get('autotest')==='talent'){ profile.level=40;profile.talentPts=20;profile.gold=2000;profile.bag=normalizeStacks([...profile.bag,makeGem('memory',2,2,'memSkill')]); renderGem(); document.getElementById('gemModal').classList.remove('hidden'); }
+    if(new URLSearchParams(location.search).get('autotest')==='gems'){ profile.diff='hell';profile.stage=17;profile.stageLv=83;profile.souls=9;profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.map(t=>makeGem(t.cat,t.cat==='core'||t.cat==='drill'?1:2,t.id==='str'?3:2,t.id))]); GEM_TYPE_LIST.forEach(t=>recordCodex(t.cat,t.id,2,1)); profile.equipped.weapon.sockets=3; synthesizeGem('attr',2,'str'); socketGem('aura',2,'weapon',true,'auPower'); socketGem('summon',2,'weapon',false,'sumHoly'); useDrill('armor','drillDivine'); renderGem(); document.getElementById('gemModal').classList.remove('hidden'); announce('🏆 區域王擊敗！','公告自動消失・不用按確定・保持橫版',{}); }
     if(new URLSearchParams(location.search).get('autotest')==='gemcolors'){ profile.diff='normal'; profile.bag=normalizeStacks([...GEM_COLORS.map((c,i)=>makeGem('attr',2,i===0?3:1,'str',c.id)),makeGem('support',3,3,'sChain','orange'),makeGem('ability',3,1,'abStr','blue')]); const drops={}; ['normal','hard','chaos'].forEach(d=>{profile.diff=d;drops[d]={};for(let i=0;i<4000;i++){const col=rollGemColor('zoneBoss',300);drops[d][col]=(drops[d][col]||0)+1;}}); profile.diff='normal'; synthesizeGem('attr',2,'str','white'); synthesizeGem('support',3,'sChain','orange'); profile.equipped.weapon.sockets=3; profile.equipped.weapon.socketed=[]; socketGem('ability',3,'weapon',false,'abStr','blue'); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemColor==='gold'); npcTab='cube'; renderTri(); document.getElementById('triModal').classList.remove('hidden'); document.body.dataset.gemColorTest=`bag=${profile.bag.map(x=>x.gemColor+'T'+x.tier+'x'+x.count).join(',')} socketed=${profile.equipped.weapon.socketed.map(g=>g.gemColor).join(',')} drops=${JSON.stringify(drops)} statsPower=${getStats().power}`; console.log(document.body.dataset.gemColorTest); }
     if(new URLSearchParams(location.search).get('autotest')==='attrs'){ profile.level=20;profile.attrPts=8;profile.attrsAlloc={str:10,vit:6,agi:4,int:8,spi:6,cha:4};profile.attrGrow={str:5,vit:3,agi:4,int:6,spi:4,cha:2};profile.behavior={str:72,vit:40,agi:88,int:65,spi:52,cha:30};profile.bag=normalizeStacks([...profile.bag,makeItem('weapon',5,5),makeItem('amulet',4,4),makeGem('ability',3,3,'abCha'),makeGem('memory',2,1,'memSkill')]);selectedBagIdx=profile.bag.findIndex(x=>x.kind!=='gem'&&x.tier>=5);renderTri();document.getElementById('triModal').classList.remove('hidden'); }
     if((new URLSearchParams(location.search).get('autotest')||'').startsWith('namekb')){ const kbSim=new URLSearchParams(location.search).get('autotest')==='namekb'; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden'));
@@ -4402,7 +4402,7 @@
       document.body.dataset.randSynthTest=`dist=${JSON.stringify(dist)} pity=${pityOut.color}/${pityOut.pityHit} before=${before} after=${after} out=${outGem?outGem.gemColor+'T'+outGem.tier+' '+outGem.name:'null'}`;
       console.log(document.body.dataset.randSynthTest); }
     if(new URLSearchParams(location.search).get('autotest')==='bag'){ profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.slice(0,40).map(t=>makeGem(t.cat,2,2,t.id))]); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
-    if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
+    if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderGem(); document.getElementById('gemModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
     if(new URLSearchParams(location.search).get('autotest')==='heal'){ profile.classId='priest'; profile.level=35; profile.subClass=null; profile.heal={on:true,pct:50,potUses:0,healUses:0,emergency:0}; enterMap('crypt'); state='playing'; const s0=getStats(); player.inv=0; player.hp=Math.round(s0.maxHp*0.44); player.sh=0; player.mp=s0.maxMp; player.hpPot=5; player.hpPotCd=0; player.manualPotCd=0; player.healCd=0; const th=smartHealThreshold(s0), hpBefore=player.hp; smartHealTick(s0); const afterPriest={hp:player.hp,pot:player.hpPot,state:player.healState};
       player.hp=Math.round(s0.maxHp*0.15); player.sh=0; player.healCd=99; player.hpPotCd=99; player.manualPotCd=99; smartHealTick(s0); const afterEmergency={hp:player.hp,pot:player.hpPot,state:player.healState};
       profile.classId='knight'; player.hp=Math.round(s0.maxHp*0.49); player.sh=s0.maxShield; player.hpPotCd=0; player.manualPotCd=0; const potBefore=player.hpPot; smartHealTick(getStats()); const afterKnight={hp:player.hp,pot:player.hpPot,cd:player.hpPotCd,state:player.healState};
@@ -4430,7 +4430,7 @@
       profile.gemProfType={'function:fPickup':{lv:4,xp:10},'function:fAutoPickup':{lv:3,xp:5}};
       ensureProfile(); const st=getStats();
       document.body.dataset.noPickupTest=`bag=${profile.bag.map(x=>x.gemType+'/'+x.name+'T'+x.tier+'x'+x.count).join(',')} stash=${profile.stash.map(x=>x.gemType).join(',')} socketed=${profile.equipped.weapon.socketed.map(g=>g.gemType+'/'+g.name).join(',')} codex=${Object.keys(profile.gemCodex).filter(k=>k.startsWith('function:')).join(',')} prof=${Object.keys(profile.gemProfType).join(',')} spd=${spd0}->${Math.round(st.spd)} evade=${ev0.toFixed(3)}->${st.evade.toFixed(3)} pickup=${st.pickup} types=${GEM_TYPES.function.length}/${GEM_TYPE_LIST.length} saveVer=${profile.saveVer}`;
-      console.log(document.body.dataset.noPickupTest); renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); }
+      console.log(document.body.dataset.noPickupTest); renderGem(); document.getElementById('gemModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='map'){ renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='boss'){ const zb=enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss'); if(zb){ zb.hp=1; dmgEnemy(zb,99999999,true); } }
     if(new URLSearchParams(location.search).get('autotest')==='ladder'){ enemies=[]; LADDER_RANKS.forEach((r,i)=>spawnEnemy(r,900+i*260,560));
@@ -4572,7 +4572,7 @@
     if(new URLSearchParams(location.search).get('autotest')==='audit'){
       const R={}; const engRe=/sSpeed|sArea|sChain|undefined|NaN|測試版|朋友單人|debuff|tick|Roll/;
       const panels=[['tri',()=>{renderTri();document.getElementById('triModal').classList.remove('hidden');},'triModal'],
-        ['poe',()=>{renderPoe();document.getElementById('poeModal').classList.remove('hidden');},'poeModal'],
+        ['gem',()=>{renderGem();document.getElementById('gemModal').classList.remove('hidden');},'gemModal'],
         ['shop',()=>{renderShop();document.getElementById('shopModal').classList.remove('hidden');},'shopModal'],
         ['sys',()=>openSysPanel(),'sysModal'],
         ['map',()=>{renderMapModal();document.getElementById('mapModal').classList.remove('hidden');},'mapModal'],
@@ -4693,13 +4693,13 @@
       const ov=(a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
         return Math.max(0,Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top))>2&&Math.max(0,Math.min(x.right,y.right)-Math.max(x.left,y.left))>2;};
       const check=(modalId)=>{ document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden'));
-        if(modalId==='triModal'){renderTri();} else {renderPoe();}
+        if(modalId==='triModal'){renderTri();} else {renderGem();}
         const m=document.getElementById(modalId); m.classList.remove('hidden');
         const cols=[...m.querySelectorAll('.tri-col')]; let bad=0;
         for(let i=0;i<cols.length;i++)for(let j=i+1;j<cols.length;j++)if(ov(cols[i],cols[j]))bad++;
         const g=m.querySelector('.tri-grid');
         return `${modalId}:cols${cols.length}/overlap${bad}/gridScroll${g.scrollHeight}>${g.clientHeight}/colH${cols.map(c=>Math.round(c.getBoundingClientRect().height)).join(',')}`; };
-      const r1=check('triModal'), r2=check('poeModal');
+      const r1=check('triModal'), r2=check('gemModal');
       document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden'));
       renderTri(); document.getElementById('triModal').classList.remove('hidden');
       document.body.dataset.panelOverlapTest=`vw${innerWidth}x${innerHeight} ${r1} ${r2}`;
@@ -4715,7 +4715,7 @@
     const _panel=(new URLSearchParams(location.search).get('autotest')||'');
     if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
       if(k==='tri'){openTriTab('char');}
-      else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
+      else if(k==='gem'){renderGem();document.getElementById('gemModal').classList.remove('hidden');}
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
       else if(k==='sys'){openSysPanel();}
       else if(k==='map'){renderMapModal();document.getElementById('mapModal').classList.remove('hidden');}

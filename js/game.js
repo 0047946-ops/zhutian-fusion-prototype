@@ -10,6 +10,33 @@
     Object.keys(window.FUSION_ASSETS).forEach((k) => { const img = new Image(); img.src = window.FUSION_ASSETS[k]; ART[k] = img; });
   }
   function artReady(k) { const img = ART[k]; return img && img.complete && img.naturalWidth > 0; }
+  // Mixamo 模型預渲染精靈幀（assets/sprites/）：四職業＋怪物，走/攻/待機逐幀，不再單張圖跳躍。
+  const SPRITES = {};
+  if (typeof Image !== 'undefined') {
+    ['knight-walk','knight-slash','knight-idle','mage-cast','mage-walk','archer-shoot','archer-walk','cleric-heal','cleric-walk','demon-walk','demon-attack','skeleton-walk','skeleton-attack']
+      .forEach((name) => { SPRITES[name] = []; for (let i = 0; i < 8; i++) { const img = new Image(); img.src = 'assets/sprites/' + name + '-' + i + '.png'; SPRITES[name].push(img); } });
+  }
+  function spriteReady(name) { const a = SPRITES[name]; return a && a[0] && a[0].complete && a[0].naturalWidth > 0; }
+  function drawSprite(name, x, yGround, h, face, phase, flash, tint) {
+    const frames = SPRITES[name]; if (!frames) return false;
+    const img = frames[Math.abs(Math.floor(phase)) % 8];
+    if (!img || !img.complete || !img.naturalWidth) return false;
+    const w = h * img.naturalWidth / img.naturalHeight;
+    ctx.save(); ctx.translate(x, yGround); ctx.scale(face || 1, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.ellipse(0, 2, w * 0.3, h * 0.055, 0, 0, Math.PI * 2); ctx.fill();
+    if (flash) ctx.filter = 'brightness(1.9)';
+    else if (tint) ctx.filter = tint;
+    ctx.drawImage(img, -w / 2, -h, w, h);
+    ctx.restore(); return true;
+  }
+  function trackMove(o, speedScale) {
+    if (o._lx === undefined) { o._lx = o.x; o._ly = o.y; o._phase = Math.random() * 8; o._moving = false; }
+    const d = Math.hypot(o.x - o._lx, o.y - o._ly);
+    o._moving = d > 0.4;
+    if (o._moving) o._phase += d / (speedScale || 16);
+    o._lx = o.x; o._ly = o.y;
+    return o._moving;
+  }
   const SAVE_KEY = 'fusion-knight-prototype-v1';
   let W = 960, H = 540; // 畫面視口（依舞台比例動態調整，填滿全螢幕不留黑邊）
   const WORLD_W = 1920, WORLD_H = 1080; // 地牢地圖比畫面大（2x2），鏡頭跟隨；村莊固定一畫面
@@ -2681,7 +2708,7 @@
       }
     }
     // 資訊由 objective 一行顯示，canvas 不疊字
-    if (!inMap) { drawBlacksmith(); drawMerchant(); }
+    if (!inMap) { drawBlacksmith(); drawMerchant(); drawClassNPCs(); }
   }
   function drawMerchant() {
     const x = 735, y = 320;
@@ -2752,7 +2779,42 @@
     ctx.font = '12px sans-serif'; ctx.fillStyle = '#e8dcc0'; ctx.fillText('點我分解白胚子／打造', 0, 66);
     ctx.restore();
   }
+  function drawClassNPCs() {
+    // 村莊四職業展示：法師/弓手/祭司新模型待機施放，騎士為玩家本人。
+    const now = performance.now() / 1000;
+    const npcs = [['mage-cast', 150, 392, 178, '法師・Uriel', now * 2.2], ['archer-shoot', 300, 410, 172, '弓手・Erika', now * 1.6 + 3], ['cleric-heal', 620, 405, 176, '祭司・Paladin', now * 2 + 5]];
+    npcs.forEach((n) => {
+      if (!spriteReady(n[0])) return;
+      drawSprite(n[0], n[1], n[2], n[3], 1, n[5]);
+      ctx.fillStyle = '#ffe2a0'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText(n[4], n[1], n[2] - n[3] - 8); ctx.shadowBlur = 0;
+    });
+  }
   function drawKnight() {
+    trackMove(player, 15);
+    if (spriteReady('knight-walk')) {
+      const now = performance.now() / 1000;
+      let name = 'knight-idle', phase = now * 3;
+      if (player.swingT > 0) { name = 'knight-slash'; phase = (0.28 - player.swingT) / 0.28 * 8; }
+      else if (player._moving) { name = 'knight-walk'; phase = player._phase; }
+      drawSprite(name, player.x, player.y + 48, 196, player.face, phase, player.hurtT > 0);
+      if (player.swingT > 0) { // 閃電劍氣：鋸齒電弧＋劍光弧
+        ctx.save();
+        ctx.strokeStyle = '#bfe9ff'; ctx.lineWidth = 3; ctx.shadowColor = '#54c8ff'; ctx.shadowBlur = 18; ctx.lineCap = 'round';
+        ctx.beginPath();
+        let lx = player.x + player.face * 38, ly = player.y - 52; ctx.moveTo(lx, ly);
+        for (let i = 1; i <= 6; i++) { lx += player.face * (16 + Math.random() * 14); ly += (Math.random() - 0.32) * 34; ctx.lineTo(lx, ly); }
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(190,235,255,0.85)'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(player.x + player.face * 26, player.y - 26, 88, player.face > 0 ? -1.15 : 2.0, player.face > 0 ? 0.85 : 4.25); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#fff'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText((S.name || '騎士') + ' Lv' + S.level + ' 騎士', player.x, player.y - 158);
+      ctx.shadowBlur = 0;
+      return;
+    }
     if (artReady('knight')) {
       const bob = Math.sin(performance.now() / 260) * 3;
       const h = 168, w = h * ART.knight.naturalWidth / ART.knight.naturalHeight;
@@ -2867,6 +2929,41 @@
     ctx.shadowBlur = 0;
   }
   function drawMonster(m) {
+    trackMove(m, 14);
+    const spriteMap = { front: ['skeleton-walk', 'skeleton-attack', null], ranged: ['archer-walk', 'archer-shoot', 'brightness(0.72) hue-rotate(35deg)'],
+      mage: ['mage-walk', 'mage-cast', 'brightness(0.8) hue-rotate(-35deg)'], elite: ['demon-walk', 'demon-attack', null], boss: ['demon-walk', 'demon-attack', 'brightness(1.08) saturate(1.5)'] };
+    const sm = spriteMap[m.role];
+    if (sm && spriteReady(sm[0])) {
+      const dd = dist(player, m);
+      const attacking = dd < (m.role === 'mage' || m.role === 'ranged' ? 400 : m.r + player.r + 46);
+      const now = performance.now() / 1000;
+      const name = attacking && !m._moving ? sm[1] : sm[0];
+      const phase = name === sm[1] ? now * 7 + m.x : m._phase;
+      const h = m.role === 'boss' ? 252 : m.role === 'elite' ? 218 : 168;
+      const face = player.x >= m.x ? 1 : -1;
+      if (m.role === 'elite' || m.role === 'boss') {
+        ctx.fillStyle = 'rgba(255,80,50,0.10)'; ctx.beginPath(); ctx.arc(m.x, m.y, 132, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,150,70,0.6)'; ctx.setLineDash([9, 8]); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(m.x, m.y + 30, 118, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      }
+      if (m.role === 'mage') { ctx.strokeStyle = 'rgba(199,146,255,0.85)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(m.x, m.y + 44, 62, 17, 0, 0, Math.PI * 2); ctx.stroke(); }
+      drawSprite(name, m.x, m.y + 48, h, face, phase, m.hitT > 0, sm[2]);
+      if (m.shield > 0) { ctx.strokeStyle = 'rgba(125,215,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(m.x, m.y - 30, 74, 0, Math.PI * 2); ctx.stroke(); }
+      const bw = m.role === 'boss' ? 150 : 104, by = m.y + 48 - h - 16;
+      ctx.fillStyle = 'rgba(0,0,0,0.68)'; ctx.fillRect(m.x - bw / 2, by, bw, 8);
+      ctx.fillStyle = m.role === 'mage' ? '#c792ff' : '#e5483d'; ctx.fillRect(m.x - bw / 2, by, bw * clamp(m.hp / m.maxHp, 0, 1), 8);
+      ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center';
+      const plate = m.name + ' Lv' + (m.monsterLevel || '?') + (m.buffT > 0 ? ' 增益x' + m.buffStacks : '');
+      const plateW = ctx.measureText(plate).width + 14;
+      ctx.fillStyle = 'rgba(0,0,0,0.58)'; roundRect(m.x - plateW / 2, by - 24, plateW, 17, 8); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3; ctx.fillText(plate, m.x, by - 11);
+      const rl = resistLabel();
+      if (rl) { ctx.fillStyle = '#ffb84d'; ctx.font = '700 11px sans-serif'; ctx.fillText(rl, m.x, m.y + 68); }
+      if (m.role === 'mage') { ctx.fillStyle = '#e3b3ff'; ctx.font = '700 12px sans-serif'; ctx.fillText('優先擊殺', m.x, m.y + (rl ? 84 : 68)); }
+      ctx.shadowBlur = 0;
+      return;
+    }
     const key = 'monster_' + m.role;
     if (artReady(key)) {
       const img = ART[key];
@@ -3091,7 +3188,14 @@
     projectiles.forEach((p) => { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); });
     effects.forEach((e) => {
       const a = 1 - e.t / 0.55; ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = e.color; ctx.lineWidth = 4;
-      if (e.type === 'beam') { ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x2, e.y2); ctx.stroke(); }
+      if (e.type === 'beam') { // 連鎖閃電鋸齒電弧
+        ctx.strokeStyle = '#cfeeff'; ctx.shadowColor = '#54c8ff'; ctx.shadowBlur = 16; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(e.x, e.y - 40);
+        const seg = 7;
+        for (let i = 1; i < seg; i++) { const t = i / seg;
+          ctx.lineTo(e.x + (e.x2 - e.x) * t + (Math.random() - 0.5) * 34, e.y - 40 + (e.y2 - 40 - (e.y - 40)) * t + (Math.random() - 0.5) * 30); }
+        ctx.lineTo(e.x2, e.y2 - 40); ctx.stroke(); ctx.shadowBlur = 0;
+      }
       else if (e.type === 'slash') { ctx.beginPath(); ctx.arc(e.x, e.y, e.r, e.face > 0 ? -1 : 2.1, e.face > 0 ? 1 : 4.2); ctx.stroke(); }
       else { ctx.beginPath(); ctx.arc(e.x, e.y, e.r + e.t * 130, 0, Math.PI * 2); ctx.stroke(); }
       ctx.restore();
@@ -3100,8 +3204,8 @@
     ctx.restore(); drawEdgeArrows();
     if (!S.created) {
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#ffe2a0'; ctx.font = '800 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('融合版單人騎士測試', W / 2, 240);
-      ctx.font = '17px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('AnimA 手感 × 流亡黯道流派 × 演化反制', W / 2, 274);
+      ctx.fillStyle = '#ffe2a0'; ctx.font = '800 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('暮色深淵', W / 2, 240);
+      ctx.font = '17px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('演化反制・七色裝備・寶石連結', W / 2, 274);
     }
   }
   function drawMinimapAndEliteBar() {
