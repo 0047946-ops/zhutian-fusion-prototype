@@ -322,7 +322,7 @@
     .bar-track { height:11px; } .bar-txt { font-size:8.5px; }
     .hud-chips { gap:3px; }
     .chip { font-size:8.5px; padding:1px 5px; }
-    #uiNameChip, #uiElasticChip, #uiEvoChip { display:none; }
+    #uiNameChip, #uiEvoChip { display:none; } /* 彈性chip保留：遇強/遇弱要看得見 */
     .tr-hud { top:6px; right:6px; }
     .minimap-card { padding:3px; border-radius:8px; }
     .minimap-title { font-size:8.5px; gap:5px; padding:0 2px 2px; }
@@ -896,7 +896,7 @@
     const d = getDiff(profile.diff);
     const chapT=Math.min(5,Math.ceil(mapNo()/4)); const mixP={normal:0,hard:.3,nightmare:.5,hell:.7,chaos:.9}[profile.diff]||0; const tNum = tierOverride || Math.min(6, chapT + (Math.random()<mixP?1:0));
     const tier = TIERS[tNum - 1];
-    const rar = rollRarity(d.mf + Math.max(0, (lastElastic - 1) * 100), minRarIdx);
+    const rar = rollRarity(d.mf + Math.max(0, (lastElastic - 1) * 60), minRarIdx); // 遇強則強補償掉寶，封頂受rollRarity閘門
     const m = Math.max(0.45, tier.mult * rar.mult);
     const it = {
       id: nextId++, slot: sl, tier: tNum, rarity: rar.id, enhance: 0,
@@ -1009,22 +1009,35 @@
     return diff===-1?0.8 : diff===-2?0.6 : diff===-3?0.4 : diff===-4?0.18 : diff===-5?0.08 : 0.02;
   }
   let lastElastic = 1.0;
+  // 遇強則強・遇弱則弱：以「該怪等級＋難度預期戰力」為基準比較玩家戰力。
+  // 預期戰力依玩家基礎成長曲線（約140+43×Lv）加裝備成長校準；舊版用固定 recPow，
+  // 目標戰力遠低於玩家實際戰力，導致永遠封頂1.18、弱者永遠不觸發（2026-12-29 修）。
+  // 血量彈性 0.72–1.55（ratio^0.35）、傷害彈性 0.80–1.35（ratio^0.22，較溫和不秒人）；
+  // 強者仍清得快（血只跟上部分）、弱者有喘息但越級基礎血傷與越級壓制仍在，不抹平等級差。
+  const DIFF_EXPECT = { normal:1, hard:1.35, nightmare:1.8, hell:2.4, chaos:3.2 };
+  function elasticFor(power, monLv, diffId) {
+    const lv = Math.max(1, monLv || 1);
+    const expectPow = (170 + 52 * lv) * (DIFF_EXPECT[diffId] || 1);
+    const ratio = Math.max(0.1, (power || 0) / expectPow);
+    const hpF = Math.min(1.55, Math.max(0.72, Math.pow(ratio, 0.35)));
+    const dmgF = Math.min(1.35, Math.max(0.80, Math.pow(ratio, 0.22)));
+    return { ratio, expectPow: Math.round(expectPow), hpF, dmgF };
+  }
   function calcElastic(rank = 'minion', monLv = 0) {
     const d = getDiff(profile.diff), s = getStats(), m = getMap(profile.map);
     const mapMidLv = m.isSafe ? 1 : (monLv || profile.stageLv || 1);
-    const targetPow = d.recPow * (0.55 + mapMidLv * 0.032);
-    const ratio = Math.max(0.25, s.power / Math.max(1, targetPow));
-    const factor = Math.min(1.18, Math.max(0.88, Math.pow(ratio, 0.18))); // 演化微調，不抹平等級差
-    lastElastic = factor;
+    const el = elasticFor(s.power, mapMidLv, profile.diff);
+    lastElastic = el.hpF;
     const r = RANK_CFG[rank] || RANK_CFG.minion;
     const baseHp = (220 + mapMidLv * 24) * d.hpM;
     const baseDmg = (18 + mapMidLv * 2.2) * d.dmgM;
     const effXpLv = Math.min(mapMidLv, profile.level + 5); // 越級經驗封頂：怪再高也只算玩家+5級
     const baseXp = (10 + effXpLv * 2.2) * d.xpM;
     return {
-      factor, hp: Math.round(baseHp * r.hp * factor),
-      dmg: Math.round(baseDmg * r.dmg * (0.85 + (factor - 0.85) * 0.72)),
-      xp: Math.round(baseXp * r.xp * (0.9 + factor * 0.35))
+      factor: el.hpF, dmgFactor: el.dmgF, ratio: el.ratio,
+      hp: Math.round(baseHp * r.hp * el.hpF),
+      dmg: Math.round(baseDmg * r.dmg * el.dmgF),
+      xp: Math.round(baseXp * r.xp * (0.85 + el.hpF * 0.3))
     };
   }
 
@@ -1717,7 +1730,7 @@
     document.getElementById('uiNameChip').textContent = `${profile.name} (${cm.name})`;
     document.getElementById('uiGoldChip').textContent = `💰 ${profile.gold.toLocaleString()}`;
     document.getElementById('uiSoulChip').textContent = `💎 ${profile.souls}`;
-    document.getElementById('uiElasticChip').textContent = `彈性 ${lastElastic.toFixed(2)}x`;
+    document.getElementById('uiElasticChip').textContent = `${lastElastic>1.05?'遇強則強':lastElastic<0.95?'遇弱則弱':'彈性'} ${lastElastic.toFixed(2)}x`;
     document.getElementById('uiMapTitle').textContent = m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`練功地圖(${mapBaseLv()}-${mapTopLv()})・怪Lv.${mapBaseLv()}-${mapTopLv()}混・腐敗${(profile.worldline||{})[mapNo()]||0}`);
     document.getElementById('uiDiffTitle').textContent = d.name + '・' + getDensity().name;
     ensureProfile(); const _el=dominantElement(); document.getElementById('uiEvoChip').textContent = `演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:'');
@@ -2159,6 +2172,7 @@
     if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderPoe(); document.getElementById('poeModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
     if(new URLSearchParams(location.search).get('autotest')==='map'){ renderMapModal(); document.getElementById('mapModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='boss'){ const zb=enemies.find(e=>e.rank==='zoneBoss'||e.rank==='majorBoss'); if(zb){ zb.hp=1; dmgEnemy(zb,99999999,true); } }
+    if(new URLSearchParams(location.search).get('autotest')==='elastic'){ const rows=[800,1700,3400].map(p=>{const e=elasticFor(p,35,'normal');return `pow${p}:ratio${e.ratio.toFixed(2)}/hpF${e.hpF.toFixed(2)}/dmgF${e.dmgF.toFixed(2)}`;}); document.body.dataset.elasticTest=`power=${getStats().power} chip=${document.getElementById('uiElasticChip').textContent} ${rows.join(' ')} enemies=${enemies.map(e=>e.rank+':'+e.maxHp+'/'+e.dmg).join(',')}`; console.log(document.body.dataset.elasticTest); }
     updateHud(); } };
 })();
 </script>
