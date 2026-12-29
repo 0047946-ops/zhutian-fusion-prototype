@@ -741,7 +741,7 @@
       <li>點右上角 <b>新增</b></li>
       <li>回主畫面點 <b>暮色深淵</b> 圖示開啟，再把手機橫放</li>
     </ol>
-    <div style="color:var(--dim);font-size:12.5px">存檔存在這支手機的瀏覽器裡；從主畫面圖示開啟是同一個遊戲，人物存檔會保留。若暫時不加，也可以直接橫放手機遊玩，只是會有 Safari 網址列。</div>
+    <div style="color:var(--dim);font-size:12.5px">注意：iPhone 主畫面版的存檔可能和 Safari 裡分開；如果已經在 Safari 練了人物，先不要急著換，或換過去後重新創人物。若暫時不加，也可以直接橫放手機遊玩，只是會有 Safari 網址列。</div>
     <div class="ios-btns"><button type="button" id="btnIosOk">知道了</button><button type="button" class="alt" id="btnIosNever">不再提示</button></div>
   </div></div>
   <button type="button" class="interact-pill hidden" id="interactPill">按 F 互動</button>
@@ -4149,7 +4149,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-ios-full-1';
+  const GAME_VERSION='2026.12.29-ios-full-2';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
