@@ -407,6 +407,81 @@
     .joy-ring { width:68px !important; height:68px !important; }
     .toast-wrap { top:52px !important; }
   }
+
+  /* === 左三・中六・右四 全選單式（Zhang定案）+ ☰選單置中面板不重疊 === */
+  #btnMenuToggle { display:block !important; top:86px; right:8px; width:36px; height:36px; font-size:16px; z-index:30; }
+  .bc-bar { display:none !important; }
+  body.menu-open .bc-bar { display:grid !important; grid-template-columns:repeat(4,1fr); gap:6px;
+    position:absolute; left:50%; top:50% !important; bottom:auto !important; transform:translate(-50%,-50%);
+    width:min(660px,88vw); max-height:88dvh; overflow-y:auto; padding:34px 12px 12px; z-index:45;
+    background:linear-gradient(180deg,rgba(30,24,20,.98),rgba(14,11,12,.98));
+    border:1.5px solid var(--border-gold); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.85); }
+  body.menu-open .bc-bar::before { content:'☰ 選單'; position:absolute; top:8px; left:14px;
+    font-size:13px; font-weight:900; color:var(--gold-bright); }
+  body.menu-open #menuBackdrop { display:block !important; }
+  #menuBackdrop { display:none; position:absolute; inset:0; z-index:44; background:rgba(0,0,0,.55); }
+  body.menu-open #skillBar6, body.menu-open .br-skills, body.menu-open #iconRowL,
+  body.menu-open #iconRowR, body.menu-open #iconRowB, body.menu-open .joy-zone { visibility:hidden !important; }
+  .bc-bar .menu-btn { font-size:12px; padding:9px 6px; text-align:center; }
+  /* 左三 / 右四：選單式矩形按鈕（圖示+文字同列） */
+  #iconRowL { left:6px !important; top:118px !important; gap:5px !important; }
+  #iconRowR { right:6px !important; top:128px !important; gap:5px !important; }
+  #iconRowB { right:48px !important; top:84px !important; bottom:auto !important; gap:5px !important; }
+  #iconRowL button,#iconRowR button,#iconRowB button {
+    width:64px !important; height:34px !important; border-radius:8px !important;
+    display:flex !important; align-items:center; justify-content:center; gap:4px;
+    font-size:14px !important; padding:0 4px !important; line-height:1 !important;
+    background:rgba(34,28,25,.92) !important; border:1px solid #5c4b37 !important; color:var(--gold-bright) !important; font-weight:800; white-space:nowrap; }
+  #iconRowB button { width:58px !important; }
+  #iconRowL button div,#iconRowR button div,#iconRowB button div { font-size:11px !important; }
+  /* 中六：選單式矩形技能按鈕 */
+  #skillBar6 { bottom:8px !important; gap:5px !important; z-index:15 !important; }
+  #skillBar6 button { width:58px !important; height:40px !important; white-space:nowrap; border-radius:8px !important;
+    font-size:15px !important; padding:2px 0 !important; line-height:1.05 !important;
+    background:rgba(34,28,25,.92) !important; border:1px solid #5c4b37 !important; color:var(--gold-bright) !important; font-weight:800; }
+  #skillBar6 button div { font-size:8.5px !important; }
+  @media (max-height:520px) and (orientation:landscape) {
+    #iconRowL button,#iconRowR button { width:58px !important; height:31px !important; }
+    #iconRowB button { width:52px !important; height:31px !important; }
+    #skillBar6 button { width:54px !important; height:36px !important; font-size:13px !important; }
+    body.menu-open .bc-bar { padding:30px 10px 10px; }
+    .bc-bar .menu-btn { font-size:11px; padding:7px 4px; }
+  }
+  @media (max-width:700px) {
+    #iconRowL button,#iconRowR button { width:52px !important; }
+    #skillBar6 button { width:48px !important; font-size:12px !important; }
+    body.menu-open .bc-bar { grid-template-columns:repeat(4,1fr); width:min(600px,94vw); } .bc-bar .menu-btn { font-size:10px; padding:7px 2px; }
+  }
+
+  /* === 手機橫版優先全面重排（以手機畫面為準） === */
+  #app { width:100dvw; height:100dvh; }
+  @media (orientation:landscape) and (max-height:600px) {
+    .tl-hud { top:max(4px,env(safe-area-inset-top)); left:max(4px,env(safe-area-inset-left)); max-width:31vw; }
+    .tr-hud { top:max(4px,env(safe-area-inset-top)); right:max(4px,env(safe-area-inset-right)); }
+    #minimapCanvas { width:clamp(68px,11vw,92px) !important; height:clamp(42px,15dvh,58px) !important; }
+    .boss-hud { display:block; top:4px; width:min(300px,32vw); padding:3px 8px; }
+    .boss-hud.hidden { display:none; }
+    #btnMenuToggle { top:calc(clamp(42px,15dvh,58px) + 26px); right:max(6px,env(safe-area-inset-right)); }
+    #iconRowB { top:calc(clamp(42px,15dvh,58px) + 26px) !important; right:48px !important; }
+    #iconRowL { top:calc(24dvh) !important; }
+    #iconRowR { top:calc(clamp(42px,15dvh,58px) + 68px) !important; }
+    .joy-zone { bottom:max(8px,env(safe-area-inset-bottom)) !important; left:max(8px,env(safe-area-inset-left)) !important;
+      width:clamp(58px,17dvh,72px) !important; height:clamp(58px,17dvh,72px) !important; }
+    .joy-ring { width:100% !important; height:100% !important; }
+    #skillBar6 { bottom:max(6px,env(safe-area-inset-bottom)) !important; }
+    .br-skills { bottom:max(6px,env(safe-area-inset-bottom)) !important; right:max(6px,env(safe-area-inset-right)) !important; }
+  }
+  @media (orientation:landscape) and (max-width:760px) {
+    /* 窄手機：右下動作鈕改2列格，不與中六技能重疊 */
+    .br-skills { display:grid !important; grid-template-columns:repeat(3,auto); gap:4px !important; align-items:end; justify-items:center; }
+    .sk-btn.main { width:42px !important; height:42px !important; font-size:15px !important; }
+    .sk-btn.sub { width:34px !important; height:34px !important; font-size:12px !important; }
+    .sk-btn.pot { width:30px !important; height:30px !important; font-size:11px !important; }
+    #skillBar6 { left:calc(50% - 34px) !important; }
+    #skillBar6 button { width:46px !important; }
+    .boss-hud { width:30vw; }
+    .tl-hud { max-width:29vw; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -466,6 +541,7 @@
 
   <!-- Bottom-Center Stone Menu -->
   <button type="button" id="btnMenuToggle" title="選單">☰</button>
+  <div id="menuBackdrop"></div>
   <div class="bc-bar" id="bcBar">
     <button type="button" class="menu-btn stance-btn hidden" id="btnSwapStance">⚔️ 雙手劍</button>
     <button type="button" class="menu-btn" id="btnOpenTri">🎒 裝備/六維</button>
@@ -2919,8 +2995,10 @@
   document.getElementById('btnAuto').onclick=()=>{ensureProfile();profile.auto=!profile.auto;syncAutoBtn();saveNow();toast(profile.auto?'🤖 自動練功開啟（手動移動可接管）':'自動練功關閉');};
   const syncHealBtn=()=>{const b=document.getElementById('btnHeal'),c=healCfg(); if(b)b.textContent=c.on?`💚 智慧補血：${c.pct}%`:'💚 智慧補血：關';}; syncHealBtn();
   document.getElementById('btnHeal').onclick=()=>{const c=healCfg(); if(!c.on){c.on=true;c.pct=40;} else if(c.pct>=70){c.on=false;} else c.pct+=10; syncHealBtn(); saveNow(); toast(c.on?`💚 智慧補血開啟：中心門檻 ${c.pct}%（戰況浮動40-70%，祭司治療優先、藥水保底）`:'💚 智慧補血關閉（手動喝藥）');};
-  document.getElementById('btnMenuToggle').onclick=()=>document.getElementById('bcBar').classList.toggle('open');
-  document.getElementById('bcBar').addEventListener('click',e=>{if(e.target.closest('.menu-btn'))document.getElementById('bcBar').classList.remove('open');});
+  const closeMenu=()=>{document.body.classList.remove('menu-open');document.getElementById('bcBar').classList.remove('open');};
+  document.getElementById('btnMenuToggle').onclick=()=>{const open=document.body.classList.toggle('menu-open');document.getElementById('bcBar').classList.toggle('open',open);};
+  document.getElementById('menuBackdrop').onclick=closeMenu;
+  document.getElementById('bcBar').addEventListener('click',e=>{if(e.target.closest('.menu-btn'))closeMenu();});
   document.getElementById('btnXpPotion').onclick=()=>{ensureXpState(); if(profile.xpPotions<=0)return toast('沒有經驗藥水（道具商人 500 金幣）','#ff8787'); profile.xpPotions--; profile.xpBoost={pct:30,until:Date.now()+30*60*1000}; saveNow(); updateHud(); toast('✨ 經驗藥水生效：經驗 +30%／30分鐘（重喝只刷新，不疊加）','#a5d8ff');};
   document.getElementById('btnParty').onclick=party; document.getElementById('btnEye').onclick=party;
   mCanvas.onclick=()=>toggleMiniBig();
@@ -3161,11 +3239,11 @@
     if(SYS.bindExtra)SYS.bindExtra(); }
   function renderSkillBar(){ let bar=document.getElementById('skillBar6');
     if(!bar){ bar=document.createElement('div'); bar.id='skillBar6';
-      bar.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:64px;z-index:16;display:flex;gap:5px';
+      bar.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:8px;z-index:15;display:flex;gap:5px';
       document.getElementById('app').appendChild(bar); }
     const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,s=sysEnsure(),now=performance.now()/1000;
     bar.innerHTML=cls.skills.map((sk,i)=>{const cd=Math.max(0,(s.skillCd[sk.id]||0)-now);
-      return `<button type="button" data-basic="${i}" title="${sk.name} ${sk.desc}" style="width:46px;height:46px;border-radius:50%;border:1.5px solid ${cd>0?'#555':'#c99e4e'};background:rgba(15,13,18,.9);color:#ece6da;font-size:17px;cursor:pointer;opacity:${cd>0?.45:1}">${sk.ico}<div style="font-size:8px">${cd>0?cd.toFixed(0):(i+1)}</div></button>`;}).join('');
+      return `<button type="button" data-basic="${i}" title="${sk.name} ${sk.desc}" style="border:1px solid ${cd>0?'#555':'#5c4b37'};cursor:pointer;opacity:${cd>0?.45:1}">${sk.ico}${sk.name.slice(0,2)}<div>${cd>0?'冷卻'+cd.toFixed(0):'技能'+(i+1)}</div></button>`;}).join('');
     bar.querySelectorAll('[data-basic]').forEach(b=>b.onclick=()=>castBasic(+b.dataset.basic));
     bar.style.display=document.body.classList.contains('login-mode')?'none':'flex'; }
   setInterval(()=>{ if(state==='playing')renderSkillBar(); },600);
@@ -3391,7 +3469,7 @@
       s.birth={mode:'open',preset:SYS.birthPreset,bonus:p}; }
     saveNow(); return ok; };
   // ---- 熱更新免停服：版本檢查提示，不中斷遊戲，存檔保留 ----
-  const GAME_VERSION='2026.12.29-panels-1';
+  const GAME_VERSION='2026.12.29-mobile346-1';
   SYS.version=GAME_VERSION;
   function hotUpdateCheck(){ if(location.protocol==='file:')return;
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
@@ -3542,7 +3620,7 @@
       else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
       else if(k==='sys'){openSysPanel();}
-      else if(k==='menu'){document.getElementById('bcBar').classList.add('open');}
+      else if(k==='menu'){document.body.classList.add('menu-open');document.getElementById('bcBar').classList.add('open');}
       else openIconPanel(k);
       document.body.dataset.panelTest=k+':'+(document.getElementById('iconBody')?.textContent||'').slice(0,80); }
     updateHud(); } };
