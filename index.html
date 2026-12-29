@@ -565,6 +565,28 @@
     .modal-box.tri .tri-col>.bag-grid{ flex:none; height:260px; max-height:260px; }
     #poeModal #gemBox{ flex:none; max-height:300px; }
   }
+
+  /* === AnimA面板版面：左天賦/技能，右人物/背包/寵物/翅膀/商城 === */
+  #iconRowL button,#iconRowR button{ width:48px!important; height:48px!important; flex-direction:column!important;
+    gap:1px!important; border-radius:10px!important; font-size:19px!important; padding:2px 0!important;
+    background:rgba(18,15,20,.88)!important; border:1.5px solid #6b5636!important; }
+  #iconRowL button div,#iconRowR button div{ font-size:9.5px!important; line-height:1!important; }
+  #iconRowL{ top:calc(26dvh)!important; }
+  @media (orientation:landscape) and (max-height:600px){
+    #iconRowR{ top:calc(clamp(42px,15dvh,58px) + 62px)!important; gap:4px!important; }
+    #iconRowL{ gap:4px!important; }
+    #iconRowL button,#iconRowR button{ width:44px!important; height:42px!important; font-size:17px!important; }
+    #iconRowL button div,#iconRowR button div{ font-size:9px!important; }
+  }
+  @media (min-height:601px){
+    #iconRowL{ top:210px!important; } #iconRowR{ top:210px!important; }
+  }
+  @media (orientation:landscape) and (max-height:380px){
+    #iconRowR{ top:calc(clamp(42px,15dvh,58px) + 54px)!important; gap:2px!important; }
+    #iconRowL{ gap:3px!important; }
+    #iconRowL button,#iconRowR button{ width:40px!important; height:30px!important; font-size:14px!important; }
+    #iconRowL button div,#iconRowR button div{ font-size:8.5px!important; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -3860,15 +3882,18 @@
       d.innerHTML=items.map(([ico,label,fn])=>`<button type="button" data-icon="${fn}" title="${label}" style="width:42px;height:42px;border-radius:10px;border:1.5px solid #5a4932;background:rgba(15,13,18,.9);color:#ece6da;font-size:18px;cursor:pointer">${ico}<div style="font-size:8px">${label}</div></button>`).join('');
       document.getElementById('app').appendChild(d); return d; };
     mk('iconRowL','position:absolute;left:8px;top:190px;z-index:16;display:flex;flex-direction:column;gap:5px',
-      [['🌳','天賦','poe'],['⚔️','技能','sys'],['💎','寶石','poe']]);
+      [['🌳','天賦','poe'],['⚔️','技能','sys']]);
     mk('iconRowR','position:absolute;right:8px;top:190px;z-index:16;display:flex;flex-direction:column;gap:5px',
-      [['👤','人物','tri'],['🦊','寵物','pet'],['🪽','翅膀','wing'],['🛒','商城','shop']]);
+      [['👤','人物','tri'],['🎒','背包','bag'],['🦊','寵物','pet'],['🪽','翅膀','wing'],['🛒','商城','shop']]);
     mk('iconRowB','position:absolute;right:8px;bottom:215px;z-index:16;display:flex;gap:5px',
       [['📖','任務','task'],['✉️','信件','mail'],['⚙️','設定','settings']]);
     document.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{ const s=sysEnsure(),k=b.dataset.icon;
       if(k==='sys')openSysPanel();
       else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
       else if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
+      else if(k==='bag'){renderTri();document.getElementById('triModal').classList.remove('hidden');
+        const g=document.querySelector('#triModal .tri-grid'),bc=document.querySelectorAll('#triModal .tri-col')[2];
+        if(g&&bc){ g.scrollTop=Math.max(0,bc.offsetTop-8); bc.style.outline='2px solid #ffd56b'; setTimeout(()=>bc.style.outline='',1600); } }
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
       else if(k==='pet'||k==='wing'||k==='mail'||k==='settings'||k==='task'){openIconPanel(k);} });
     const sync=()=>{ const hide=document.body.classList.contains('login-mode');
@@ -3913,7 +3938,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-panel-overlap-1';
+  const GAME_VERSION='2026.12.29-anima-panel-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4280,6 +4305,14 @@
       renderTri(); document.getElementById('triModal').classList.remove('hidden');
       document.body.dataset.panelOverlapTest=`vw${innerWidth}x${innerHeight} ${r1} ${r2}`;
       console.log(document.body.dataset.panelOverlapTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='hud'){
+      document.body.classList.remove('login-mode'); enterMap('crypt'); state='playing';
+      document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); player.inv=9999; updateHud();
+      const L=[...document.querySelectorAll('#iconRowL button')].map(b=>b.textContent.trim());
+      const R=[...document.querySelectorAll('#iconRowR button')].map(b=>b.textContent.trim());
+      const rb=document.getElementById('iconRowR').getBoundingClientRect(), br=document.querySelector('.br-skills')?.getBoundingClientRect();
+      document.body.dataset.hudTest=`left=${L.join('/')} right=${R.join('/')} rightBottom=${Math.round(rb.bottom)} skillsTop=${br?Math.round(br.top):-1} overlap=${br?rb.bottom>br.top&&rb.right>br.left:false}`;
+      console.log(document.body.dataset.hudTest); }
     const _panel=(new URLSearchParams(location.search).get('autotest')||'');
     if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
       if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
