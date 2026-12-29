@@ -587,6 +587,53 @@
     #iconRowL button,#iconRowR button{ width:40px!important; height:30px!important; font-size:14px!important; }
     #iconRowL button div,#iconRowR button div{ font-size:8.5px!important; }
   }
+
+  /* === 書本=技能快捷鍵（Zhang 2026-12-29 更正：下面書本是技能快捷，不是任務）===
+     乾淨組織照 AnimA：左上血魔、右上小地圖(眼睛組隊)、小地圖下傳送門/信件/設定/任務、
+     左天賦/技能、右人物/背包/寵物/翅膀/商城、下面書本技能快捷+中六技能、右下動作鈕、左下浮動搖桿 */
+  #skillBar6{ z-index:21!important; }
+  .br-skills{ z-index:21!important; }
+  #skillBar6 button.book-btn{ border-color:#ffd56b!important; color:#ffe394!important;
+    background:linear-gradient(180deg,rgba(74,56,28,.95),rgba(34,28,25,.95))!important; }
+  @media (orientation:landscape) and (max-height:600px){
+    #iconRowB{ top:calc(clamp(42px,15dvh,58px) + 36px)!important; right:54px!important; }
+  }
+  @media (min-height:601px){ #iconRowB{ right:56px!important; } }
+  /* 技能書面板：快捷槽1-6 + 技能池，拖曳或點選放入 */
+  .book-slots{ display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin:8px 0 4px; }
+  .book-slot{ border:1.5px dashed #6b5636; border-radius:10px; padding:4px 2px; text-align:center;
+    background:rgba(255,213,107,.05); cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .book-slot .slot-n{ font-size:10px; color:var(--dim); font-weight:800; }
+  .book-slot .slot-ico{ font-size:17px; line-height:1.15; }
+  .book-slot .slot-name{ font-size:11px; font-weight:800; color:var(--gold-bright); }
+  .book-slot.slot-hot{ outline:2px solid #ffd56b; background:rgba(255,213,107,.16); }
+  .book-slot.sel,.book-card.sel{ outline:2px solid #69db7c; }
+  .book-pool{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
+  @media (max-width:640px){ .book-pool{ grid-template-columns:repeat(2,1fr); } .book-slots{ gap:4px; } }
+  .book-card{ border:1px solid #5c4b37; border-radius:10px; padding:5px 7px; background:rgba(255,255,255,.03);
+    cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .book-card.off{ opacity:.5; filter:grayscale(.7); }
+  .book-card .bc-head{ display:flex; align-items:center; gap:6px; font-weight:900; color:var(--gold-bright); }
+  .book-card .bc-desc{ font-size:10.5px; color:var(--dim); margin-top:1px; line-height:1.35; }
+  .book-ghost{ position:fixed; z-index:300; pointer-events:none; transform:translate(-50%,-50%);
+    background:rgba(34,28,25,.96); border:1.5px solid #ffd56b; border-radius:10px; padding:6px 10px;
+    font-weight:900; color:#ffe394; box-shadow:0 8px 24px rgba(0,0,0,.7); }
+
+  /* 乾淨介面全面檢查修正：☰不壓小地圖、右列不壓右下技能、800寬中六不壓右下 */
+  @media (orientation:landscape) and (max-height:600px){
+    #minimapCanvas{ height:clamp(36px,11dvh,46px)!important; }
+    #iconRowB{ top:calc(clamp(36px,11dvh,46px) + 49px)!important; }
+    #btnMenuToggle{ top:calc(clamp(36px,11dvh,46px) + 49px)!important; }
+    #iconRowR{ top:calc(clamp(36px,11dvh,46px) + 86px)!important; }
+    #iconRowR button{ height:38px!important; }
+  }
+  @media (orientation:landscape) and (max-height:380px){
+    #iconRowR button,#iconRowL button{ height:28px!important; font-size:13px!important; }
+  }
+  @media (orientation:landscape) and (min-width:761px) and (max-width:860px){
+    #skillBar6{ left:calc(50% - 96px)!important; }
+    #skillBar6 button{ width:48px!important; min-width:48px!important; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -3368,7 +3415,7 @@
     const s=profile.sys;
     s.evoTree=s.evoTree||{eco:0,beh:0,spi:0,nodes:{}};           // 三主幹點數與已選節點
     s.gemLink=s.gemLink||{active:'main',supports:[null,null,null,null]}; // 1主動+4輔助
-    s.skillCd=s.skillCd||{}; s.skillLv=s.skillLv||{}; s.skillOn=s.skillOn||{}; // 技能勾選：打勾才能釋放，沒打勾手動/自動都不能（存檔保留）
+    s.skillCd=s.skillCd||{}; s.skillLv=s.skillLv||{}; s.skillOn=s.skillOn||{}; s.skillOrder=s.skillOrder||null; // 書本技能快捷順序（拖曳排序，存檔保留） // 技能勾選：打勾才能釋放，沒打勾手動/自動都不能（存檔保留）
     s.towerMode=s.towerMode||'normal'; s.towerDensity=s.towerDensity||'mid';
     s.world6=s.world6||{corrupt:0,purify:0,element:0,adapt:0,prosper:0,chaos:0};
     s.rebirth=s.rebirth||0; s.daily=s.daily||{day:'',kills:0,boss:0,gems:0,claimed:{}};
@@ -3424,8 +3471,22 @@
       {id:'p5',ico:'🔨',name:'懲戒重錘',cd:4,mult:2.2,aoe:110,desc:'近戰220%聖痕'},
       {id:'p6',ico:'👼',name:'聖泉結界',cd:15,mult:0,aoe:0,heal:.10,buff:1,desc:'回血10%+護盾結界'}]}};
   function skillEnabled(sk){ const s=sysEnsure(); return s.skillOn[sk.id]!==false; }
+  // 書本技能快捷：中六技能列順序由玩家拖曳決定，按鍵1-6=快捷槽1-6
+  function skillOrderList(){ const s=sysEnsure(),cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight;
+    const ids=cls.skills.map(sk=>sk.id);
+    let ord=Array.isArray(s.skillOrder)?s.skillOrder.filter(id=>ids.includes(id)):[];
+    ids.forEach(id=>{ if(!ord.includes(id))ord.push(id); });
+    s.skillOrder=ord.slice(0,6);
+    return s.skillOrder.map(id=>cls.skills.find(sk=>sk.id===id)); }
+  function setSkillSlot(slot,skillId){ const s=sysEnsure(); skillOrderList();
+    const cur=s.skillOrder.indexOf(skillId); if(cur<0||slot<0||slot>5)return false;
+    const tmp=s.skillOrder[slot]; s.skillOrder[slot]=skillId; s.skillOrder[cur]=tmp;
+    saveNow(true); renderSkillBar(); return true; }
+  function castBasicSlot(slot,source){ const sk=skillOrderList()[slot]; if(!sk)return false;
+    const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight;
+    return castBasic(cls.skills.indexOf(sk),source); }
   function castBasic(idx,source){ const s=sysEnsure(),cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,sk=cls.skills[idx]; if(!sk||state!=='playing')return false;
-    if(!skillEnabled(sk)){ if(source!=='auto')toast(`☐ ${sk.name} 未勾選，不能釋放（到技能設定打勾）`,'#ff8787'); return false; }
+    if(!skillEnabled(sk)){ if(source!=='auto')toast(`☐ ${sk.name} 未勾選，不能釋放（點下面📖書本打勾）`,'#ff8787'); return false; }
     const now=performance.now()/1000; if((s.skillCd[sk.id]||0)>now)return false;
     const st=getStats(); s.skillCd[sk.id]=now+sk.cd*(1-Math.min(.5,st.cdr||0));
     s.skillLv[sk.id]=(s.skillLv[sk.id]||0)+1; evoGain('beh',1.2);
@@ -3444,11 +3505,12 @@
     if(now<(SYS.autoSkillNext||0))return false;
     const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,s=sysEnsure(),st=getStats();
     const hpPct=player.hp/Math.max(1,st.maxHp),d=Math.hypot(target.x-player.x,target.y-player.y);
-    for(let n=0;n<6;n++){ const i=((SYS.autoSkillIdx||0)+n)%6,sk=cls.skills[i];
+    const ordered=skillOrderList();
+    for(let n=0;n<6;n++){ const i=((SYS.autoSkillIdx||0)+n)%6,sk=ordered[i];
       if(!skillEnabled(sk)||(s.skillCd[sk.id]||0)>now)continue; // 沒打勾自動也不能釋放
       if(sk.heal&&!sk.mult&&hpPct>0.72)continue; if(sk.buff&&!sk.mult&&(player.buffT||0)>2)continue;
       if(sk.dash&&d<150)continue; if(sk.mult>0&&d>560)continue;
-      if(castBasic(i,'auto')){ SYS.autoSkillIdx=(i+1)%6; SYS.autoSkillNext=now+0.45; return true; } }
+      if(castBasic(cls.skills.indexOf(sk),'auto')){ SYS.autoSkillIdx=(i+1)%6; SYS.autoSkillNext=now+0.45; return true; } }
     return false; }
   // ---- 2. 寶石1主動+4輔助真連結：輔助寶石鑲嵌後在面板選入連結，改變主技能型態 ----
   function socketedGems(){ return Object.values(profile.equipped||{}).flatMap(it=>it?.socketed||[]); }
@@ -3577,7 +3639,7 @@
       📣 群體增幅：${MONSYS.groupAmp?MONSYS.groupAmp.name+' 剩'+Math.ceil(MONSYS.groupAmp.t)+'秒':'無（精英/小王/大王施放，同一時間一種）'}<br>
       <span style="color:var(--dim);font-size:11px">全怪物：A案降攻/降三防/降屬性/破盾/半血回血・傷害+1級(王除外)・反擊爆擊・分裂/衝鋒/遠程行為・精神淨化</span></div>`;
     return `<h3>🌳 進化樹三主幹</h3>${tree}<h3>💎 寶石 1主動+4輔助真連結</h3>${linkHtml}
-      <h3>⚔️ 六基本技能設定（勾選才能釋放・按鍵1-6或點技能列）</h3>${skills}<h3>👕 七色套裝/詞綴</h3>${setHtml}
+      <h3>⚔️ 六基本技能設定（勾選才能釋放・📖書本拖曳快捷順序・按鍵1-6或點技能列）</h3>${skills}<div style="margin:4px 0"><button type="button" class="btn-dark" id="sysBook">📖 開技能快捷鍵（拖曳排序）</button></div><h3>👕 七色套裝/詞綴</h3>${setHtml}
       <h3>🗼 練功塔五模式×三密度</h3>${tower}<h3>🌐 世界線六線</h3>${wl}<div id="sysExtra"></div>`; }
   function openSysPanel(){ sysEnsure(); let m=document.getElementById('sysModal');
     if(!m){ m=document.createElement('div'); m.id='sysModal'; m.className='modal-bg hidden';
@@ -3595,6 +3657,7 @@
       s.gemLink.supports[+b.dataset.link]=sup[(idx+1)%sup.length].gemType; saveNow(); openSysPanel(); });
     document.querySelectorAll('[data-tmode]').forEach(b=>b.onclick=()=>{s.towerMode=b.dataset.tmode;saveNow();openSysPanel();});
     document.querySelectorAll('[data-tdens]').forEach(b=>b.onclick=()=>{s.towerDensity=b.dataset.tdens;saveNow();openSysPanel();});
+    const sb=document.getElementById('sysBook'); if(sb)sb.onclick=()=>openSkillBook();
     const oc=document.getElementById('sysOneClick'); if(oc)oc.onclick=()=>{oneClickEquip();openSysPanel();};
     const pu=document.getElementById('sysPurify'); if(pu)pu.onclick=()=>{s.world6.corrupt=Math.max(0,s.world6.corrupt-10);s.world6.purify=Math.min(100,s.world6.purify+8);saveNow();openSysPanel();};
     const ab=document.getElementById('sysAbsorb'); if(ab)ab.onclick=()=>{s.world6.corrupt=Math.min(100,s.world6.corrupt+10);s.world6.prosper=Math.min(100,s.world6.prosper+6);saveNow();openSysPanel();};
@@ -3604,13 +3667,76 @@
       bar.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:8px;z-index:15;display:flex;gap:5px';
       document.getElementById('app').appendChild(bar); }
     const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,s=sysEnsure(),now=performance.now()/1000;
-    const _sig=profile.classId+'|'+cls.skills.map(sk=>(skillEnabled(sk)?1:0)+':'+Math.ceil(Math.max(0,(s.skillCd[sk.id]||0)-now))).join(',');
-    if(bar._sig!==_sig){ bar._sig=_sig; bar.innerHTML=cls.skills.map((sk,i)=>{const cd=Math.max(0,(s.skillCd[sk.id]||0)-now),on=skillEnabled(sk);
-      return `<button type="button" data-basic="${i}" title="${sk.name} ${sk.desc}${on?'':'（未勾選不能釋放）'}" style="border:1px solid ${!on?'#7a3b3b':cd>0?'#555':'#69db7c'};cursor:pointer;opacity:${!on?.4:cd>0?.45:1};filter:${on?'none':'grayscale(1)'}">${on?'☑':'☐'}${sk.ico}${sk.name.slice(0,2)}<div>${!on?'未勾選':cd>0?'冷卻'+cd.toFixed(0):'技能'+(i+1)}</div></button>`;}).join(''); }
-    if(!bar._bound){ bar._bound=true; bar.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-basic]'); if(!b)return; e.preventDefault(); castBasic(+b.dataset.basic); },{passive:false}); bar.addEventListener('click',e=>e.preventDefault()); }
+    const ordered=skillOrderList();
+    const _sig=profile.classId+'|'+ordered.map(sk=>sk.id+(skillEnabled(sk)?1:0)+':'+Math.ceil(Math.max(0,(s.skillCd[sk.id]||0)-now))).join(',');
+    if(bar._sig!==_sig){ bar._sig=_sig;
+      bar.innerHTML=`<button type="button" class="book-btn" data-book="1" title="📖 技能快捷：拖曳技能到快捷槽1-6・勾選才能釋放">📖<div>技能快捷</div></button>`
+      +ordered.map((sk,slot)=>{const cd=Math.max(0,(s.skillCd[sk.id]||0)-now),on=skillEnabled(sk),i=cls.skills.indexOf(sk);
+      return `<button type="button" data-basic="${i}" title="快捷${slot+1}：${sk.name} ${sk.desc}${on?'':'（未勾選不能釋放）'}" style="border:1px solid ${!on?'#7a3b3b':cd>0?'#555':'#69db7c'};cursor:pointer;opacity:${!on?.4:cd>0?.45:1};filter:${on?'none':'grayscale(1)'}">${on?'☑':'☐'}${sk.ico}${sk.name.slice(0,2)}<div>${!on?'未勾選':cd>0?'冷卻'+cd.toFixed(0):'快捷'+(slot+1)}</div></button>`;}).join(''); }
+    if(!bar._bound){ bar._bound=true; bar.addEventListener('pointerdown',e=>{
+      if(e.target.closest('[data-book]')){ e.preventDefault(); openSkillBook(); return; }
+      const b=e.target.closest('[data-basic]'); if(!b)return; e.preventDefault(); castBasic(+b.dataset.basic); },{passive:false});
+      bar.addEventListener('click',e=>e.preventDefault()); }
     bar.style.display=document.body.classList.contains('login-mode')?'none':'flex'; }
+
+  // 📖 書本=技能快捷鍵設定（Zhang 更正）：拖曳技能到快捷槽1-6（觸控/滑鼠都可），或點選技能再點槽位
+  function openSkillBook(){ const s=sysEnsure(),cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight;
+    let m=document.getElementById('bookModal');
+    if(!m){ m=document.createElement('div'); m.id='bookModal'; m.className='modal-bg hidden';
+      m.innerHTML=`<div class="modal-box" style="max-width:640px;max-height:92dvh;overflow:auto"><div class="modal-head"><h2>📖 技能快捷鍵</h2><button type="button" class="btn-dark" id="bookClose">關閉</button></div><div id="bookBody" style="font-size:13px;line-height:1.6"></div></div>`;
+      document.body.appendChild(m); m.querySelector('#bookClose').onclick=()=>m.classList.add('hidden'); }
+    const ordered=skillOrderList();
+    const slots=ordered.map((sk,i)=>`<div class="book-slot ${SYS.bookSel===sk.id?'sel':''}" data-slot="${i}" data-drag-skill="${sk.id}" title="快捷${i+1}">
+      <div class="slot-n">快捷 ${i+1}</div><div class="slot-ico">${sk.ico}</div><div class="slot-name">${sk.name}</div>
+      <div style="font-size:10px;color:${skillEnabled(sk)?'#69db7c':'#ff8787'}">${skillEnabled(sk)?'☑可釋放':'☐未勾選'}</div></div>`).join('');
+    const pool=cls.skills.map(sk=>{const on=skillEnabled(sk),slot=ordered.indexOf(sk);
+      return `<div class="book-card ${on?'':'off'} ${SYS.bookSel===sk.id?'sel':''}" data-drag-skill="${sk.id}">
+      <div class="bc-head"><input type="checkbox" data-book-on="${sk.id}" ${on?'checked':''} style="width:17px;height:17px;accent-color:#69db7c" title="打勾才能釋放">
+      <span>${sk.ico} ${sk.name}</span><span style="margin-left:auto;font-size:11px;color:#ffd56b">快捷${slot+1}</span></div>
+      <div class="bc-desc">CD ${sk.cd}秒・${sk.desc}・用${s.skillLv[sk.id]||0}次<br>${on?'☑ 打勾才能釋放':'☐ 沒打勾手動/自動都不能釋放'}</div></div>`;}).join('');
+    document.getElementById('bookBody').innerHTML=
+      `<div>${cls.passive}</div>
+       <div style="color:var(--dim);font-size:12px">把技能<b>拖曳</b>到快捷槽 1-6（或點選技能、再點槽位）；下面中六技能列與按鍵 1-6 照這個順序，自動練功也照順序輪替。換位是互換，不會消失。</div>
+       <div class="book-slots">${slots}</div>
+       <div class="book-pool">${pool}</div>
+       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+         <button type="button" class="btn-dark" id="bookReset">↩️ 恢復預設順序</button>
+         <span style="color:var(--dim);font-size:12px;align-self:center">順序與勾選都存檔保留，每個人物分開。</span></div>`;
+    m.classList.remove('hidden');
+    m.querySelectorAll('[data-book-on]').forEach(cb=>{
+      cb.addEventListener('pointerdown',e=>e.stopPropagation());
+      cb.onchange=()=>{ s.skillOn[cb.dataset.bookOn]=cb.checked; saveNow(true); renderSkillBar();
+        toast(cb.checked?'☑ 技能已勾選，可以釋放':'☐ 技能未勾選，手動與自動都不能釋放',cb.checked?'#69db7c':'#ff8787');
+        openSkillBook(); }; });
+    const rs=document.getElementById('bookReset');
+    if(rs)rs.onclick=()=>{ s.skillOrder=null; SYS.bookSel=null; saveNow(true); renderSkillBar(); openSkillBook(); toast('📖 快捷順序已恢復預設','#9ce3ff'); };
+    // 拖曳（pointer：觸控+滑鼠）+ 點選放入
+    m.querySelectorAll('[data-drag-skill]').forEach(el=>{
+      el.onpointerdown=e=>{ if(e.target.closest('input'))return;
+        const skillId=el.dataset.dragSkill,sx=e.clientX,sy=e.clientY; let ghost=null,moved=false;
+        const move=ev=>{ if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<9)return; moved=true;
+          if(!ghost){ ghost=document.createElement('div'); ghost.className='book-ghost';
+            const sk=cls.skills.find(x=>x.id===skillId); ghost.textContent=sk.ico+' '+sk.name; document.body.appendChild(ghost); }
+          ghost.style.left=ev.clientX+'px'; ghost.style.top=ev.clientY+'px';
+          m.querySelectorAll('.book-slot').forEach(sl=>sl.classList.remove('slot-hot'));
+          const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest?.('[data-slot]');
+          if(t)t.classList.add('slot-hot'); };
+        const up=ev=>{ document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up);
+          if(ghost)ghost.remove();
+          m.querySelectorAll('.book-slot').forEach(sl=>sl.classList.remove('slot-hot'));
+          if(moved){ const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest?.('[data-slot]');
+            if(t&&setSkillSlot(+t.dataset.slot,skillId)){ SYS.bookSel=null;
+              toast(`📖 已放到快捷${+t.dataset.slot+1}`,'#69db7c'); openSkillBook(); } return; }
+          // 點選：點技能選取，再點槽位放入
+          const slotEl=el.closest('[data-slot]');
+          if(slotEl&&SYS.bookSel&&SYS.bookSel!==skillId){
+            if(setSkillSlot(+slotEl.dataset.slot,SYS.bookSel)){ toast(`📖 已放到快捷${+slotEl.dataset.slot+1}`,'#69db7c'); }
+            SYS.bookSel=null; openSkillBook(); return; }
+          SYS.bookSel=(SYS.bookSel===skillId?null:skillId); openSkillBook(); };
+        document.addEventListener('pointermove',move); document.addEventListener('pointerup',up); }; });
+  }
   setInterval(()=>{ if(state==='playing')renderSkillBar(); },600);
-  document.addEventListener('keydown',e=>{ const n=parseInt(e.key); if(n>=1&&n<=6&&state==='playing'&&!isPanelOpen())castBasic(n-1); });
+  document.addEventListener('keydown',e=>{ const n=parseInt(e.key); if(n>=1&&n<=6&&state==='playing'&&!isPanelOpen())castBasicSlot(n-1); }); // 按鍵1-6=書本快捷槽順序
   const _bc=document.getElementById('bcBar');
   if(_bc&&!document.getElementById('btnOpenSys')){ const b=document.createElement('button'); b.type='button'; b.className='menu-btn'; b.id='btnOpenSys';
     b.textContent='🌳 系統總覽'; b.onclick=openSysPanel; _bc.appendChild(b); }
@@ -3827,7 +3953,7 @@
         toast(`🔁 寶石替換：舊【${gemType(old.gemCat,old.gemType).name}T${old.tier}】完整回背包不損壞`,'#9ce3ff'); }
       const r=_socketGemOrig(cat,tier,slot,divine,typeId,color);
       s.daily.gems=(s.daily.gems||0)+1; return r; }; }
-  // ---- 10. 介面圖示列：左天賦技能 / 右人物寵物翅膀商城 / 下任務信件設定 ----
+  // ---- 10. 介面圖示列（AnimA組織）：左天賦技能 / 右人物背包寵物翅膀商城 / 小地圖下傳送門信件設定任務 / 下面書本技能快捷 ----
 
   // ---- 圖示真面板：任務/信件/設定/寵物/翅膀（內容可操作，不是只有提示字）----
   function openIconPanel(kind){ const s=sysEnsure(); let m=document.getElementById('iconModal');
@@ -3838,7 +3964,7 @@
     if(s.daily.day!==today)s.daily={day:today,kills:0,boss:0,gems:0,claimed:{}};
     const row=(a,b)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0;background:rgba(255,255,255,.03)"><div>${a}</div><div>${b}</div></div>`;
     let title='',html='';
-    if(kind==='task'){ title='📖 每日任務';
+    if(kind==='task'){ title='📋 每日任務'; // 書本是技能快捷鍵（Zhang更正），任務用📋
       html=DAILY_TASKS.map(t=>{const cur=Math.min(s.daily[t.id]||0,t.goal),done=cur>=t.goal,claimed=s.daily.claimed[t.id];
         return row(`${claimed?'✅':done?'🎁':'📋'} <b>${t.name}</b><br><span style="color:var(--dim)">進度 ${cur}/${t.goal}・獎勵 ${t.reward}</span>`,
           `<button type="button" class="btn-dark" data-task="${t.id}" ${claimed||!done?'disabled style="opacity:.45"':''}>${claimed?'已領取':done?'領取':'未完成'}</button>`);}).join('')
@@ -3885,8 +4011,8 @@
       [['🌳','天賦','poe'],['⚔️','技能','sys']]);
     mk('iconRowR','position:absolute;right:8px;top:190px;z-index:16;display:flex;flex-direction:column;gap:5px',
       [['👤','人物','tri'],['🎒','背包','bag'],['🦊','寵物','pet'],['🪽','翅膀','wing'],['🛒','商城','shop']]);
-    mk('iconRowB','position:absolute;right:8px;bottom:215px;z-index:16;display:flex;gap:5px',
-      [['📖','任務','task'],['✉️','信件','mail'],['⚙️','設定','settings']]);
+    mk('iconRowB','position:absolute;right:54px;top:96px;z-index:16;display:flex;gap:5px',
+      [['🌀','傳送門','portal'],['✉️','信件','mail'],['⚙️','設定','settings'],['📋','任務','task']]);
     document.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{ const s=sysEnsure(),k=b.dataset.icon;
       if(k==='sys')openSysPanel();
       else if(k==='poe'){renderPoe();document.getElementById('poeModal').classList.remove('hidden');}
@@ -3895,6 +4021,7 @@
         const g=document.querySelector('#triModal .tri-grid'),bc=document.querySelectorAll('#triModal .tri-col')[2];
         if(g&&bc){ g.scrollTop=Math.max(0,bc.offsetTop-8); bc.style.outline='2px solid #ffd56b'; setTimeout(()=>bc.style.outline='',1600); } }
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
+      else if(k==='portal'){document.getElementById('btnHome').click();}
       else if(k==='pet'||k==='wing'||k==='mail'||k==='settings'||k==='task'){openIconPanel(k);} });
     const sync=()=>{ const hide=document.body.classList.contains('login-mode');
       ['iconRowL','iconRowR','iconRowB'].forEach(id=>{const el=document.getElementById(id); if(el)el.style.display=hide?'none':'flex';}); };
@@ -3938,7 +4065,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.29-anima-panel-1';
+  const GAME_VERSION='2026.12.29-bookskill-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4142,6 +4269,26 @@
       s.skillOn={k1:false,k2:true}; openSysPanel(); renderSkillBar(); document.querySelector('[data-skill-on="k1"]')?.scrollIntoView({block:'center'});
       document.body.dataset.skillCheckTest=`manualOff=${manualOff} cdOff=${cdOff} manualOn=${manualOn} autoOff=${autoOff} autoOn=${autoOn} savedK1=${saved?.sys?.skillOn?.k1} savedK2=${saved?.sys?.skillOn?.k2} adapt=${adaptRows.join(',')} minion1000=${JSON.stringify(counts)} bossLabel=${adaptLabel(enemies[0])}`;
       console.log(document.body.dataset.skillCheckTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='bookskill'){ profile.classId='knight'; enterMap('crypt'); state='playing';
+      const s=sysEnsure(); s.skillCd={}; s.skillOn={}; s.skillOrder=null; renderSkillBar();
+      const bookBtn=!!document.querySelector('[data-book]');
+      const rowB=[...document.querySelectorAll('#iconRowB button')].map(b=>b.textContent.trim()).join('/');
+      const swapped=setSkillSlot(0,'k6'), order1=skillOrderList().map(sk=>sk.id).join(',');
+      s.skillCd={}; const castSlot0=castBasicSlot(0), k6Used=s.skillLv.k6||0;
+      s.skillOn={k6:false}; s.skillCd={}; const castOff=castBasicSlot(0);
+      s.skillOn={}; openSkillBook();
+      const slotsN=document.querySelectorAll('#bookModal .book-slot').length, poolN=document.querySelectorAll('#bookModal .book-card').length;
+      if(!new URLSearchParams(location.search).has('open'))document.getElementById('bookModal').classList.add('hidden'); renderSkillBar();
+      const rects={}; ['iconRowL','iconRowR','iconRowB','skillBar6','btnMenuToggle'].forEach(id=>{const el=document.getElementById(id); if(el){const r=el.getBoundingClientRect(); rects[id]=[r.left,r.top,r.right,r.bottom];}});
+      const br=document.querySelector('.br-skills').getBoundingClientRect(); rects.brSkills=[br.left,br.top,br.right,br.bottom];
+      const mm=document.querySelector('.minimap-card').getBoundingClientRect(); rects.minimap=[mm.left,mm.top,mm.right,mm.bottom];
+      const tl=document.querySelector('.tl-hud').getBoundingClientRect(); rects.tlHud=[tl.left,tl.top,tl.right,tl.bottom];
+      const keys=Object.keys(rects),overlaps=[];
+      for(let i=0;i<keys.length;i++)for(let j=i+1;j<keys.length;j++){const a=rects[keys[i]],b=rects[keys[j]];
+        const ox=Math.min(a[2],b[2])-Math.max(a[0],b[0]), oy=Math.min(a[3],b[3])-Math.max(a[1],b[1]);
+        if(ox>2&&oy>2)overlaps.push(keys[i]+'x'+keys[j]+':'+Math.round(ox)+'x'+Math.round(oy));}
+      document.body.dataset.bookTest=`bookBtn=${bookBtn} rowB=${rowB} swapped=${swapped} order=${order1} castSlot0=${castSlot0} k6Used=${k6Used} castOff=${castOff} slots=${slotsN} pool=${poolN} overlaps=${overlaps.join(',')||'none'} vw=${innerWidth}x${innerHeight}`;
+      console.log(document.body.dataset.bookTest); }
     if(new URLSearchParams(location.search).get('autotest')==='monsterall'){ profile.classId='knight'; profile.level=13; profile.stage=3; enterMap('crypt'); state='playing';
       const R={};
       // A案+破盾+爆擊結算：護盾1000打1000傷，小怪破盾15%穿盾
