@@ -303,6 +303,16 @@
     background: #0e0b10; border: 1px solid var(--border-gold); border-radius: 8px;
     padding: 8px; font-size: 11px; line-height: 1.45;
   }
+  /* 裝備比較固定底部全寬並排（朋友回報：分頁擠一起比較一直滑，2026-12-29） */
+  .modal-box.tri { display:flex; flex-direction:column; max-height:96dvh; }
+  .modal-box.tri .tri-grid { flex:1; min-height:0; }
+  .modal-box.tri .tri-col { min-height:0; }
+  .cmp-sticky { flex:none; margin-top:8px; max-height:158px; overflow-y:auto; }
+  .cmp-cols { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .cmp-col { border:1px solid #3c3227; border-radius:7px; padding:6px 8px; background:rgba(20,16,10,.6); }
+  .bag-filters { flex-wrap:nowrap; overflow-x:auto; padding-bottom:3px; scrollbar-width:thin; }
+  .bag-filters button { flex:none; }
+  .bag-grid { max-height:none; flex:1; min-height:0; }
   .up { color: #5be87f; font-weight: 800; }
   .dn { color: #ff6969; font-weight: 800; }
 
@@ -666,7 +676,6 @@
           <div id="attrPanel" style="margin:7px 0;padding:7px;border:1px solid #6b5322;border-radius:8px;background:rgba(20,16,10,.72);"></div>
           <div class="equip-grid" id="equipGrid"></div>
           <div class="stat-list" id="statsGrid"></div>
-          <div class="cmp-box" id="cmpBox">點選右側背包裝備即可檢視 <strong>綠↑／紅↓ 差值比對</strong>，並可裝備／存入倉庫／賣出。</div>
         </div>
         <!-- RIGHT: 20-Slot Inventory Bag -->
         <div class="tri-col">
@@ -675,6 +684,7 @@
           <div style="font-size:10px;color:var(--dim);margin-top:auto;">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-gold)">金</span>・<span style="color:var(--r-orange)">橘</span></div>
         </div>
       </div>
+      <div class="cmp-box cmp-sticky" id="cmpBox">點選右側背包裝備即可檢視 <strong>綠↑／紅↓ 差值比對</strong>，並可裝備／存入倉庫／賣出。</div>
     </div>
   </div>
 
@@ -2784,13 +2794,19 @@
     } else if (sel) {
       const cur = profile.equipped[sel.slot], rc = getRar(sel.rarity);
       const diffLine = (lbl, a, b) => { const d = (a||0)-(b||0); return d===0?'':`<div>${lbl} ${a} <span class="${d>0?'up':'dn'}">(${d>0?'+↑':'↓'}${d})</span></div>`; };
-      cmp.innerHTML = `<div style="color:${rc.color};font-weight:900;">[${rc.name}・${rc.label}] T${sel.tier} ${sel.name}</div>
-        <div>六維需求 ${reqText(sel)} ${reqCheck(sel).ok?'<b style="color:#69db7c">達標可穿</b>':'<b style="color:#ff8787">未達標</b>'}</div><div>六維詞綴 ${itemAttrsText(sel)}</div><div style="color:#9ce3ff;">${socketDetail(sel)}（打洞器可擴至上限）</div>${diffLine('攻擊', sel.dmg, cur?.dmg)}${diffLine('生命', sel.hp, cur?.hp)}${diffLine('護盾', sel.shield, cur?.shield)}${diffLine('暴擊%', sel.crit, cur?.crit)}${diffLine('吸血%', sel.leech, cur?.leech)}
-        <div style="display:flex;gap:5px;margin-top:6px;">
-          <button type="button" class="btn-dark" id="actEquip">裝備</button>
-          <button type="button" class="btn-dark" id="actToStash">存倉庫</button>
-          <button type="button" class="btn-dark danger" id="actSell">賣 ${rc.sell}金</button>
-        </div>`;
+      const curRc=cur?getRar(cur.rarity):null;
+      const statRows=[['攻擊',sel.dmg,cur?.dmg],['生命',sel.hp,cur?.hp],['護盾',sel.shield,cur?.shield],['暴擊%',sel.crit,cur?.crit],['吸血%',sel.leech,cur?.leech]]
+        .filter(x=>(x[1]||0)||(x[2]||0)).map(([lbl,a,b])=>{const d=(a||0)-(b||0);return `<div>${lbl} ${b||0} → <b>${a||0}</b> ${d?`<span class="${d>0?'up':'dn'}">(${d>0?'+↑':'↓'}${d})</span>`:''}</div>`;}).join('');
+      cmp.innerHTML = `<div class="cmp-cols">
+        <div class="cmp-col"><div style="color:var(--dim);font-weight:900;">現在裝備・${SLOTS[sel.slot].name}</div>
+          ${cur?`<div style="color:${curRc.color};font-weight:900;">[${curRc.name}・${curRc.label}] T${cur.tier} ${cur.name}</div><div>六維詞綴 ${itemAttrsText(cur)}</div><div style="color:#9ce3ff;">${socketDetail(cur)}</div>`:'<div>未裝備</div>'}</div>
+        <div class="cmp-col"><div style="color:${rc.color};font-weight:900;">選取・[${rc.name}・${rc.label}] T${sel.tier} ${sel.name}</div>
+          <div>六維需求 ${reqText(sel)} ${reqCheck(sel).ok?'<b style="color:#69db7c">達標可穿</b>':'<b style="color:#ff8787">未達標</b>'}</div><div>六維詞綴 ${itemAttrsText(sel)}</div><div style="color:#9ce3ff;">${socketDetail(sel)}</div>${statRows}
+          <div style="display:flex;gap:5px;margin-top:6px;">
+            <button type="button" class="btn-dark" id="actEquip">裝備</button>
+            <button type="button" class="btn-dark" id="actToStash">存倉庫</button>
+            <button type="button" class="btn-dark danger" id="actSell">賣 ${rc.sell}金</button>
+          </div></div></div>`;
       cmp.querySelector('#actEquip').onclick = () => { const chk=reqCheck(sel); if(!chk.ok)return toast('六維未達標：'+chk.missing.map(m=>`${attrName(m.id)} ${m.have}/${m.need}`).join('、')+'（加點/行為成長/能力寶石補缺口）','#ff8787'); const prev = profile.equipped[sel.slot]; profile.equipped[sel.slot] = sel; profile.bag.splice(selectedBagIdx,1); if (prev) profile.bag.push(prev); selectedBagIdx=-1; Snd.shield(); saveNow(); renderTri(); };
       cmp.querySelector('#actToStash').onclick = () => { profile.stash.push(sel); profile.bag.splice(selectedBagIdx,1); selectedBagIdx=-1; Snd.loot(); saveNow(); renderTri(); };
       cmp.querySelector('#actSell').onclick = () => { profile.gold += rc.sell; profile.bag.splice(selectedBagIdx,1); selectedBagIdx=-1; Snd.loot(); saveNow(); renderTri(); };
@@ -3724,7 +3740,7 @@
   // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
   // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
   // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-bossfight-1';
+  const GAME_VERSION='2026.12.29-compare-1';
   SYS.version=GAME_VERSION;
   function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
   function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
@@ -4000,6 +4016,12 @@
       });
       document.body.dataset.bossFightTest=Object.entries(R).map(([k,v])=>k+'='+v).join(' | ');
       console.log(document.body.dataset.bossFightTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='compare'){
+      profile.bag=normalizeStacks([makeItem('weapon',3,3),makeItem('armor',4,3),...profile.bag]);
+      selectedBagIdx=0; renderTri(); document.getElementById('triModal').classList.remove('hidden');
+      const cmp=document.getElementById('cmpBox');
+      document.body.dataset.compareTest=`cols=${cmp.querySelectorAll('.cmp-col').length} visible=${cmp.getBoundingClientRect().bottom<=innerHeight+2} text=${cmp.textContent.slice(0,60)}`;
+      console.log(document.body.dataset.compareTest); }
     const _panel=(new URLSearchParams(location.search).get('autotest')||'');
     if(_panel.startsWith('panel-')){ const k=_panel.slice(6); sysEnsure().daily={day:new Date().toISOString().slice(0,10),kills:100,boss:1,gems:0,claimed:{}};
       if(k==='tri'){renderTri();document.getElementById('triModal').classList.remove('hidden');}
