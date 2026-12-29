@@ -4299,6 +4299,125 @@
     {id:'stars',ico:'🐒',name:'西遊神話世界',mins:12,unlockTrips:10,unlockLv:40,mats:['starDust','meteorIron','voidCrystal'],souvenir:'🍑 仙桃核',desc:'特殊世界及大型任務位面・花果山',card:'花果山的猴子們請我吃桃，說他們大王去取經了。'},
     {id:'rift',ico:'🌌',name:'洪荒神話世界',mins:15,unlockTrips:14,unlockLv:50,mats:['riftShard','chaosCore','abyssEye'],souvenir:'🪷 青蓮子手串',desc:'特殊世界及大型任務位面・混沌初開',card:'洪荒的靈氣濃得像湯，我泡在裡面不想回家。'},
   ];
+
+  // ---- 位面全收擴充（2026-12-30）：打手群位面資料庫七大分類清單全收，共108目的地 ----
+  const FROG_CATS=['核心戰鬥位面','特殊能力及奇幻位面','科技及後勤支援位面','特殊任務及情報支援位面','特殊世界及大型任務位面','運動及競技特殊任務位面','其他特殊諸天位面'];
+  const FROG_CAT_MATS=[
+    [['cat1a','🍱','熱血便當',1],['cat1b','🏋️','修煉負重環',1],['cat1c','🎖️','強者徽記',2],['cat1d','💥','戰鬥氣息結晶',2],['cat1e','🔶','位面核心碎片',3],['cat1f','🗡️','傳說武器碎片',3]],
+    [['cat2a','🌿','魔法藥草',1],['cat2b','🍎','靈力果實',1],['cat2c','🔮','魔力水晶',2],['cat2d','📜','契約卷軸',2],['cat2e','✨','神器碎片',3],['cat2f','🌱','生命之樹種',3]],
+    [['cat3a','🔋','能量電池',1],['cat3b','⚙️','合金零件',1],['cat3c','💾','AI晶片',2],['cat3d','🚀','推進器燃料',2],['cat3e','⚛️','量子核心',3],['cat3f','🛡️','星艦裝甲板',3]],
+    [['cat4a','📓','偵探筆記',1],['cat4b','🍰','日常點心',1],['cat4c','🗂️','情報檔案',2],['cat4d','🎭','偽裝道具',2],['cat4e','🧿','幸運護符',3],['cat4f','🗝️','秘密鑰匙',3]],
+    [['cat5a','🪨','靈石',1],['cat5b','🌾','仙草',1],['cat5c','🐉','龍脈結晶',2],['cat5d','👑','王朝玉璽碎片',2],['cat5e','☯️','天道碎片',3],['cat5f','🌍','世界本源',3]],
+    [['cat6a','🏅','冠軍獎牌',1],['cat6b','🥤','特訓飲料',1],['cat6c','👟','勝利球鞋',2],['cat6d','🏐','王牌球具',2],['cat6e','👕','傳奇球衣',3],['cat6f','🏆','冠軍獎盃',3]],
+    [['cat7a','🪙','異世界硬幣',1],['cat7b','📸','平行世界照片',1],['cat7c','🔑','異次元鑰匙',2],['cat7d','✨','多元宇宙塵埃',2],['cat7e','🌰','原創世界種子',3],['cat7f','🏺','未知文明遺物',3]]];
+  FROG_CAT_MATS.forEach((pool,ci)=>pool.forEach(([id,ico,name,tier])=>FROG_MATS.push({id,ico,name,tier,world:FROG_CATS[ci],desc:'旅行青蛙從【'+FROG_CATS[ci]+'】帶回的特產。'})));
+  const FROG_PLANES=[
+[0,'七龍珠位面','🐉','地球的武道會擂台好大，我在觀眾席吃爆米花'],
+[0,'獵人位面','🎣','獵人協會的考試好難，我在旁邊看就好'],
+[0,'妖精的尾巴位面','🧚','公會裡天天打架又天天笑，好熱鬧'],
+[0,'幽遊白書位面','👻','靈界的偵探請我喝茶'],
+[0,'聖鬥士星矢位面','♐','黃金聖衣閃得我睜不開眼'],
+[0,'北斗神拳位面','👊','末世的拳法快到看不見'],
+[0,'驅魔少年位面','✝️','黑色教團的食堂好好吃'],
+[0,'家庭教師位面','🔥','死氣之炎暖暖的，不燙手'],
+[0,'黑色五葉草位面','🍀','魔法騎士團的掃帚飛得好快'],
+[0,'咒術迴戰位面','👁️','咒靈長得好奇怪，我躲得遠遠的'],
+[0,'鬼滅之刃位面','🌊','水之呼吸的浪花好漂亮'],
+[0,'我的英雄學院位面','🦸','英雄們的個性五花八門'],
+[0,'進擊的巨人位面','🧱','牆好高好高，我爬了半天'],
+[0,'東京喰種位面','☕','咖啡店的咖啡好香'],
+[0,'一拳超人位面','🥊','英雄協會的超市特賣好熱鬧'],
+[0,'關於我轉生變成史萊姆這檔事位面','🫧','史萊姆城鎮的魔物都很友善'],
+[0,'無職轉生位面','🧙','魔法大學的圖書館好大'],
+[0,'Re:從零開始的異世界生活位面','🌹','王都的街道好熱鬧'],
+[0,'Overlord位面','💀','大墳墓裡好安靜，我走路都踮腳'],
+[0,'盾之勇者成名錄位面','🛡️','盾之勇者的盾會變形，好厲害'],
+[0,'假面騎士鎧武位面','🍊','鎧武的鎧甲是柳橙，好想吃一口'],
+[0,'超人位面','🌆','大都會的天空有人在飛'],
+[0,'蝙蝠俠位面','🦇','高譚市的夜晚好黑，我跟著蝙蝠飛'],
+[0,'蜘蛛人位面','🕷️','紐約的大樓間有人盪來盪去'],
+[0,'復仇者聯盟位面','⭐','復仇者大廈好高，英雄們都在忙'],
+[1,'斗羅大陸位面','🔱','武魂覺醒的光好亮'],
+[1,'迷宮飯位面','🍲','迷宮裡的魔物料理意外好吃'],
+[1,'轉生蜘蛛又怎樣位面','🕸️','大迷宮裡的蜘蛛好努力'],
+[1,'美少女戰士位面','🌙','月亮的光灑下來好溫柔'],
+[1,'庫洛魔法使位面','🃏','庫洛牌飛來飛去抓不住'],
+[1,'結界師位面','🏯','烏森之地的結界好厲害'],
+[1,'鬼神童子位面','👹','前鬼後鬼長得好兇，其實很乖'],
+[1,'靈異教師神眉位面','🏫','學校的怪談好多，我躲在講台下'],
+[1,'為美好的世界獻上祝福位面','💥','爆裂魔法好大聲，我的耳朵嗡嗡叫'],
+[1,'刀劍神域位面','⚔️','艾恩葛朗特的浮游城好壯觀'],
+[2,'新世紀福音戰士位面','🔶','第三新東京市的EVA好巨大'],
+[2,'超時空要塞位面','🎤','歌聲在宇宙裡傳得好遠'],
+[2,'攻殼機動隊位面','🧠','未來都市的網路好複雜'],
+[2,'叛逆的魯路修位面','♟️','棋盤上的戰局我看不懂'],
+[2,'天元突破紅蓮螺巖位面','🌀','螺旋力衝破天際，好熱血'],
+[2,'心理測量者位面','🔫','心靈指數的顏色好多種'],
+[2,'鐵臂阿童木位面','🚀','機器人少年飛得好快'],
+[2,'宇宙戰艦大和號位面','🚢','宇宙戰艦出航好壯觀'],
+[2,'達令大師位面','🕹️','機甲駕駛艙裡好多按鈕'],
+[2,'機甲世界位面','🦾','機甲工廠叮叮噹噹'],
+[2,'變形金剛位面','🚗','汽車會變成機器人，嚇我一跳'],
+[3,'名偵探柯南位面','🔍','偵探推理的時候眼鏡會反光'],
+[3,'銀魂位面','🍓','萬事屋的草莓牛奶好好喝'],
+[3,'間諜家家酒位面','🕵️','一家人各有秘密，好有趣'],
+[3,'烏龍派出所位面','👮','派出所的警察好忙'],
+[3,'輝夜姬想讓人告白位面','💘','學生會的戀愛頭腦戰好激烈'],
+[3,'孤獨搖滾位面','🎸','吉他聲從箱子裡傳出來'],
+[3,'輕音部位面','🎵','放學後的茶點時間好幸福'],
+[3,'蠟筆小新位面','🖍️','小新的屁股舞好好笑'],
+[3,'櫻桃小丸子位面','🍒','小丸子的日常好溫馨'],
+[4,'廢土世界','🏜️','廢土的風沙好大，綠洲好珍貴'],
+[4,'末日世界','🌋','末日的天空是紅色的'],
+[4,'修仙世界','🏔️','靈山雲霧繚繞，仙鶴飛過'],
+[4,'修仙世界玄天城','🏯','玄天城的市集賣好多丹藥'],
+[4,'神界','🌟','神界的光好耀眼'],
+[4,'仙界','☁️','仙界的雲朵軟綿綿'],
+[4,'古代王朝','👑','皇宮好大，我迷路了'],
+[4,'戰國歷史','🐎','戰國的戰馬跑得好快'],
+[4,'夏商周歷史','🏺','青銅器上的花紋好古老'],
+[4,'秦漢歷史','🐴','兵馬俑排得整整齊齊'],
+[4,'隋唐歷史','🏮','長安城的夜市好熱鬧'],
+[4,'宋元歷史','🧭','羅盤指著遠方'],
+[4,'明清歷史','🐲','紫禁城的屋頂好多神獸'],
+[4,'民國時期','🎩','老上海的街道好有味道'],
+[4,'現代世界','🌆','現代都市的燈火好亮'],
+[4,'未來世界','🚀','未來城市的車子在天上飛'],
+[4,'原創奇幻世界','🧙‍♂️','原創世界的魔法還在成長'],
+[4,'原創科技世界','💻','原創科技世界的機器好新奇'],
+[4,'原創修仙世界','🌿','原創修仙世界的靈氣好清新'],
+[4,'原創神話世界','🌈','原創神話還在被書寫'],
+[5,'灌籃高手位面','🏀','籃球場上的歡呼好大聲'],
+[5,'足球小將翼位面','⚽','足球飛得好遠好遠'],
+[5,'網球王子位面','🎾','網球的旋轉好厲害'],
+[5,'排球少年位面','🏐','排球扣殺好有氣勢'],
+[5,'黑子的籃球位面','👻','傳球快到看不見人'],
+[5,'飆速宅男位面','🚴','自行車爬坡好熱血'],
+[5,'鑽石王牌位面','⚾','投手的球好快'],
+[5,'藍色監獄位面','🔵','前鋒們的眼神好銳利'],
+[5,'棋靈王位面','⚫','圍棋棋盤像宇宙一樣大'],
+[5,'賽馬娘位面','🐎','賽馬娘跑得比風還快'],
+[5,'閃電十一人位面','⚡','足球必殺技好閃亮'],
+[6,'其他動漫位面','📺','還沒收錄的動漫世界好多'],
+[6,'電影位面','🎬','電影世界裡的場景好壯觀'],
+[6,'小說位面','📚','小說裡的世界一頁一頁翻'],
+[6,'遊戲位面','🎮','遊戲世界裡我拿到新手裝備'],
+[6,'神話傳說位面','🏛️','神話傳說裡的神明好威嚴'],
+[6,'歷史架空位面','🗺️','架空歷史的走向好不一樣'],
+[6,'平行世界','🪞','平行世界的我好像也在旅行'],
+[6,'異次元世界','🌀','異次元的門後面好神秘'],
+[6,'多元宇宙','🌌','多元宇宙的星星數不清'],
+[6,'其他原創世界','🌱','原創世界正在萌芽']];
+  const FROG_SOUV_SUFFIX=['紀念徽章','魔法紀念品','科技紀念品','日常紀念品','世界紀念品','冠軍紀念品','諸天紀念品'];
+  FROG_PLANES.forEach(([ci,name,ico,flavor],i)=>{ const pool=FROG_CAT_MATS[ci], off=i%2;
+    FROG_WORLDS.push({id:'plane'+i,ico,name,cat:FROG_CATS[ci],
+      mins:Math.min(15,2+((i+12)%13)+(ci===4?3:0)),
+      unlockTrips:Math.min(60,Math.floor((i+12)*0.6)), unlockLv:Math.min(80,1+Math.floor((i+12)*0.8)),
+      mats:[pool[off][0],pool[2+off][0],pool[4+off][0]],
+      souvenir:ico+' '+name.replace(/位面$/,'')+FROG_SOUV_SUFFIX[ci],
+      desc:FROG_CATS[ci]+'・打手群位面資料庫',card:flavor+'。'}); });
+  FROG_WORLDS.slice(0,12).forEach(w=>{ if(!w.cat)w.cat=w.desc.split('・')[0]; });
+
   const frogWorld=id=>FROG_WORLDS.find(w=>w.id===id)||FROG_WORLDS[0];
   const FROG_FOODS=[
     {id:'none',ico:'🍃',name:'不帶便當',cost:0,desc:'基本帶回3件特產'},
@@ -4317,7 +4436,7 @@
     [...(profile.bag||[]),...(profile.stash||[])].forEach(x=>{ if(x&&x.kind==='mat'&&!profile.matCodex[x.matId])profile.matCodex[x.matId]={seen:x.count||1}; });
     return f; }
   // ---- 📦 收藏盒 / 收藏圖鑑（Zhang 2026-12-30：上限提高＋收藏效果圖鑑加成）----
-  const COLLECT_BOX=[{lv:1,cap:60,gold:0,mats:0},{lv:2,cap:120,gold:5000,mats:5},{lv:3,cap:200,gold:15000,mats:10},{lv:4,cap:320,gold:40000,mats:20},{lv:5,cap:500,gold:100000,mats:35}];
+  const COLLECT_BOX=[{lv:1,cap:100,gold:0,mats:0},{lv:2,cap:200,gold:8000,mats:8},{lv:3,cap:350,gold:25000,mats:18},{lv:4,cap:550,gold:60000,mats:30},{lv:5,cap:800,gold:150000,mats:50}]; // 108位面收藏擴充：紀念品324+明信片108
   const collectCap=()=>COLLECT_BOX[frogEnsure().boxLv-1].cap;
   const collectUsed=()=>{ const f=frogEnsure(); return f.souvenirs.length+f.postcards.length; };
   const SOUVENIR_VARIANTS=[{suffix:'',label:'普通',color:'#a9e34b'},{suffix:'・閃亮版',label:'閃亮',color:'#4dabf7'},{suffix:'・傳說版',label:'傳說',color:'#ffd43b'}];
@@ -4329,7 +4448,7 @@
       mf:Math.min(9,Math.floor(souv/4)), goldFind:Math.min(6,Math.floor(matDex/6)),
       xpGain:Math.min(4,Math.floor(cardWorlds/3)), dmgPct:Math.min(2,Math.floor(gemDex/10)*0.2),
       frogRare:Math.min(10,Math.floor(souv/6)*2), travelCut:Math.min(10,cardWorlds)}; }
-  function upgradeCollectBox(){ const f=frogEnsure(); if(f.boxLv>=5)return toast('📦 收藏盒已滿級（上限500）','#ffd43b');
+  function upgradeCollectBox(){ const f=frogEnsure(); if(f.boxLv>=5)return toast(`📦 收藏盒已滿級（上限${collectCap()}）`,'#ffd43b');
     const nx=COLLECT_BOX[f.boxLv];
     if(profile.gold<nx.gold)return toast(`金幣不足（收藏盒升Lv.${nx.lv}需${nx.gold}金）`,'#ff8787');
     if(matTotal()<nx.mats)return toast(`特產材料不足（需${nx.mats}件，持有${matTotal()}件）`,'#ff8787');
@@ -4484,8 +4603,13 @@
         <div style="color:var(--dim);font-size:11px;">關掉遊戲青蛙也會自己回來，下次登入迎接牠領特產（不是離線掛機打怪）。</div></div>`;
     }
     if(f.state!=='travel'){
-      html+=`<div style="font-weight:900;color:#b2f2bb;margin-top:8px;">🗺️ 選打手群位面目的地（諸天萬界打手群位面資料庫・越遠特產越好，旅行越久）</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:6px;margin:6px 0;">`
-        +FROG_WORLDS.map(w=>{ const un=frogUnlocked(w),sel=f.prepDest===w.id;
+      const prepCat=f.prepCat||'all';
+      html+=`<div style="font-weight:900;color:#b2f2bb;margin-top:8px;">🗺️ 選打手群位面目的地（七大分類全收 ${FROG_WORLDS.length} 位面・越遠特產越好，旅行越久）</div>`
+        +`<div style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0;">`
+        +[['all','全部 '+FROG_WORLDS.length],...FROG_CATS.map(c=>[c,c.replace('位面','')+' '+FROG_WORLDS.filter(w=>w.cat===c).length])]
+          .map(([c,label])=>`<button type="button" class="btn-dark" data-fcat="${c}" style="font-size:11px;padding:5px 8px;${prepCat===c?'border-color:#69db7c;color:#b2f2bb;font-weight:900;':''}">${label}</button>`).join('')
+        +`</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:6px;margin:6px 0;">`
+        +FROG_WORLDS.filter(w=>prepCat==='all'||w.cat===prepCat).map(w=>{ const un=frogUnlocked(w),sel=f.prepDest===w.id;
           return `<button type="button" class="btn-dark" data-fdest="${w.id}" style="text-align:left;padding:8px;${sel?'border-color:#69db7c;color:#b2f2bb;font-weight:900;':''}${un?'':'opacity:.5'}">${w.ico} ${w.name} ${un?(f.trips===0?'・首趟45秒':'・'+w.mins+'分鐘'):'🔒'}<br><span style="font-size:10px;color:var(--dim)">${un?w.desc+'・特產：'+w.mats.map(id=>matDef(id).ico+matDef(id).name).join('、'):`需旅行${w.unlockTrips}趟・Lv.${w.unlockLv}`}</span></button>`;}).join('')
         +`</div><div style="font-weight:900;color:#b2f2bb;">🍙 準備便當與護身符（出發才扣）</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;">`
         +FROG_FOODS.map(fd=>`<button type="button" class="btn-dark" data-ffood="${fd.id}" style="${f.prepFood===fd.id?'border-color:#69db7c;color:#b2f2bb;font-weight:900;':''}">${fd.ico} ${fd.name}<br><span style="font-size:10px;color:var(--dim)">${fd.desc}</span></button>`).join('')
@@ -4506,7 +4630,7 @@
         <div>🧺 特產圖鑑 ${fx.matDex}/${FROG_MATS.length} ${bar(fx.matDex,FROG_MATS.length)} 金幣尋獲 <b style="color:#69db7c">+${fx.goldFind}%</b>（每6種+1%，封頂+6%）</div>
         <div>📮 明信片圖鑑 ${fx.cardWorlds}/${FROG_WORLDS.length} 位面 ${bar(fx.cardWorlds,FROG_WORLDS.length)} 經驗 <b style="color:#69db7c">+${fx.xpGain}%</b>（每3位面+1%，封頂+4%）・旅行時間 -${fx.travelCut}%</div>
         <div>💎 寶石圖鑑 ${fx.gemDex}/${GEM_TYPE_LIST.length} ${bar(fx.gemDex,GEM_TYPE_LIST.length)} 傷害 <b style="color:#69db7c">+${fx.dmgPct.toFixed(1)}%</b>（每10種+0.2%，封頂+2%）</div>
-        <details style="margin-top:6px;"><summary style="cursor:pointer;color:#b2f2bb;font-weight:900;">🎁 紀念品圖鑑（12位面×普通/閃亮/傳說）</summary>
+        <details style="margin-top:6px;"><summary style="cursor:pointer;color:#b2f2bb;font-weight:900;">🎁 紀念品圖鑑（${FROG_WORLDS.length}位面×普通/閃亮/傳說）</summary>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:5px;margin-top:6px;">
           ${FROG_WORLDS.map(w=>SOUVENIR_VARIANTS.map(v=>{ const nm=w.souvenir+v.suffix,have=f.souvenirs.includes(nm);
             return `<div style="border:1px solid ${have?v.color:'#3a332a'};border-radius:7px;padding:6px;${have?'':'opacity:.45'}">${have?nm:'？？？'}<br><span style="font-size:10px;color:${v.color}">${w.ico}${w.name}・${v.label}版</span></div>`;}).join('')).join('')}
@@ -4523,6 +4647,7 @@
     document.getElementById('frogBody').innerHTML=html;
     m.classList.remove('hidden');
     const claim=m.querySelector('#frogClaim'); if(claim)claim.onclick=()=>{ frogClaim(); openFrogPanel(); };
+    m.querySelectorAll('[data-fcat]').forEach(b=>b.onclick=()=>{ f.prepCat=b.dataset.fcat; saveNow(); openFrogPanel(); });
     m.querySelectorAll('[data-fdest]').forEach(b=>b.onclick=()=>{ const w=frogWorld(b.dataset.fdest);
       if(!frogUnlocked(w))return toast(`🔒 【${w.name}】需旅行${w.unlockTrips}趟・Lv.${w.unlockLv}`,'#ff8787');
       f.prepDest=w.id; saveNow(); openFrogPanel(); });
@@ -4583,7 +4708,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-frogplanes-1';
+  const GAME_VERSION='2026.12.30-frogplanes-2';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
