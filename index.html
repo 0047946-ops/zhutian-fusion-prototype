@@ -1160,14 +1160,14 @@
     minion:   { label:'小怪', hp:1.0,  dmg:1.0,  xp:1.0,  sz:100, col:'#d8d8d8' },
     brute:    { label:'大怪', hp:2.2,  dmg:1.35, xp:1.6,  sz:124, col:'#ffaa5c' },
     mage:     { label:'增益法師', hp:1.4, dmg:1.1, xp:1.6, sz:112, col:'#c97aff' },
-    elite:    { label:'精英王', hp:4.2, dmg:1.6, xp:3.0, sz:136, col:'#ffe25c' },
-    miniBoss: { label:'小王', hp:8.0,  dmg:1.9,  xp:5.0,  sz:162, col:'#ff8844' },
-    zoneBoss: { label:'區王', hp:15.0, dmg:2.3,  xp:8.0, sz:196, col:'#ff4d4d' },
-    majorBoss:{ label:'大王', hp:24.0, dmg:2.7,  xp:12.0, sz:224, col:'#ff2ec4' },
-    dayBoss:  { label:'日王', hp:20.0, dmg:2.5,  xp:10.0, sz:210, col:'#ffd042' },
-    weekBoss: { label:'週王', hp:28.0, dmg:2.8,  xp:14.0, sz:228, col:'#ffa94d' },
-    monthBoss:{ label:'月王', hp:38.0, dmg:3.1,  xp:20.0, sz:248, col:'#b197fc' },
-    yearBoss: { label:'年王', hp:55.0, dmg:3.5,  xp:32.0, sz:272, col:'#ff2ec4' }
+    elite:    { label:'精英王', hp:6.0, dmg:1.9, xp:3.0, sz:136, col:'#ffe25c' },
+    miniBoss: { label:'小王', hp:14.0,  dmg:2.6,  xp:5.0,  sz:162, col:'#ff8844' },
+    zoneBoss: { label:'區王', hp:34.0, dmg:3.9,  xp:8.0, sz:196, col:'#ff4d4d' },
+    majorBoss:{ label:'大王', hp:52.0, dmg:4.6,  xp:12.0, sz:224, col:'#ff2ec4' },
+    dayBoss:  { label:'日王', hp:32.0, dmg:3.6,  xp:10.0, sz:210, col:'#ffd042' },
+    weekBoss: { label:'週王', hp:42.0, dmg:4.0,  xp:14.0, sz:228, col:'#ffa94d' },
+    monthBoss:{ label:'月王', hp:56.0, dmg:4.5,  xp:20.0, sz:248, col:'#b197fc' },
+    yearBoss: { label:'年王', hp:80.0, dmg:5.2,  xp:32.0, sz:272, col:'#ff2ec4' }
   };
   const BOSS_RANKS=['elite','miniBoss','zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'];
   const LADDER_RANKS=['dayBoss','weekBoss','monthBoss','yearBoss'];
@@ -1459,10 +1459,13 @@
     const baseHp = (220 + mapMidLv * 24) * d.hpM;
     const baseDmg = (18 + mapMidLv * 2.2) * d.dmgM;
     const baseXp = LADDER_RANKS.includes(rank) ? causalBasePct(rank,profile.level||1) : regularXpPct(rank,profile.level||1,mapMidLv);
+    // 王階等級縮放（Zhang 2026-12-29 抓包13級攻400打區王太容易：舊區王Lv15血9577約7秒死、打人125約5%血）
+    // 精英以上非因果王血傷隨怪等級成長，後期王不被玩家攻速(0.34秒一擊)DPS碾過；因果王已有階梯倍率不疊
+    const bossLvScale = (BOSS_RANKS.includes(rank) && !LADDER_RANKS.includes(rank)) ? { hp:1+mapMidLv*0.028, dmg:1+mapMidLv*0.014 } : { hp:1, dmg:1 };
     return {
       factor: el.hpF, dmgFactor: el.dmgF, ratio: el.ratio,
-      hp: Math.round(baseHp * r.hp * el.hpF),
-      dmg: Math.round(baseDmg * r.dmg * el.dmgF),
+      hp: Math.round(baseHp * r.hp * el.hpF * bossLvScale.hp),
+      dmg: Math.round(baseDmg * r.dmg * el.dmgF * bossLvScale.dmg),
       xp: Math.round(baseXp*1000)/1000
     };
   }
@@ -1740,7 +1743,7 @@
       rank, name: nm, buffName: m.m.mageBuff, x: Math.max(BOUNDS.x1, Math.min(BOUNDS.x2, x)), y: Math.max(BOUNDS.y1, Math.min(BOUNDS.y2, y)),
       hp: Math.round(sc.hp*ls), maxHp: Math.round(sc.hp*ls), dmg: Math.round(sc.dmg*ls), xp: sc.xp, monLv, causalYang:LADDER_RANKS.includes(rank)?causalState().pools[rank].yang:0, causalYin:LADDER_RANKS.includes(rank)?causalState().pools[rank].yin:0, causalStr:ls, causalXpMult:LADDER_RANKS.includes(rank)?causalXpMult(causalState().pools[rank]):1,
       physDef, magicDef, elemResist, element, dmgType, elasticF: sc.factor,
-      buffs:{atk:0,def:0,spd:0,shield:0,regen:0}, buffKind:'', debuffCd: 4+Math.random()*3, selfBuffCd: 6+Math.random()*4,
+      buffs:{atk:0,def:0,spd:0,shield:0,regen:0}, buffKind:'', debuffCd: 4+Math.random()*3, selfBuffCd: 6+Math.random()*4, skillCd: 2.5+Math.random()*2, chargeT:0, slamT:0, enraged:false, summoned:false,
       adaptEl: dominantElement(), adaptLv: adaptLevel(dominantElement()), spd: rank==='brute'?58:rank==='mage'?60:72,
       r: cfg.sz * 0.28, sz: cfg.sz, col: cfg.col, atkCd: 0.8, buffCd: 3.5, buffTimer: 0, flash: 0, phase: Math.random()*6, right: false
     });
@@ -2112,8 +2115,32 @@
           e._debuffIdx=((e._debuffIdx||0)+1)%MON_DEBUFFS.length;
           applyPlayerDebuff(MON_DEBUFFS[e._debuffIdx].id,e); } }
       const dx = player.x-e.x, dy = player.y-e.y, d = Math.sqrt(dx*dx+dy*dy)||1; // 手動 sqrt 比 hypot 快（座標量級普通） e.right = dx>=0;
-      const effSpd = e.spd * ((e.buffs&&e.buffs.spd>0) ? 1.30 : e.buffTimer>0 ? 1.12 : 1.0);
-      if (d > e.r + 32) { e.x += (dx/d)*effSpd*dt; e.y += (dy/d)*effSpd*0.85*dt; e.phase += dt*7; }
+      const effSpd = e.spd * ((e.buffs&&e.buffs.spd>0) ? 1.30 : e.buffTimer>0 ? 1.12 : 1.0) * (e.enraged?1.25:1);
+      // 分階怪物AI技能（Zhang 2026-12-29 問怪物到底有沒有實裝）
+      e.skillCd=Math.max(0,(e.skillCd||0)-dt);
+      if(BOSS_RANKS.includes(e.rank)&&!e.enraged&&e.hp<e.maxHp*0.30){ e.enraged=true; e.dmg=Math.round(e.dmg*1.30);
+        addText({x:e.x,y:e.y-e.sz-30,vy:-34,txt:'🔥 狂暴！攻擊+30% 速度+25%',col:'#ff6b6b',sz:14,life:1.1,max:1.1}); Snd.buff(); }
+      if(['zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(e.rank)&&!e.summoned&&e.hp<e.maxHp*0.50){ e.summoned=true;
+        for(let k=0;k<3;k++)spawnEnemy(k===0?'mage':'minion',e.x+(k-1)*130,e.y+90);
+        addText({x:e.x,y:e.y-e.sz-30,vy:-34,txt:'👹 召喚援軍！',col:'#ff8844',sz:14,life:1.1,max:1.1}); }
+      if(e.slamT>0){ e.slamT-=dt; if(e.slamT<=0&&d<200&&player.inv<=0){ let inc=Math.round(e.dmg*1.6*(1-s.dmgRed));
+          if(player.sh>0){const ab=Math.min(player.sh,inc);player.sh-=ab;inc-=ab;}
+          if(inc>0){player.hp=Math.max(0,player.hp-inc);player.recentDmg=(player.recentDmg||0)+inc;player.lastHitDmg=inc;if(player.hp>0)smartHealTick(s);
+            addText({x:player.x,y:player.y-84,vy:-45,txt:`💥震地 -${inc}`,col:'#ff6b6b',sz:15,life:.8,max:.8});
+            if(player.hp<=0){state='dead';document.getElementById('deadModal').classList.remove('hidden');return;}} } }
+      else if(BOSS_RANKS.includes(e.rank)&&e.skillCd<=0&&d<250){ e.skillCd=7; e.slamT=0.8;
+        addText({x:e.x,y:e.y-e.sz-30,vy:-30,txt:'⚠️ 震地預警！快閃開',col:'#ffd042',sz:13,life:.85,max:.85}); }
+      if(e.rank==='mage'&&e.skillCd<=0&&d<470&&d>120){ e.skillCd=3.2; let inc=Math.round(e.dmg*0.85*(1-s.magicDef)*(1-s.resist/100)*(1-s.dmgRed));
+          if(player.sh>0){const ab=Math.min(player.sh,inc);player.sh-=ab;inc-=ab;}
+          if(inc>0&&player.inv<=0){player.hp=Math.max(0,player.hp-inc);player.recentDmg=(player.recentDmg||0)+inc;player.lastHitDmg=inc;if(player.hp>0)smartHealTick(s);
+            addText({x:player.x,y:player.y-84,vy:-45,txt:`🔮魔法彈 -${inc}`,col:'#d896ff',sz:13,life:.75,max:.75});
+            if(player.hp<=0){state='dead';document.getElementById('deadModal').classList.remove('hidden');return;}} }
+      if(e.rank==='brute'&&e.skillCd<=0&&d>170&&d<400){ e.skillCd=5; e.chargeT=0.38;
+        addText({x:e.x,y:e.y-e.sz-20,vy:-30,txt:'💨 衝鋒！',col:'#ffaa5c',sz:12,life:.7,max:.7}); }
+      if(e.chargeT>0){ e.chargeT-=dt; e.x+=(dx/d)*effSpd*4.2*dt; e.y+=(dy/d)*effSpd*3.6*dt; e.phase+=dt*14; }
+      else if(e.rank==='mage'&&d<215){ e.x-=(dx/d)*effSpd*dt; e.y-=(dy/d)*effSpd*0.85*dt; e.phase+=dt*7; } // 法師保持距離
+      else if(e.rank==='mage'&&d<=330){ /* 法師站定施法，不貼臉 */ }
+      else if (d > e.r + 32) { e.x += (dx/d)*effSpd*dt; e.y += (dy/d)*effSpd*0.85*dt; e.phase += dt*7; }
       else if (e.atkCd<=0 && player.inv<=0) {
         e.atkCd = 1.15;
         if(Math.random()<s.evade){gainBehavior('agi',2.5);addText({x:player.x,y:player.y-74,vy:-45,txt:'閃避',col:'#9ce3ff',sz:13,life:.6,max:.6});e.atkCd=1.15;continue;} const _defDown=debuffOn('defDown')?0.12:0, _resDown=debuffOn('resDown')?18:0;
@@ -3484,7 +3511,7 @@
   // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
   // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
   // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
-  const GAME_VERSION='2026.12.29-xp-softcap-1';
+  const GAME_VERSION='2026.12.29-monster-ai-1';
   SYS.version=GAME_VERSION;
   function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
   function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
