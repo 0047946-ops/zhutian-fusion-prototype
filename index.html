@@ -1252,7 +1252,7 @@
   function makeGem(catId,tier=1,count=1,typeId=null,colorId=null){ const c=gemCat(catId); const t=gemType(catId,typeId); const col=GEM_COLORS.some(x=>x.id===colorId)?colorId:(catId==='core'?'orange':'white'); return {kind:'gem',id:nextId++,gemCat:c.id,gemType:t.id,name:t.name,tier:Math.max(1,Math.min(5,tier)),count,gemColor:col,rarity:col}; }
   function gemKey(it){ if(it&&it.kind==='gem')normalizeGemColor(it); return it&&it.kind==='gem' ? `${it.gemCat}:${it.gemType||gemType(it.gemCat)?.id}:${it.tier}:${it.gemColor}` : null; }
   function normalizeStacks(list){ const out=[],seen={}; const OLD_ABILITY={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi'}; const OLD_FUNCTION={fPickup:'fMove',fAutoPickup:'fEvade'}; const convGem=g=>{ if(g.gemCat==='ability'&&OLD_ABILITY[g.gemType])g.gemType=OLD_ABILITY[g.gemType]; if(g.gemCat==='function'&&OLD_FUNCTION[g.gemType])g.gemType=OLD_FUNCTION[g.gemType]; }; (list||[]).forEach(it=>{ if(!it)return; (it.socketed||[]).forEach(convGem); if(it.kind==='gem'){ convGem(it); const t=gemType(it.gemCat,it.gemType); it.gemType=t.id; it.name=t.name; it.count=Math.max(1,it.count||1); it.tier=Math.max(1,Math.min(5,it.tier||1)); normalizeGemColor(it); const k=gemKey(it); if(seen[k])seen[k].count+=it.count; else{seen[k]=it;out.push(it);} } else if(it.kind==='mat'){ it.count=Math.max(1,it.count||1); const k='mat:'+it.matId; if(seen[k])seen[k].count+=it.count; else{seen[k]=it;out.push(it);} } else out.push(it); }); return out; }
-  function addToBag(it){ ensureProfile(); if(it.kind==='mat'){ const ex=profile.bag.find(x=>x.kind==='mat'&&x.matId===it.matId); if(ex){ex.count=(ex.count||1)+(it.count||1);return true;} } if(it.kind==='gem'){ normalizeGemColor(it); recordCodex(it.gemCat,it.gemType,it.tier,it.count||1,it.gemColor); const ex=profile.bag.find(x=>gemKey(x)===gemKey(it)); if(ex){ex.count+=it.count||1;return true;} } if(profile.bag.length>=BAG_CAP)return false; profile.bag.push(it); return true; }
+  function addToBag(it){ ensureProfile(); if(it.kind==='mat'){ profile.matCodex=profile.matCodex||{}; const _me=profile.matCodex[it.matId]||(profile.matCodex[it.matId]={seen:0}); _me.seen+=(it.count||1); const ex=profile.bag.find(x=>x.kind==='mat'&&x.matId===it.matId); if(ex){ex.count=(ex.count||1)+(it.count||1);return true;} } if(it.kind==='gem'){ normalizeGemColor(it); recordCodex(it.gemCat,it.gemType,it.tier,it.count||1,it.gemColor); const ex=profile.bag.find(x=>gemKey(x)===gemKey(it)); if(ex){ex.count+=it.count||1;return true;} } if(profile.bag.length>=BAG_CAP)return false; profile.bag.push(it); return true; }
   function consumeGem(catId,tier,count=1,typeId=null,colorId=null){ const i=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemCat===catId&&x.tier===tier&&(!typeId||x.gemType===typeId)&&(!colorId||normalizeGemColor(x).gemColor===colorId)&&(x.count||1)>=count); if(i<0)return false; profile.bag[i].count-=count; if(profile.bag[i].count<=0)profile.bag.splice(i,1); return true; }
   function gemCount(catId,tier,typeId=null,colorId=null){ return profile.bag.filter(x=>x.kind==='gem'&&x.gemCat===catId&&(tier===undefined||x.tier===tier)&&(!typeId||x.gemType===typeId)&&(!colorId||normalizeGemColor(x).gemColor===colorId)).reduce((a,x)=>a+(x.count||1),0); }
   function gainGemProf(catId,amt=1,typeId=null){ ensureProfile(); const mem=Object.values(profile.equipped||{}).flatMap(it=>it?.socketed||[]).filter(g=>g.gemType==='memSkill').reduce((a,g)=>a+g.tier*.12,0); amt=Math.max(1,Math.round(amt*(1+mem)));
@@ -1656,7 +1656,14 @@
       else if(g.gemColor==='orange'){execute+=.012*g.tier;leech+=.35*g.tier;dmgRed+=.006*g.tier;}
       else if(g.gemColor==='gold'){dmgMult+=.012*g.tier;chainChance+=.025*g.tier;execute+=.015*g.tier;regen+=.8*g.tier;mf+=2*g.tier;}
     });
-    mf+=Math.min(6,Math.floor(((profile.sys?.frog?.souvenirs)||[]).length/2)); // 🐸 青蛙紀念品收藏：每2件掉寶率+1，封頂+6
+    { // 📦 收藏圖鑑加成（封頂遞減，不破掉落閘門）：紀念品→掉寶率、特產圖鑑→金幣、明信片→經驗、寶石圖鑑→傷害
+      const _fr=profile.sys?.frog||{}, _souv=((_fr.souvenirs)||[]).length;
+      const _matDex=Object.keys(profile.matCodex||{}).length;
+      const _cardWorlds=new Set(((_fr.postcards)||[]).map(c=>c.world)).size;
+      const _gemDex=Object.values(profile.gemCodex||{}).filter(e=>e&&(e.seen>0||e.maxTier>0)).length;
+      mf+=Math.min(9,Math.floor(_souv/4)); goldFind+=Math.min(6,Math.floor(_matDex/6));
+      xpGain+=Math.min(4,Math.floor(_cardWorlds/3)); dmgMult+=Math.min(0.02,Math.floor(_gemDex/10)*0.002);
+    }
     mf=Math.min(120,mf);goldFind=Math.min(80,goldFind);xpGain=Math.min(50,xpGain);pickup=Math.min(180,pickup);potion=Math.min(100,potion);cdr=Math.min(.35,cdr);evade=Math.min(.35,evade);resist=Math.min(resistCap,resist);
     if (profile.classId === 'knight') {
       if (profile.stance === '2h') dmgMult += 0.22; else { shield += 600; dmgRed = 0.30; atkSpd += 0.18; }
@@ -3187,7 +3194,7 @@
     let invBox=document.getElementById('gemInvBox'); if(!invBox){invBox=document.createElement('div');invBox.id='gemInvBox';invBox.style.cssText='color:#f5ead2;flex:none;margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto;';gb.before(invBox);}
     ensureProfile();
     const discovered=GEM_TYPE_LIST.filter(t=>profile.gemCodex?.[t.cat+':'+t.id]?.seen>0||profile.gemCodex?.[t.cat+':'+t.id]?.maxTier>0).length;
-    invBox.innerHTML=`<b>寶石圖鑑 ${discovered}/${GEM_TYPE_LIST.length} 種・12類掉落表・熟練</b><div style="font-size:10.5px;color:#ffe394;">🌈 寶石七色：白胚子→綠共鳴→藍專精→黃工藝→紫技能改造→橘傳說→金神話。🔷 同種類同階同色 ×3 合成升色（金色再合升T階，最高T5金）；🎲 自定義合成：任意3顆隨機搭配隨機出貨（合成商人，保底不低於材料平均、10次保底紫以上）；普通最高紫、困難以上橘、金永不直掉，掉寶率不破閘門。${synthReadyStacks().length?`目前 ${synthReadyStacks().length} 組可合成。`:''}</div><div style="font-size:10px;color:var(--dim)">屬性16（含6雙融合）・技能16（四職業各4）・輔助16・附魔10（結界6+荊棘/護盾/擊殺回血/回魔）・能力7（含全能力）・抗性11（9抗+全抗+上限）・功能13封頂・召喚6・光環7不疊・記憶4・灌注3・打洞3。權重先抽類別再抽種類；灌注核心地獄以上區王、打洞器困難以上精英。</div>`
+    invBox.innerHTML=`<b>寶石圖鑑 ${discovered}/${GEM_TYPE_LIST.length} 種・12類掉落表・熟練</b><div style="font-size:10.5px;color:#b2f2bb;">📦 收藏圖鑑加成：寶石圖鑑每發現10種傷害+0.2%（目前+${Math.min(2,Math.floor(discovered/10)*0.2).toFixed(1)}%，封頂+2%）・紀念品每4件掉寶率+1封頂+9・特產圖鑑每6種金幣+1%封頂+6%・明信片每3世界經驗+1%封頂+4%（青蛙小屋收藏盒查看）</div><div style="font-size:10.5px;color:#ffe394;">🌈 寶石七色：白胚子→綠共鳴→藍專精→黃工藝→紫技能改造→橘傳說→金神話。🔷 同種類同階同色 ×3 合成升色（金色再合升T階，最高T5金）；🎲 自定義合成：任意3顆隨機搭配隨機出貨（合成商人，保底不低於材料平均、10次保底紫以上）；普通最高紫、困難以上橘、金永不直掉，掉寶率不破閘門。${synthReadyStacks().length?`目前 ${synthReadyStacks().length} 組可合成。`:''}</div><div style="font-size:10px;color:var(--dim)">屬性16（含6雙融合）・技能16（四職業各4）・輔助16・附魔10（結界6+荊棘/護盾/擊殺回血/回魔）・能力7（含全能力）・抗性11（9抗+全抗+上限）・功能13封頂・召喚6・光環7不疊・記憶4・灌注3・打洞3。權重先抽類別再抽種類；灌注核心地獄以上區王、打洞器困難以上精英。</div>`
       +GEM_CATS.map(c=>{const types=GEM_TYPES[c.id];const found=types.filter(t=>profile.gemCodex?.[c.id+':'+t.id]?.maxTier>0).length;const stacks=profile.bag.filter(x=>x.kind==='gem'&&x.gemCat===c.id);const total=stacks.reduce((a,x)=>a+x.count,0);const prof=profile.gemProf[c.id]||{lv:1,xp:0};
       return `<div class="gem-row"><div><span style="color:${c.color};font-weight:900">${c.ico} ${c.name}</span> <span style="color:var(--dim)">圖鑑${found}/${types.length}・類權重${c.w}・持有${total}・熟練Lv.${prof.lv}</span><div style="font-size:9.5px;color:var(--dim)">${types.map(t=>{const e=profile.gemCodex?.[c.id+':'+t.id];const tp=profile.gemProfType?.[c.id+':'+t.id];return e?.maxTier?`${t.name}★T${e.maxTier}${tp?'熟'+tp.lv:''}`:`？${t.name}`;}).join('｜')}</div>${stacks.length?`<div style="font-size:9.5px;color:#ffe394">背包：${stacks.map(x=>gemColorLabel(x)+x.name+' T'+x.tier+'×'+x.count).join('、')}</div>`:''}</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end">${stacks.map(x=>{normalizeGemColor(x);const ok=x.count>=3&&!(x.gemColor==='gold'&&x.tier>=5);return `<button type="button" class="btn-dark" data-synth="${c.id}:${x.tier}:${x.gemType}:${x.gemColor}" style="${ok?'border-color:'+gemColorOf(x).color+';color:'+gemColorOf(x).color+';font-weight:900;':'opacity:.5'}">🔷${gemColorOf(x).name}T${x.tier}升色(${x.count}/3)</button><button type="button" class="btn-dark" data-sock="${c.id}:${x.tier}:${x.gemType}:${x.gemColor}">${c.id==='drill'?'選部位打洞':'選部位鑲嵌'}</button>`;}).join('')}</div></div>`;}).join('')
       +`<div style="font-size:10.5px;color:var(--dim);line-height:1.7;">12部位洞數（●已鑲 ○空孔 ·可打洞）：<br>${Object.keys(SLOTS).map(sl=>{const e=profile.equipped[sl];if(e)normalizeItemSockets(e);return e?`${SLOTS[sl].ico}${SLOTS[sl].name} <span style="color:#9ce3ff">${socketIcons(e)} ${(e.socketed||[]).length}/${e.sockets}孔</span>${(e.socketed||[]).map((g,gi)=>` <button type="button" class="btn-dark" data-unsock="${sl}:${gi}" style="font-size:9px;padding:1px 4px;" title="取下回背包">${gemColorLabel(g)}${gemType(g.gemCat,g.gemType).name}T${g.tier}✕</button>`).join('')}`:`${SLOTS[sl].ico}${SLOTS[sl].name}未裝備`;}).join('｜')}<br>光環只取最強一顆，其餘不疊加。打洞器在背包點選後選目標部位擴洞。</div>`;
@@ -4300,7 +4307,30 @@
   function frogEnsure(){ const s=sysEnsure();
     if(!s.frog||typeof s.frog!=='object')s.frog={state:'home',destId:null,departAt:0,returnAt:0,food:'none',charm:false,trips:0,intimacy:0,souvenirs:[],postcards:[],lastLoot:'',prepDest:'garden',prepFood:'none',prepCharm:false,notified:false};
     const f=s.frog; f.souvenirs=f.souvenirs||[]; f.postcards=f.postcards||[]; f.trips=f.trips||0; f.intimacy=f.intimacy||0;
+    f.boxLv=Math.max(1,Math.min(5,f.boxLv||1)); // 📦 收藏盒等級（上限擴充）
+    profile.matCodex=profile.matCodex||{};
+    [...(profile.bag||[]),...(profile.stash||[])].forEach(x=>{ if(x&&x.kind==='mat'&&!profile.matCodex[x.matId])profile.matCodex[x.matId]={seen:x.count||1}; });
     return f; }
+  // ---- 📦 收藏盒 / 收藏圖鑑（Zhang 2026-12-30：上限提高＋收藏效果圖鑑加成）----
+  const COLLECT_BOX=[{lv:1,cap:60,gold:0,mats:0},{lv:2,cap:120,gold:5000,mats:5},{lv:3,cap:200,gold:15000,mats:10},{lv:4,cap:320,gold:40000,mats:20},{lv:5,cap:500,gold:100000,mats:35}];
+  const collectCap=()=>COLLECT_BOX[frogEnsure().boxLv-1].cap;
+  const collectUsed=()=>{ const f=frogEnsure(); return f.souvenirs.length+f.postcards.length; };
+  const SOUVENIR_VARIANTS=[{suffix:'',label:'普通',color:'#a9e34b'},{suffix:'・閃亮版',label:'閃亮',color:'#4dabf7'},{suffix:'・傳說版',label:'傳說',color:'#ffd43b'}];
+  function collectionFx(){ const f=frogEnsure();
+    const souv=f.souvenirs.length, matDex=Object.keys(profile.matCodex||{}).length;
+    const cardWorlds=new Set(f.postcards.map(c=>c.world)).size;
+    const gemDex=GEM_TYPE_LIST.filter(t=>profile.gemCodex?.[t.cat+':'+t.id]?.seen>0||profile.gemCodex?.[t.cat+':'+t.id]?.maxTier>0).length;
+    return {souv,matDex,cardWorlds,gemDex,
+      mf:Math.min(9,Math.floor(souv/4)), goldFind:Math.min(6,Math.floor(matDex/6)),
+      xpGain:Math.min(4,Math.floor(cardWorlds/3)), dmgPct:Math.min(2,Math.floor(gemDex/10)*0.2),
+      frogRare:Math.min(10,Math.floor(souv/6)*2), travelCut:Math.min(10,cardWorlds)}; }
+  function upgradeCollectBox(){ const f=frogEnsure(); if(f.boxLv>=5)return toast('📦 收藏盒已滿級（上限500）','#ffd43b');
+    const nx=COLLECT_BOX[f.boxLv];
+    if(profile.gold<nx.gold)return toast(`金幣不足（收藏盒升Lv.${nx.lv}需${nx.gold}金）`,'#ff8787');
+    if(matTotal()<nx.mats)return toast(`特產材料不足（需${nx.mats}件，持有${matTotal()}件）`,'#ff8787');
+    if(nx.mats)matConsume(nx.mats); profile.gold-=nx.gold; f.boxLv=nx.lv;
+    saveNow(true); updateHud(); Snd.shield(); openFrogPanel();
+    toast(`📦 收藏盒升級 Lv.${nx.lv}，上限提高到 ${nx.cap}（紀念品＋明信片）`,'#b2f2bb'); return true; }
   function frogReturned(){ const f=frogEnsure(); return f.state==='travel'&&Date.now()>=(f.returnAt||0); }
   function frogStatusText(){ const f=frogEnsure();
     if(f.state!=='travel')return '在家休息中';
@@ -4324,7 +4354,7 @@
     if(profile.gold<food.cost)return toast(`金幣不足（便當需${food.cost}金）`,'#ff8787');
     if(f.prepCharm&&profile.souls<2)return toast('護身符需靈魂石×2','#ff8787');
     profile.gold-=food.cost; if(f.prepCharm)profile.souls-=2;
-    const mins=f.trips===0?0.75:w.mins; // 首趟近界試走45秒，先嚐甜頭
+    const mins=(f.trips===0?0.75:w.mins)*(1-collectionFx().travelCut/100); // 首趟45秒；明信片圖鑑每世界旅行-1%封頂-10%
     f.state='travel'; f.destId=w.id; f.food=food.id; f.charm=!!f.prepCharm;
     f.departAt=Date.now(); f.returnAt=Date.now()+mins*60000; f.notified=false;
     saveNow(true); updateHud(); openFrogPanel();
@@ -4332,7 +4362,7 @@
   function frogClaim(){ const f=frogEnsure(); if(!frogReturned())return null;
     const w=frogWorld(f.destId);
     const bonus=f.food==='deluxe'?2:f.food==='basic'?1:0;
-    const rolls=3+bonus, rareBoost=(f.food==='deluxe'?10:0)+(f.charm?14:0);
+    const rolls=3+bonus, rareBoost=(f.food==='deluxe'?10:0)+(f.charm?14:0)+collectionFx().frogRare; // 紀念品收藏提高稀有特產率
     const got=[];
     for(let i=0;i<rolls;i++){ const r=Math.random()*100;
       const tier=r<13+rareBoost?3:r<45+rareBoost?2:1;
@@ -4350,9 +4380,17 @@
     if(Math.random()<0.25){ const b=2+Math.floor(Math.random()*4); profile.blueDiamonds+=b; extra.push(`🔷藍鑽+${b}`); }
     if(f.charm||Math.random()<0.18){ profile.souls+=1; extra.push('💎靈魂石+1'); }
     let souvenir='';
-    if(!f.souvenirs.includes(w.souvenir)&&Math.random()<0.55){ f.souvenirs.push(w.souvenir); souvenir=`🎁 紀念品【${w.souvenir}】（收藏${f.souvenirs.length}/${FROG_WORLDS.length}，每2件掉寶率+1封頂+6）`; }
+    if(Math.random()<0.55){ const vr=Math.random()-(f.charm?0.06:0)-(f.food==='deluxe'?0.04:0);
+      const variant=vr<0.08?SOUVENIR_VARIANTS[2]:vr<0.33?SOUVENIR_VARIANTS[1]:SOUVENIR_VARIANTS[0];
+      const sName=w.souvenir+variant.suffix;
+      if(!f.souvenirs.includes(sName)&&collectUsed()<collectCap()){ f.souvenirs.push(sName);
+        souvenir=`🎁 紀念品【${sName}】（收藏${f.souvenirs.length}/${FROG_WORLDS.length*3}，每4件掉寶率+1封頂+9）`; }
+      else{ const dupGold=variant.label==='傳說'?800:variant.label==='閃亮'?300:120; profile.gold+=dupGold;
+        souvenir=`🎁 紀念品【${sName}】重複，收藏盒轉換 +${dupGold}金`; } }
     const card={world:w.name,ico:w.ico,text:w.card,at:Date.now()};
-    f.postcards.unshift(card); f.postcards=f.postcards.slice(0,12);
+    f.postcards.unshift(card);
+    const cardCap=Math.max(12,collectCap()-f.souvenirs.length); // 收藏盒上限：紀念品＋明信片
+    f.postcards=f.postcards.slice(0,cardCap);
     f.trips++; f.intimacy+=2+(f.food==='deluxe'?2:f.food==='basic'?1:0);
     f.state='home'; f.destId=null; f.food='none'; f.charm=false;
     f.lastLoot=`🐸 從【${w.ico}${w.name}】帶回：${got.join('、')}${extra.length?'・'+extra.join('、'):''}${souvenir?'・'+souvenir:''}「${w.card}」`;
@@ -4429,7 +4467,7 @@
       document.body.appendChild(m); m.querySelector('#frogClose').onclick=()=>m.classList.add('hidden'); }
     const row=(a,b)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0;background:rgba(255,255,255,.03)"><div>${a}</div><div>${b}</div></div>`;
     const intLv=1+Math.floor(Math.sqrt(f.intimacy||0));
-    let html=row(`<span style="font-size:34px">🐸</span> <b>旅行青蛙</b>・親密度 Lv.${intLv}（${f.intimacy}）・已旅行 ${f.trips} 趟<br><span style="color:var(--dim)">${frogStatusText()}・紀念品收藏 ${f.souvenirs.length}/${FROG_WORLDS.length}（每2件掉寶率+1，封頂+6）</span>`,
+    let html=row(`<span style="font-size:34px">🐸</span> <b>旅行青蛙</b>・親密度 Lv.${intLv}（${f.intimacy}）・已旅行 ${f.trips} 趟<br><span style="color:var(--dim)">${frogStatusText()}・📦收藏盒 Lv.${f.boxLv}（${collectUsed()}/${collectCap()}）・紀念品 ${f.souvenirs.length}/${FROG_WORLDS.length*3}</span>`,
       f.state==='travel'&&frogReturned()?`<button type="button" class="btn-dark" id="frogClaim" style="border-color:#69db7c;color:#b2f2bb;font-weight:900;font-size:15px;">🎁 迎接青蛙領特產</button>`:'');
     if(f.state==='travel'&&!frogReturned()){ const w=frogWorld(f.destId);
       const total=Math.max(1,f.returnAt-f.departAt), pct=Math.min(100,Math.round((Date.now()-f.departAt)/total*100));
@@ -4453,9 +4491,30 @@
     const mats=profile.bag.filter(x=>x.kind==='mat');
     html+=row(`🧺 <b>背包特產材料 ${matTotal()} 件</b><br><span style="color:var(--dim)">${mats.map(x=>{const md=matDef(x.matId);return `<span style="color:${md.color}">${md.ico}${md.name}×${x.count}</span>`;}).join('、')||'還沒有，派青蛙出發吧'}</span>`,
       `<button type="button" class="btn-dark" id="frogToSynth">🐸 去特產合成</button>`);
-    if(f.souvenirs.length)html+=`<div style="margin:6px 0;">🎁 <b>紀念品收藏</b>：${f.souvenirs.join('、')}</div>`;
-    if(f.postcards.length)html+=`<div style="font-weight:900;color:#b2f2bb;margin-top:8px;">📮 明信片相簿</div>`
-      +f.postcards.map(c=>`<div style="border:1px solid var(--border);border-radius:8px;padding:7px 10px;margin:5px 0;background:rgba(255,255,255,.03)">${c.ico} <b>${c.world}</b>「${c.text}」</div>`).join('');
+    { const fx=collectionFx(), nx=COLLECT_BOX[f.boxLv]||null;
+      const bar=(cur,max)=>`<span style="display:inline-block;width:90px;height:7px;background:#22301f;border-radius:4px;vertical-align:middle;"><span style="display:block;height:7px;width:${Math.min(100,Math.round(cur/max*100))}%;background:#69db7c;border-radius:4px;"></span></span>`;
+      html+=`<div style="border:1px solid #2f4a2f;border-radius:8px;padding:10px;margin:8px 0;background:rgba(105,219,124,.05)">
+        <div style="font-weight:900;color:#b2f2bb;">📦 收藏盒 Lv.${f.boxLv}・上限 ${collectCap()}（已用 ${collectUsed()}：紀念品${f.souvenirs.length}＋明信片${f.postcards.length}）
+        ${nx?`<button type="button" class="btn-dark" id="frogBoxUp" style="border-color:#69db7c;color:#b2f2bb;font-weight:900;">⬆️ 擴充到 ${nx.cap}（${nx.gold}金＋${nx.mats}特產材料）</button>`:'<span style="color:#ffd43b">已滿級</span>'}</div>
+        <div style="font-weight:900;color:#ffe394;margin-top:6px;">📖 收藏圖鑑加成（封頂遞減・已生效進戰鬥結算）</div>
+        <div>🎁 紀念品圖鑑 ${fx.souv}/${FROG_WORLDS.length*3} ${bar(fx.souv,FROG_WORLDS.length*3)} 掉寶率 <b style="color:#69db7c">+${fx.mf}</b>（每4件+1，封頂+9）・青蛙稀有特產率 +${fx.frogRare}%</div>
+        <div>🧺 特產圖鑑 ${fx.matDex}/${FROG_MATS.length} ${bar(fx.matDex,FROG_MATS.length)} 金幣尋獲 <b style="color:#69db7c">+${fx.goldFind}%</b>（每6種+1%，封頂+6%）</div>
+        <div>📮 明信片圖鑑 ${fx.cardWorlds}/${FROG_WORLDS.length} 世界 ${bar(fx.cardWorlds,FROG_WORLDS.length)} 經驗 <b style="color:#69db7c">+${fx.xpGain}%</b>（每3世界+1%，封頂+4%）・旅行時間 -${fx.travelCut}%</div>
+        <div>💎 寶石圖鑑 ${fx.gemDex}/${GEM_TYPE_LIST.length} ${bar(fx.gemDex,GEM_TYPE_LIST.length)} 傷害 <b style="color:#69db7c">+${fx.dmgPct.toFixed(1)}%</b>（每10種+0.2%，封頂+2%）</div>
+        <details style="margin-top:6px;"><summary style="cursor:pointer;color:#b2f2bb;font-weight:900;">🎁 紀念品圖鑑（12世界×普通/閃亮/傳說）</summary>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:5px;margin-top:6px;">
+          ${FROG_WORLDS.map(w=>SOUVENIR_VARIANTS.map(v=>{ const nm=w.souvenir+v.suffix,have=f.souvenirs.includes(nm);
+            return `<div style="border:1px solid ${have?v.color:'#3a332a'};border-radius:7px;padding:6px;${have?'':'opacity:.45'}">${have?nm:'？？？'}<br><span style="font-size:10px;color:${v.color}">${w.ico}${w.name}・${v.label}版</span></div>`;}).join('')).join('')}
+          </div></details>
+        <details style="margin-top:6px;"><summary style="cursor:pointer;color:#b2f2bb;font-weight:900;">🧺 特產圖鑑（${FROG_MATS.length}種諸天特產）</summary>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:5px;margin-top:6px;">
+          ${FROG_MATS.map(md0=>{ const md=matDef(md0.id),have=!!profile.matCodex?.[md.id];
+            return `<div style="border:1px solid ${have?md.color:'#3a332a'};border-radius:7px;padding:6px;${have?'':'opacity:.45'}">${have?md.ico+md.name:'？？？'}<br><span style="font-size:10px;color:${md.color}">${md.world}・特產${'★'.repeat(md.tier)}${have?'・見過'+profile.matCodex[md.id].seen:''}</span></div>`;}).join('')}
+          </div></details>
+      </div>`;
+    }
+    if(f.postcards.length)html+=`<div style="font-weight:900;color:#b2f2bb;margin-top:8px;">📮 明信片相簿（共${f.postcards.length}張，顯示最新24張）</div>`
+      +f.postcards.slice(0,24).map(c=>`<div style="border:1px solid var(--border);border-radius:8px;padding:7px 10px;margin:5px 0;background:rgba(255,255,255,.03)">${c.ico} <b>${c.world}</b>「${c.text}」</div>`).join('');
     document.getElementById('frogBody').innerHTML=html;
     m.classList.remove('hidden');
     const claim=m.querySelector('#frogClaim'); if(claim)claim.onclick=()=>{ frogClaim(); openFrogPanel(); };
@@ -4465,6 +4524,7 @@
     m.querySelectorAll('[data-ffood]').forEach(b=>b.onclick=()=>{ f.prepFood=b.dataset.ffood; saveNow(); openFrogPanel(); });
     const ch=m.querySelector('#frogCharm'); if(ch)ch.onclick=()=>{ f.prepCharm=!f.prepCharm; saveNow(); openFrogPanel(); };
     const dep=m.querySelector('#frogDepart'); if(dep)dep.onclick=()=>frogDepart();
+    const bu=m.querySelector('#frogBoxUp'); if(bu)bu.onclick=()=>upgradeCollectBox();
     const ts=m.querySelector('#frogToSynth'); if(ts)ts.onclick=()=>{ m.classList.add('hidden'); npcTab='cube'; openTriTab('npc'); renderTri();
       setTimeout(()=>document.getElementById('frogSynthBox')?.scrollIntoView({block:'center'}),60); };
   }
@@ -4518,7 +4578,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-frog-1';
+  const GAME_VERSION='2026.12.30-frogcollect-1';
   SYS.version=GAME_VERSION;
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -4756,6 +4816,17 @@
       s.skillOn={k1:false,k2:true}; openSysPanel(); renderSkillBar(); document.querySelector('[data-skill-on="k1"]')?.scrollIntoView({block:'center'});
       document.body.dataset.skillCheckTest=`manualOff=${manualOff} cdOff=${cdOff} manualOn=${manualOn} autoOff=${autoOff} autoOn=${autoOn} savedK1=${saved?.sys?.skillOn?.k1} savedK2=${saved?.sys?.skillOn?.k2} adapt=${adaptRows.join(',')} minion1000=${JSON.stringify(counts)} bossLabel=${adaptLabel(enemies[0])}`;
       console.log(document.body.dataset.skillCheckTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='collect'){ const f=frogEnsure(); profile.gold=20000;
+      f.souvenirs=FROG_WORLDS.slice(0,6).flatMap(w=>SOUVENIR_VARIANTS.map(v=>w.souvenir+v.suffix)); // 18件
+      f.postcards=FROG_WORLDS.slice(0,9).map(w=>({world:w.name,ico:w.ico,text:w.card,at:Date.now()}));
+      FROG_MATS.slice(0,18).forEach(md=>addToBag({kind:'mat',id:nextId++,matId:md.id,name:md.name,count:2}));
+      GEM_TYPE_LIST.slice(0,50).forEach(t=>recordCodex(t.cat,t.id,2,1,'blue'));
+      const fx=collectionFx(), st=getStats();
+      const capBefore=collectCap(), upOk=upgradeCollectBox(), capAfter=collectCap();
+      openFrogPanel(); document.querySelector('#frogModal .modal-box').scrollTop=760;
+      const txt=document.getElementById('frogBody').textContent;
+      document.body.dataset.collectTest=`souv=${fx.souv} matDex=${fx.matDex} cardWorlds=${fx.cardWorlds} gemDex=${fx.gemDex} mfBonus=${fx.mf} goldBonus=${fx.goldFind} xpBonus=${fx.xpGain} dmgPct=${fx.dmgPct} frogRare=${fx.frogRare} travelCut=${fx.travelCut} cap=${capBefore}->${capAfter} upOk=${!!upOk} boxLv=${f.boxLv} used=${collectUsed()} panelBox=${txt.includes('收藏盒')} panelCodex=${txt.includes('收藏圖鑑加成')} panelGrid=${txt.includes('紀念品圖鑑')}`;
+      console.log(document.body.dataset.collectTest); }
     if(new URLSearchParams(location.search).get('autotest')==='froghome'){ const f=frogEnsure(); profile.gold=5000;
       ['gardenHoney','emberOre','voidCrystal'].forEach((id,i)=>addToBag({kind:'mat',id:nextId++,matId:id,name:matDef(id).name,count:3+i}));
       f.state='home'; f.trips=6; profile.level=25; openFrogPanel();
