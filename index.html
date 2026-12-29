@@ -2651,6 +2651,241 @@
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) lockLandscape(); });
   window.addEventListener('orientationchange',()=>{ setTimeout(()=>{ resize(); lockLandscape(); },120); });
 
+  // ===== 朋友單人測試版批次A（Zhang 2026-12-29 定案1-11，組隊暫緩）=====
+  // 1進化樹三主幹 2寶石1+4真連結 3每職業6基本技能 4七色套裝/詞綴 5練功塔五模式三密度光球 6世界線六線
+  const SYS=(window.__sys=window.__sys||{});
+  function sysEnsure(){ profile.sys=profile.sys||{};
+    const s=profile.sys;
+    s.evoTree=s.evoTree||{eco:0,beh:0,spi:0,nodes:{}};           // 三主幹點數與已選節點
+    s.gemLink=s.gemLink||{active:'main',supports:[null,null,null,null]}; // 1主動+4輔助
+    s.skillCd=s.skillCd||{}; s.skillLv=s.skillLv||{};
+    s.towerMode=s.towerMode||'normal'; s.towerDensity=s.towerDensity||'mid';
+    s.world6=s.world6||{corrupt:0,purify:0,element:0,adapt:0,prosper:0,chaos:0};
+    s.rebirth=s.rebirth||0; s.daily=s.daily||{day:'',kills:0,boss:0,gems:0,claimed:{}};
+    s.house=s.house||{bed:0,forge:0,garden:0,shrine:0};
+    s.petOn=s.petOn!==false; s.wing=s.wing||0; s.mailDay=s.mailDay||'';
+    s.birth=s.birth||null;
+    return s; }
+  // ---- 1. 進化樹三主幹：生態/行為/靈性，各4階節點，點數靠對應行為累積 ----
+  const EVO_TREE={
+    eco:{name:'🌿生態主幹',how:'擊殺怪物累積',nodes:[
+      {id:'eco1',name:'野性直覺',desc:'傷害+4%',fx:{dmg:.04}},{id:'eco2',name:'獵食者',desc:'對精英/王傷害+10%',fx:{elite:.10}},
+      {id:'eco3',name:'共生甲殼',desc:'生命+8%・減傷+3%',fx:{hp:.08,red:.03}},{id:'eco4',name:'生態霸主',desc:'傷害+8%・掉寶MF+20',fx:{dmg:.08,mf:20}}]},
+    beh:{name:'🏃行為主幹',how:'移動/施法/受擊累積',nodes:[
+      {id:'beh1',name:'身法',desc:'移速+5%・攻速+4%',fx:{spd:.05,atk:.04}},{id:'beh2',name:'連擊節奏',desc:'暴擊+4%',fx:{crit:4}},
+      {id:'beh3',name:'閃避本能',desc:'閃避+4%',fx:{evade:.04}},{id:'beh4',name:'行雲流水',desc:'冷卻-10%・攻速+6%',fx:{cdr:.10,atk:.06}}]},
+    spi:{name:'✨靈性主幹',how:'治療/護盾/擊殺王累積',nodes:[
+      {id:'spi1',name:'靈光',desc:'護盾+10%',fx:{shield:.10}},{id:'spi2',name:'回響',desc:'擊殺回血+1.5%',fx:{killHeal:.015}},
+      {id:'spi3',name:'結界',desc:'全減傷+4%・抗性+8',fx:{red:.04,resist:8}},{id:'spi4',name:'超脫',desc:'傷害+6%・經驗+10%',fx:{dmg:.06,xp:10}}]}};
+  function evoFx(){ const s=sysEnsure(),out={}; Object.values(EVO_TREE).forEach(t=>t.nodes.forEach(n=>{ if(s.evoTree.nodes[n.id])Object.entries(n.fx).forEach(([k,v])=>out[k]=(out[k]||0)+v); })); return out; }
+  function evoGain(trunk,amt){ const s=sysEnsure(); s.evoTree[trunk]=Math.min(999,(s.evoTree[trunk]||0)+amt); }
+  function evoBuy(trunk,idx){ const s=sysEnsure(),t=EVO_TREE[trunk],n=t.nodes[idx]; if(!n||s.evoTree.nodes[n.id])return false;
+    if(idx>0&&!s.evoTree.nodes[t.nodes[idx-1].id]){toast('需先解鎖前一階節點','#ff8787');return false;}
+    const cost=(idx+1)*30; if(s.evoTree[trunk]<cost){toast(`${t.name}點數不足（需${cost}，靠${t.how}）`,'#ff8787');return false;}
+    s.evoTree[trunk]-=cost; s.evoTree.nodes[n.id]=1; toast(`🌳 進化樹【${n.name}】${n.desc}`,'#69db7c'); saveNow(); return true; }
+  // ---- 3. 每職業6基本技能（兩打法各3）+核心被動 ----
+  const BASIC_SKILLS={
+    knight:{passive:'核心被動・壁壘：格擋/受擊累積壁壘，釋放增傷',skills:[
+      {id:'k1',ico:'🗡️',name:'裂地斬',cd:4,mult:1.8,aoe:150,desc:'前方範圍180%物理'},
+      {id:'k2',ico:'🌀',name:'旋風斬',cd:7,mult:1.2,aoe:190,desc:'周身190範圍120%'},
+      {id:'k3',ico:'🛡️',name:'盾擊衝鋒',cd:6,mult:1.5,aoe:110,dash:1,desc:'衝向敵人150%+擊退'},
+      {id:'k4',ico:'✝️',name:'聖光斬',cd:5,mult:1.6,aoe:130,heal:.04,desc:'160%+回血4%'},
+      {id:'k5',ico:'⚔️',name:'破甲重擊',cd:8,mult:2.6,aoe:90,desc:'單體260%破防'},
+      {id:'k6',ico:'🏰',name:'壁壘怒吼',cd:14,mult:0,aoe:0,buff:1,desc:'護盾+30%・增傷20% 8秒'}]},
+    archer:{passive:'核心被動・獵手節奏：移動射擊累積攻速暴擊',skills:[
+      {id:'a1',ico:'🏹',name:'分裂箭',cd:4,mult:.9,aoe:0,split:4,desc:'4支箭各90%'},
+      {id:'a2',ico:'☠️',name:'毒箭雨',cd:8,mult:1.1,aoe:220,poison:1,desc:'範圍110%+中毒'},
+      {id:'a3',ico:'🎯',name:'穿透箭',cd:5,mult:2.0,aoe:0,desc:'穿透200%'},
+      {id:'a4',ico:'💥',name:'爆裂箭',cd:7,mult:2.2,aoe:160,desc:'爆炸範圍220%'},
+      {id:'a5',ico:'🌀',name:'翻滾蓄力',cd:6,mult:1.4,aoe:0,dash:1,desc:'後翻+蓄力箭140%'},
+      {id:'a6',ico:'🌪️',name:'箭雨風暴',cd:14,mult:1.5,aoe:300,desc:'大範圍150%'}]},
+    mage:{passive:'核心被動・元素記憶：同元素連放增傷，怪物演化抗性',skills:[
+      {id:'m1',ico:'⚡',name:'連鎖閃電',cd:4,mult:1.3,aoe:0,chain:4,desc:'連鎖4目標130%'},
+      {id:'m2',ico:'🔥',name:'火牆',cd:8,mult:1.4,aoe:200,desc:'火牆範圍140%燃燒'},
+      {id:'m3',ico:'❄️',name:'冰霜新星',cd:7,mult:1.2,aoe:210,slow:1,desc:'範圍120%+緩速'},
+      {id:'m4',ico:'☄️',name:'隕石',cd:10,mult:3.0,aoe:170,desc:'隕石300%'},
+      {id:'m5',ico:'🌀',name:'奧術衝擊',cd:3,mult:1.5,aoe:120,desc:'近身衝擊150%擊退'},
+      {id:'m6',ico:'🌩️',name:'雷暴領域',cd:14,mult:1.8,aoe:320,desc:'領域180%'}]},
+    priest:{passive:'核心被動・生命回響：傷害累積轉治療，溢出變護盾',skills:[
+      {id:'p1',ico:'✨',name:'神聖新星',cd:5,mult:1.4,aoe:190,heal:.05,desc:'範圍140%+回血5%'},
+      {id:'p2',ico:'💚',name:'治療波',cd:8,mult:0,aoe:0,heal:.22,desc:'回復22%生命'},
+      {id:'p3',ico:'⚖️',name:'審判之光',cd:7,mult:2.4,aoe:120,desc:'審判240%聖光'},
+      {id:'p4',ico:'🕊️',name:'淨化領域',cd:12,mult:.8,aoe:240,heal:.08,cleanse:1,desc:'淨化降益+回血8%'},
+      {id:'p5',ico:'🔨',name:'懲戒重錘',cd:4,mult:1.9,aoe:110,desc:'近戰190%聖痕'},
+      {id:'p6',ico:'👼',name:'聖泉結界',cd:15,mult:0,aoe:0,heal:.15,buff:1,desc:'回血15%+護盾結界'}]}};
+  function castBasic(idx){ const s=sysEnsure(),cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,sk=cls.skills[idx]; if(!sk||state!=='playing')return false;
+    const now=performance.now()/1000; if((s.skillCd[sk.id]||0)>now)return false;
+    const st=getStats(); s.skillCd[sk.id]=now+sk.cd*(1-Math.min(.5,st.cdr||0));
+    s.skillLv[sk.id]=(s.skillLv[sk.id]||0)+1; evoGain('beh',1.2);
+    const link=gemLinkFx(); const mult=sk.mult*(1+Math.min(.5,(s.skillLv[sk.id]-1)*.002))*link.mult;
+    if(sk.dash){ const t=nearest(player.x,player.y,520); if(t){player.x+=(t.x-player.x)*.55;player.y+=(t.y-player.y)*.55;} }
+    if(sk.heal){ const amt=Math.round(st.maxHp*sk.heal); player.hp=Math.min(st.maxHp,player.hp+amt); texts.push({x:player.x,y:player.y-80,vy:-44,txt:`💚+${amt}`,col:'#69db7c',sz:15,life:.9,max:.9}); evoGain('spi',2); }
+    if(sk.cleanse&&player.debuffs)Object.keys(player.debuffs).forEach(k=>player.debuffs[k]=0);
+    if(sk.buff){ player.buffT=Math.max(player.buffT||0,8); player.sh=Math.min(st.maxShield*1.3,(player.sh||0)+st.maxShield*.3); }
+    if(sk.mult>0){ const targets=sk.aoe?enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<sk.aoe+link.area)
+      :[nearest(player.x,player.y,600)].filter(Boolean);
+      const reps=sk.split||1; for(let r=0;r<reps;r++)targets.slice(0,sk.chain||99).forEach(e=>{ dmgEnemy(e,Math.round(st.rawDmg*mult*(sk.split?.62:1)),Math.random()<st.critC);
+        if(sk.poison){e.poisonT=3;e.poisonDps=st.rawDmg*.25;} if(sk.slow)e.slowT=2.5; });
+      if(link.chain&&targets[0]){const t2=nearest(targets[0].x,targets[0].y,320); if(t2&&t2!==targets[0])dmgEnemy(t2,Math.round(st.rawDmg*mult*.6),false);} }
+    toast(`${sk.ico} ${sk.name}`,'#ffe394'); renderSkillBar(); return true; }
+  // ---- 2. 寶石1主動+4輔助真連結：輔助寶石鑲嵌後在面板選入連結，改變主技能型態 ----
+  function socketedGems(){ return Object.values(profile.equipped||{}).flatMap(it=>it?.socketed||[]); }
+  function gemLinkFx(){ const s=sysEnsure(),out={mult:1,chain:0,area:0,leech:0,crit:0,cdr:0};
+    (s.gemLink.supports||[]).forEach(gt=>{ if(!gt)return; const g=socketedGems().find(x=>x.gemCat==='support'&&x.gemType===gt); if(!g)return;
+      const p=g.tier*.02; if(/Chain|chain/.test(gt))out.chain+=1; else if(/Split|split/.test(gt))out.mult+=p*2;
+      else if(/Leech|leech/.test(gt))out.leech+=p; else if(/Crit|crit/.test(gt))out.crit+=g.tier*2;
+      else if(/Area|area/.test(gt))out.area+=g.tier*14; else if(/Cd|cd|Cool/.test(gt))out.cdr+=p;
+      else out.mult+=p*1.5; });
+    const act=socketedGems().find(x=>x.gemCat==='skill'&&x.gemType===s.gemLink.active);
+    if(act)out.mult+=act.tier*.04; return out; }
+  // ---- 4. 七色套裝/詞綴：makeItem 補詞綴，套裝共鳴進數值，紫改造/橘規則進傷害 ----
+  const SET_NAMES={green:'翠綠守望',blue:'奧術專精',yellow:'黃金工藝',purple:'虛空史詩',orange:'傳說餘燼',gold:'神話永恆'};
+  const AFFIX_POOL=['增傷','生命','護盾','暴擊','攻速','吸血','掉寶','經驗','抗性','移速'];
+  const _makeItemOrig=makeItem;
+  makeItem=function(slot,minRarIdx,tierOverride,mfOverride){ const it=_makeItemOrig(slot,minRarIdx,tierOverride,mfOverride); if(!it)return it;
+    const ri=RARITIES.findIndex(r=>r.id===it.rarity);
+    const nAff=it.rarity==='white'?0:it.rarity==='blue'?2:it.rarity==='green'?2:6; // 藍1前1後單項高、黃紫橘金六詞綴
+    it.affixes=[]; for(let i=0;i<nAff;i++){ const roll=it.rarity==='blue'?70+Math.random()*30:Math.random()*100;
+      it.affixes.push({name:AFFIX_POOL[Math.floor(Math.random()*AFFIX_POOL.length)],roll:Math.round(roll),pre:i<Math.ceil(nAff/2)}); }
+    if(it.rarity!=='white')it.setName=SET_NAMES[it.rarity];
+    if(it.rarity==='purple')it.skillMod=['主技能連鎖+1','主技能範圍+25%','終極冷卻-15%','技能暴擊+8%'][Math.floor(Math.random()*4)];
+    if(it.rarity==='orange'||it.rarity==='gold')it.ruleFx=['處決：低血敵人傷害+30%','吸血：擊殺回血3%','不屈：致命傷保留1HP(60秒)','狂怒：血量越低傷害越高'][Math.floor(Math.random()*4)];
+    if(ri>=2&&Math.random()<.18)it.negAffix=['移速-5%','藥水效果-10%','受傷+4%','法力消耗+12%'][Math.floor(Math.random()*4)]; // 負詞綴保留，玩家自行判斷
+    it.affixPow=it.affixes.reduce((a,x)=>a+x.roll,0)/100; return it; };
+  function setResonance(){ const cnt={}; Object.values(profile.equipped||{}).forEach(it=>{ if(it&&it.setName)cnt[it.setName]=(cnt[it.setName]||0)+1; });
+    let dmg=0,hp=0,mf=0; Object.entries(cnt).forEach(([n,c])=>{ if(c>=2)dmg+=.04; if(c>=3)hp+=.06; if(c>=4){dmg+=.06;mf+=15;} });
+    return {cnt,dmg,hp,mf}; }
+  function oneClickEquip(){ let changed=0; Object.keys(SLOTS).forEach(slot=>{ const cur=profile.equipped[slot];
+      const cands=profile.bag.map((it,i)=>({it,i})).filter(x=>x.it&&x.it.slot===slot&&x.it.kind!=='gem')
+        .sort((a,b)=>(RARITIES.findIndex(r=>r.id===b.it.rarity)-RARITIES.findIndex(r=>r.id===a.it.rarity))||(itemPow(b.it)-itemPow(a.it)));
+      const best=cands[0]; if(best&&(!cur||itemPow(best.it)>itemPow(cur))){ profile.bag.splice(best.i,1); if(cur)profile.bag.push(cur); profile.equipped[slot]=best.it; changed++; } });
+    profile.bag=normalizeStacks(profile.bag); toast(changed?`👕 一鍵換裝：換上 ${changed} 件最高階裝備`:'👕 已是最高階裝備','#9ce3ff'); saveNow(); updateHud(); return changed; }
+  // ---- getStats 疊加：進化樹/套裝/詞綴/連結/轉生/小屋(批次B補)/翅膀 ----
+  const _getStatsOrig=getStats;
+  getStats=function(){ const st=_getStatsOrig(); const s=sysEnsure(),fx=evoFx(),set=setResonance(),link=gemLinkFx();
+    const affPow=Object.values(profile.equipped||{}).reduce((a,it)=>a+(it?.affixPow||0),0);
+    const house=s.house,houseDmg=Math.min(.05,(house.forge||0)*.01),houseHp=Math.min(.05,(house.bed||0)*.01);
+    st.rawDmg=Math.round(st.rawDmg*(1+(fx.dmg||0)+set.dmg+affPow*.01+houseDmg+(s.rebirth||0)*.05));
+    st.maxHp=Math.round(st.maxHp*(1+(fx.hp||0)+set.hp+houseHp+(s.rebirth||0)*.05));
+    st.maxShield=Math.round(st.maxShield*(1+(fx.shield||0)));
+    st.spd=Math.round(st.spd*(1+(fx.spd||0)+(s.wing||0)*.02));
+    st.atkSpd=+(st.atkSpd*(1+(fx.atk||0))).toFixed(3);
+    st.critPct=Math.min(95,st.critPct+(fx.crit||0)+link.crit); st.critC=st.critPct/100;
+    st.evade=Math.min(.6,(st.evade||0)+(fx.evade||0)); st.cdr=Math.min(.6,(st.cdr||0)+(fx.cdr||0)+link.cdr);
+    st.dmgRed=Math.min(.75,(st.dmgRed||0)+(fx.red||0)); st.resist=(st.resist||0)+(fx.resist||0);
+    st.killHeal=(st.killHeal||0)+(fx.killHeal||0); st.mf=(st.mf||0)+(fx.mf||0)+set.mf+Math.min(10,(house.garden||0)*2);
+    st.xpGain=(st.xpGain||0)+(fx.xp||0)+Math.min(10,(house.shrine||0)*2);
+    st.power=Math.round((st.power||0)*(1+(fx.dmg||0)+set.dmg));
+    return st; };
+  const _dmgEnemyOrig=dmgEnemy;
+  dmgEnemy=function(e,amt,crit){ if(e&&e.hp>0){ const fx=evoFx(); let m=1;
+      if(BOSS_RANKS.includes(e.rank))m+=fx.elite||0;
+      const eq=Object.values(profile.equipped||{});
+      if(eq.some(it=>it?.ruleFx&&it.ruleFx.startsWith('處決'))&&e.hp<e.maxHp*.3)m+=.3;
+      if(eq.some(it=>it?.ruleFx&&it.ruleFx.startsWith('狂怒')))m+=Math.max(0,.3-(player.hp/Math.max(1,getStats().maxHp))*.3);
+      if(eq.some(it=>it?.skillMod&&it.skillMod.includes('連鎖'))&&Math.random()<.25){const t=nearest(e.x,e.y,300); if(t&&t!==e)setTimeout(()=>_dmgEnemyOrig(t,Math.round(amt*.5),false),60);}
+      amt=Math.round(amt*m); }
+    _dmgEnemyOrig(e,amt,crit); };
+  const _onKillOrig=onKill;
+  onKill=function(e){ const s=sysEnsure(); evoGain('eco',BOSS_RANKS.includes(e.rank)?6:1); evoGain('beh',.6);
+    if(BOSS_RANKS.includes(e.rank))evoGain('spi',5);
+    const today=new Date().toISOString().slice(0,10); if(s.daily.day!==today)s.daily={day:today,kills:0,boss:0,gems:0,claimed:{}};
+    s.daily.kills++; if(BOSS_RANKS.includes(e.rank))s.daily.boss++;
+    // 世界線六線推移
+    const w=s.world6; w.element=Math.min(100,(w.element||0)+.4); w.adapt=Math.min(100,(w.adapt||0)+(BOSS_RANKS.includes(e.rank)?2:.2));
+    if(e.rank==='zoneBoss'||e.rank==='majorBoss'){ w.prosper=Math.min(100,(w.prosper||0)+4); w.chaos=Math.max(0,Math.min(100,(w.chaos||0)+(Math.random()<.5?3:-3))); }
+    const eq=Object.values(profile.equipped||{});
+    if(eq.some(it=>it?.ruleFx&&it.ruleFx.startsWith('吸血')))player.hp=Math.min(getStats().maxHp,player.hp+getStats().maxHp*.03);
+    _onKillOrig(e); };
+  // ---- 5. 練功塔五模式×三密度+地上光球 ----
+  const TOWER_MODES={normal:{name:'普通',hp:1,dmg:1,reward:1},hard:{name:'困難',hp:1.6,dmg:1.4,reward:1.6},
+    nightmare:{name:'惡夢',hp:2.4,dmg:1.9,reward:2.4},hell:{name:'地獄',hp:3.6,dmg:2.6,reward:3.6},chaos:{name:'混亂',hp:5.5,dmg:3.6,reward:5.5}};
+  const TOWER_DENS={low:{name:'初密度',mult:.7},mid:{name:'中密度',mult:1},high:{name:'高密度',mult:1.5}};
+  SYS.orbs=[]; SYS.orbT=0;
+  const _spawnEnemyOrig=spawnEnemy;
+  spawnEnemy=function(rank,x,y){ _spawnEnemyOrig(rank,x,y); const e=enemies[enemies.length-1]; if(!e)return;
+    const s=sysEnsure();
+    if(profile.inTower){ const md=TOWER_MODES[s.towerMode]||TOWER_MODES.normal,dn=TOWER_DENS[s.towerDensity]||TOWER_DENS.mid;
+      const waveScale=1+((profile.towerStage||1)-1)*.35+((profile.towerWave||1)-1)*.06; // 怪等級隨波次成長
+      e.maxHp=e.hp=Math.round(e.maxHp*md.hp*dn.mult*waveScale); e.dmg=Math.round(e.dmg*md.dmg*Math.sqrt(waveScale));
+      e.monLv=(e.monLv||profile.level)+Math.floor(((profile.towerStage||1)-1)*2+(profile.towerWave||1)/3); }
+    else if(!getMap(profile.map).isSafe){ const w=s.world6; // 世界線六線詞綴池
+      const lines=[['corrupt','腐敗增傷',w.corrupt],['purify','淨化護盾',w.purify],['element','元素適應',w.element],
+        ['adapt','適應抗性',w.adapt],['prosper','繁榮掉寶',w.prosper],['chaos','混沌狂暴',w.chaos]].filter(x=>x[2]>=20);
+      if(lines.length&&Math.random()<.45){ const L=lines[Math.floor(Math.random()*lines.length)]; e.wlAffix=L[1];
+        if(L[0]==='corrupt')e.dmg=Math.round(e.dmg*1.2); if(L[0]==='purify'){e.maxHp=e.hp=Math.round(e.maxHp*1.15);}
+        if(L[0]==='adapt')e.elemResist=Math.min(.6,(e.elemResist||0)+.15); if(L[0]==='chaos'){e.dmg=Math.round(e.dmg*1.3);e.maxHp=e.hp=Math.round(e.maxHp*.9);} } }
+  };
+  setInterval(()=>{ const s=sysEnsure(); if(state!=='playing'||!player.x)return;
+    if(profile.inTower){ SYS.orbT-=0.25; if(SYS.orbT<=0&&SYS.orbs.length<3){ SYS.orbT=9;
+        const kinds=[['dmg','🔴增傷光球'],['cdr','🔵冷卻光球'],['boom','💥毀滅光球'],['gold','🟡遊戲幣光球']];
+        const k=kinds[Math.floor(Math.random()*kinds.length)];
+        SYS.orbs.push({x:player.x+(Math.random()-.5)*700,y:player.y+(Math.random()-.5)*460,kind:k[0],label:k[1],life:20}); }
+      SYS.orbs=SYS.orbs.filter(o=>{ o.life-=.25; if(Math.hypot(o.x-player.x,o.y-player.y)<58){
+          if(o.kind==='dmg')player.buffT=Math.max(player.buffT||0,15);
+          if(o.kind==='cdr'){sysEnsure().skillCd={}; player.ultCd=0; player.atkCd=0;}
+          if(o.kind==='boom')enemies.filter(e=>e.hp>0).forEach(e=>dmgEnemy(e,Math.round(getStats().rawDmg*2.2),false));
+          if(o.kind==='gold'){const g=300+(profile.towerStage||1)*120; profile.gold+=g; toast(`🟡 光球 +${g}金幣`,'#ffd042');}
+          toast(`${o.label} 觸發！`,'#ffe25c'); updateHud(); return false; } return o.life>0; }); }
+    else SYS.orbs=[];
+  },250);
+  // ---- 系統面板 + 技能列 ----
+  function sysPanelHtml(){ const s=sysEnsure(),fx=evoFx(),set=setResonance(),link=gemLinkFx();
+    const tree=Object.entries(EVO_TREE).map(([k,t])=>`<div style="margin:6px 0"><b>${t.name}</b> 點數 ${Math.floor(s.evoTree[k])}（${t.how}）<br>`+
+      t.nodes.map((n,i)=>`<button type="button" class="btn-dark" data-evo="${k}:${i}" style="margin:2px;${s.evoTree.nodes[n.id]?'border-color:#69db7c;color:#69db7c':''}">${s.evoTree.nodes[n.id]?'✓':''}${n.name} ${n.desc}（${(i+1)*30}點）</button>`).join('')+'</div>').join('');
+    const supGems=socketedGems().filter(g=>g.gemCat==='support');
+    const linkHtml=`<div>主動：${s.gemLink.active==='main'?'主技能':s.gemLink.active}（技能寶石鑲嵌後自動加成）<br>輔助連結：`+
+      s.gemLink.supports.map((gt,i)=>`<button type="button" class="btn-dark" data-link="${i}" style="margin:2px">${i+1}. ${gt||'空（點選鑲嵌中的輔助寶石）'}</button>`).join('')+
+      `<br><span style="color:var(--dim);font-size:11px">已鑲嵌輔助寶石：${supGems.map(g=>g.gemType+'T'+g.tier).join('、')||'無，先到寶石面板鑲嵌輔助寶石'}・連結效果 傷害×${link.mult.toFixed(2)} 連鎖+${link.chain} 範圍+${link.area}</span></div>`;
+    const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight;
+    const skills=`<div>${cls.passive}<br>`+cls.skills.map((sk,i)=>`<span style="display:inline-block;margin:2px;padding:4px 6px;border:1px solid var(--border);border-radius:6px">${i+1} ${sk.ico}${sk.name} CD${sk.cd}s ${sk.desc}（用${s.skillLv[sk.id]||0}次）</span>`).join('')+'</div>';
+    const setHtml=`<div>套裝共鳴：${Object.entries(set.cnt).map(([n,c])=>`${n}×${c}${c>=4?'（4件:增傷+10% MF+15）':c>=3?'（3件:生命+6%）':c>=2?'（2件:增傷+4%）':''}`).join('、')||'無（綠藍黃紫橘金裝備同套裝湊2/3/4件）'}<br>
+      <button type="button" class="btn-dark" id="sysOneClick">👕 一鍵換裝（最高階優先）</button>
+      <span style="color:var(--dim);font-size:11px">藍裝2詞綴單項高Roll・黃以上6詞綴・紫技能改造・橘規則特效・負詞綴保留自行判斷</span></div>`;
+    const tower=`<div>模式：${Object.entries(TOWER_MODES).map(([k,m])=>`<button type="button" class="btn-dark" data-tmode="${k}" style="margin:2px;${s.towerMode===k?'border-color:#ffd042;color:#ffd042':''}">${m.name}（獎勵×${m.reward}）</button>`).join('')}<br>
+      密度：${Object.entries(TOWER_DENS).map(([k,m])=>`<button type="button" class="btn-dark" data-tdens="${k}" style="margin:2px;${s.towerDensity===k?'border-color:#ffd042;color:#ffd042':''}">${m.name}</button>`).join('')}
+      <span style="color:var(--dim);font-size:11px">進塔生效・怪隨波次成長・地上光球增傷/冷卻/毀滅/金幣・不掉裝備</span></div>`;
+    const w=s.world6,wl=`<div>${[['corrupt','🌀腐敗線'],['purify','✨淨化線'],['element','🔥元素線'],['adapt','🛡️適應線'],['prosper','💰繁榮線'],['chaos','🎲混沌線']]
+      .map(([k,n])=>`${n} ${Math.round(w[k]||0)}`).join('・')}<br>
+      <button type="button" class="btn-dark" id="sysPurify">✨ 淨化（腐敗-10・淨化+8）</button>
+      <button type="button" class="btn-dark" id="sysAbsorb">🌀 吸收（腐敗+10・繁榮+6・掉寶提升）</button>
+      <span style="color:var(--dim);font-size:11px">六線≥20時怪物帶對應詞綴・區域王招式隨主導線變化</span></div>`;
+    return `<h3>🌳 進化樹三主幹</h3>${tree}<h3>💎 寶石 1主動+4輔助真連結</h3>${linkHtml}
+      <h3>⚔️ 六基本技能（按鍵1-6或點技能列）</h3>${skills}<h3>👕 七色套裝/詞綴</h3>${setHtml}
+      <h3>🗼 練功塔五模式×三密度</h3>${tower}<h3>🌐 世界線六線</h3>${wl}<div id="sysExtra"></div>`; }
+  function openSysPanel(){ sysEnsure(); let m=document.getElementById('sysModal');
+    if(!m){ m=document.createElement('div'); m.id='sysModal'; m.className='modal-bg hidden';
+      m.innerHTML=`<div class="modal-box" style="max-width:860px;max-height:92vh;overflow:auto"><div class="modal-head"><h2>🌳 系統總覽（朋友單人測試版）</h2><button type="button" class="btn-dark" id="sysClose">關閉</button></div><div id="sysBody" style="font-size:13px;line-height:1.6"></div></div>`;
+      document.body.appendChild(m); m.querySelector('#sysClose').onclick=()=>m.classList.add('hidden'); }
+    document.getElementById('sysBody').innerHTML=sysPanelHtml()+(SYS.extraHtml?SYS.extraHtml():'');
+    m.classList.remove('hidden'); bindSysPanel(); }
+  function bindSysPanel(){ const s=sysEnsure();
+    document.querySelectorAll('[data-evo]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.evo.split(':'); if(evoBuy(k,+i))openSysPanel();});
+    document.querySelectorAll('[data-link]').forEach(b=>b.onclick=()=>{ const sup=socketedGems().filter(g=>g.gemCat==='support');
+      if(!sup.length){toast('先鑲嵌輔助寶石再連結','#ff8787');return;}
+      const cur=s.gemLink.supports[+b.dataset.link]; const idx=sup.findIndex(g=>g.gemType===cur);
+      s.gemLink.supports[+b.dataset.link]=sup[(idx+1)%sup.length].gemType; saveNow(); openSysPanel(); });
+    document.querySelectorAll('[data-tmode]').forEach(b=>b.onclick=()=>{s.towerMode=b.dataset.tmode;saveNow();openSysPanel();});
+    document.querySelectorAll('[data-tdens]').forEach(b=>b.onclick=()=>{s.towerDensity=b.dataset.tdens;saveNow();openSysPanel();});
+    const oc=document.getElementById('sysOneClick'); if(oc)oc.onclick=()=>{oneClickEquip();openSysPanel();};
+    const pu=document.getElementById('sysPurify'); if(pu)pu.onclick=()=>{s.world6.corrupt=Math.max(0,s.world6.corrupt-10);s.world6.purify=Math.min(100,s.world6.purify+8);saveNow();openSysPanel();};
+    const ab=document.getElementById('sysAbsorb'); if(ab)ab.onclick=()=>{s.world6.corrupt=Math.min(100,s.world6.corrupt+10);s.world6.prosper=Math.min(100,s.world6.prosper+6);saveNow();openSysPanel();};
+    if(SYS.bindExtra)SYS.bindExtra(); }
+  function renderSkillBar(){ let bar=document.getElementById('skillBar6');
+    if(!bar){ bar=document.createElement('div'); bar.id='skillBar6';
+      bar.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:64px;z-index:16;display:flex;gap:5px';
+      document.getElementById('app').appendChild(bar); }
+    const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,s=sysEnsure(),now=performance.now()/1000;
+    bar.innerHTML=cls.skills.map((sk,i)=>{const cd=Math.max(0,(s.skillCd[sk.id]||0)-now);
+      return `<button type="button" data-basic="${i}" title="${sk.name} ${sk.desc}" style="width:46px;height:46px;border-radius:50%;border:1.5px solid ${cd>0?'#555':'#c99e4e'};background:rgba(15,13,18,.9);color:#ece6da;font-size:17px;cursor:pointer;opacity:${cd>0?.45:1}">${sk.ico}<div style="font-size:8px">${cd>0?cd.toFixed(0):(i+1)}</div></button>`;}).join('');
+    bar.querySelectorAll('[data-basic]').forEach(b=>b.onclick=()=>castBasic(+b.dataset.basic));
+    bar.style.display=document.body.classList.contains('login-mode')?'none':'flex'; }
+  setInterval(()=>{ if(state==='playing')renderSkillBar(); },600);
+  document.addEventListener('keydown',e=>{ const n=parseInt(e.key); if(n>=1&&n<=6&&state==='playing'&&!isPanelOpen())castBasic(n-1); });
+  const _bc=document.getElementById('bcBar');
+  if(_bc&&!document.getElementById('btnOpenSys')){ const b=document.createElement('button'); b.type='button'; b.className='menu-btn'; b.id='btnOpenSys';
+    b.textContent='🌳 系統總覽'; b.onclick=openSysPanel; _bc.appendChild(b); }
+
   window.onload = () => { resize(); purgePristineDefaultHeroes(); state='menu'; hasActiveHero=false; document.body.classList.add('login-mode'); fillClassPortraits(); requestAnimationFrame(loop);
     if (new URLSearchParams(location.search).has('autotest')) { newHero('三合一測試','mage','2h'); profile.level=35; profile.subClass='priest'; profile.evo.counts['雷']=45; profile.evo.adapt['雷']=2; document.querySelectorAll('.modal-bg').forEach(m=>m.classList.add('hidden')); document.body.classList.remove('login-mode'); profile.stage=7;profile.stageLv=33;profile.unlockedStage=20; enterMap(new URLSearchParams(location.search).get('autotest')==='village'?'citadel':'crypt'); state='playing'; player.inv=9999; player.hp=99999; if(new URLSearchParams(location.search).get('autotest')!=='village')for(let i=0;i<6;i++) castAtk();
     if(new URLSearchParams(location.search).get('autotest')==='chars'){ const bak=localStorage.getItem(SLOTS_KEY); localStorage.removeItem(SLOTS_KEY);
