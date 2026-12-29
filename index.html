@@ -3481,24 +3481,34 @@
       s.birth={mode:'open',preset:SYS.birthPreset,bonus:p}; }
     saveNow(); return ok; };
   // ---- 熱更新免停服：版本檢查提示，不中斷遊戲，存檔保留 ----
-  const GAME_VERSION='2026.12.29-responsive346-1';
+  // 修迴圈：舊版 SW 用 ignoreSearch 回快取舊 index，按更新重載還是舊版→一直跳。
+  // 現在：SW 導航 network-first；按更新先清快取+解除 SW 再帶版本重載；
+  // 「稍後」/已嘗試過的版本本工作階段不再重跳，避免每60秒洗版。
+  const GAME_VERSION='2026.12.29-hotfix-loop-1';
   SYS.version=GAME_VERSION;
+  function hotUpdateSeen(v){ try{return sessionStorage.getItem('hotUpdateSeen')===v;}catch(e){return false;} }
+  function hotUpdateMark(v){ try{sessionStorage.setItem('hotUpdateSeen',v);}catch(e){} }
   function hotUpdateCheck(){ if(location.protocol==='file:')return;
+    if(document.getElementById('hotUpdateBar'))return;
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
-      const m=j&&j.version?[null,j.version]:null; if(!m||m[1]===GAME_VERSION)return;
+      const v=j&&j.version; if(!v||v===GAME_VERSION)return;
+      if(hotUpdateSeen(v))return; // 已按稍後或已嘗試更新同一版本，不再重跳
       if(document.getElementById('hotUpdateBar'))return;
       const bar=document.createElement('div'); bar.id='hotUpdateBar';
       bar.style.cssText='position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:60;background:rgba(20,40,25,.95);border:1.5px solid #69db7c;border-radius:10px;padding:8px 12px;font-size:13px;display:flex;gap:8px;align-items:center';
-      bar.innerHTML=`<span>🔄 新版本 ${m[1]} 已上線（免停服・不中斷遊戲・存檔保留）</span>
+      bar.innerHTML=`<span>🔄 新版本 ${v} 已上線（免停服・不中斷遊戲・存檔保留）</span>
         <button type="button" class="btn-gold" id="hotUpdateGo" style="padding:4px 12px">立即熱更新</button>
         <button type="button" class="btn-dark" id="hotUpdateLater" style="padding:4px 10px">稍後</button>`;
       document.getElementById('app').appendChild(bar);
-      document.getElementById('hotUpdateGo').onclick=()=>{ try{saveNow(true);}catch(e){}
-        location.replace(location.pathname+'?v='+encodeURIComponent(m[1])); };
-      document.getElementById('hotUpdateLater').onclick=()=>bar.remove();
+      document.getElementById('hotUpdateGo').onclick=async()=>{ try{saveNow(true);}catch(e){}
+        hotUpdateMark(v); bar.remove();
+        try{ if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
+        try{ if('serviceWorker' in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); } }catch(e){}
+        location.replace(location.pathname+'?v='+encodeURIComponent(v)+'&t='+Date.now()); };
+      document.getElementById('hotUpdateLater').onclick=()=>{ hotUpdateMark(v); bar.remove(); };
     }).catch(()=>{}); }
   setInterval(hotUpdateCheck,60000); setTimeout(hotUpdateCheck,8000);
-  if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
   window.addEventListener('beforeunload',()=>{ try{if(state==='playing')saveNow(true);}catch(e){} });
 
   window.onload = () => { if(new URLSearchParams(location.search).get('autotest')==='mem'){ /* 記憶體實測 */ }
