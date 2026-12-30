@@ -533,7 +533,7 @@
   .joy-knob{width:56px!important;height:56px!important;left:75px;bottom:67px;will-change:transform;pointer-events:none}
   .joy-zone .joy-ring{opacity:.42}.joy-zone .joy-knob{opacity:.55}.joy-zone.active .joy-ring{opacity:1;border-color:rgba(255,213,107,.9);background:rgba(20,16,18,.62)}.joy-zone.active .joy-knob{opacity:1} /* 待機搖桿半透明不擋畫面，按下才全亮 */
   #iconRowL,#iconRowR,#iconRowB{z-index:20!important}
-  .br-skills button,#skillBar6 button,#iconRowL button,#iconRowR button,#iconRowB button{touch-action:none!important;-webkit-tap-highlight-color:transparent}
+  .br-skills button,#skillBar6 button{touch-action:none!important;-webkit-tap-highlight-color:transparent} #iconRowL button,#iconRowR button,#iconRowB button{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent} #iconRowL button:active,#iconRowR button:active,#iconRowB button:active{transform:scale(.92);filter:brightness(1.4)}
   .br-skills button:active,#skillBar6 button:active{transform:scale(.92);filter:brightness(1.35)}
   #skillBar6 button{min-height:44px!important}
   @media (orientation:landscape) and (max-height:600px){
@@ -830,7 +830,7 @@
     <button type="button" class="sk-btn sub" id="btnDash">💨<span class="lbl">閃避</span><div class="cd-ov hidden" id="cdDash"></div></button>
     <button type="button" class="sk-btn sub" id="btnShield">🛡️<span class="lbl">護盾</span><div class="cd-ov hidden" id="cdShield"></div></button>
     <button type="button" class="sk-btn sub" id="btnUlt"><span id="ultIco">🌀</span><span class="lbl" id="ultLbl">旋風斬</span><div class="cd-ov hidden" id="cdUlt"></div></button>
-    <button type="button" class="sk-btn main" id="btnAtk"><span id="atkIco">⚡</span><span class="lbl" id="atkLbl">連鎖電</span><div class="cd-ov hidden" id="cdAtk"></div></button>
+    <button type="button" class="sk-btn main" id="btnAtk"><span id="atkIco">🗡️</span><span class="lbl" id="atkLbl">雷霆劍氣</span><div class="cd-ov hidden" id="cdAtk"></div></button>
   </div>
 
   <!-- TITLE SCREEN -->
@@ -1081,7 +1081,7 @@
   function socketIcons(it){if(!it)return'';normalizeItemSockets(it);const cap=socketCap(it.slot);return '●'.repeat((it.socketed||[]).length)+'○'.repeat(Math.max(0,it.sockets-(it.socketed||[]).length))+'·'.repeat(Math.max(0,cap-it.sockets));}
   function socketDetail(it){if(!it)return'';normalizeItemSockets(it);const gems=(it.socketed||[]).map(g=>{const gt=gemType(g.gemCat,g.gemType);normalizeGemColor(g);return `${gemColorLabel(g)}${gt.name}T${g.tier}${g.divine?'✨':''}(${gemFxName(gt)} ${gt.val}/階×${gemColorOf(g).mult})`;});return `洞數 ${socketIcons(it)} ${(it.socketed||[]).length}/${it.sockets}孔・上限${socketCap(it.slot)}${gems.length?'・'+gems.join('、'):''}`;}
   const CLASSES = {
-    knight: { name:'騎士', ico:'⚔️', pIco:'⚡', pLbl:'連鎖電', uIco:'🌀', uLbl:'旋風斬', weapon:'大劍', element:'雷' },
+    knight: { name:'騎士', ico:'⚔️', pIco:'🗡️', pLbl:'雷霆劍氣', uIco:'🌀', uLbl:'旋風斬', weapon:'大劍', element:'雷' },
     archer: { name:'弓手', ico:'🏹', pIco:'🏹', pLbl:'穿透箭', uIco:'🎯', uLbl:'萬箭發', weapon:'長弓', element:'毒' },
     mage:   { name:'法師', ico:'🔮', pIco:'🔮', pLbl:'奧術電', uIco:'🌩️', uLbl:'雷暴星', weapon:'法杖', element:'雷' },
     priest: { name:'祭司', ico:'✨', pIco:'✨', pLbl:'聖光柱', uIco:'✝️', uLbl:'神制裁', weapon:'釘錘', element:'聖光' }
@@ -1779,7 +1779,8 @@
       arr[_saveSnap.idx]=_saveSnap.data; localStorage.setItem(SLOTS_KEY,JSON.stringify(arr)); } catch {} _saveSnap=null; }
   function readSlots() { flushSave(); try { const a = JSON.parse(localStorage.getItem(SLOTS_KEY)||'[]'); return Array.from({length:CHAR_SLOTS},(_,i)=>a[i]||null); } catch { return [null,null,null,null]; } }
   function writeSlots(a){ localStorage.setItem(SLOTS_KEY, JSON.stringify(Array.from({length:CHAR_SLOTS},(_,i)=>a[i]||null))); }
-  function saveNow(force) { // 存檔合併節流：高頻撿拾/擊殺不每幀寫 localStorage，800ms 合併一次；force 立即寫
+  function saveNow(force) { if(hasActiveHero&&typeof player!=='undefined'&&player&&Number.isFinite(player.hpPot)){profile.hpPot=player.hpPot;profile.mpPot=player.mpPot;} // 藥水跟人物存檔繼承，切人物不串上一隻
+    // 存檔合併節流：高頻撿拾/擊殺不每幀寫 localStorage，800ms 合併一次；force 立即寫
     if (!hasActiveHero) return;
     _saveSnap={idx:slotIdx,data:JSON.parse(JSON.stringify({ ...profile, nextId, at: Date.now() }))}; // 快照捕捉，切人物不串檔
     _savePending=true; if(force){ flushSave(); return; }
@@ -1805,7 +1806,7 @@
     profile = {
       name: (name||'').trim(), classId: cid, stance: stance||'2h',
       level: 1, xp: 0, xpNext: 100, xpPoints:0, xpNextPoints:1000000, xpPotions:0, xpBoost:null, party:{size:1,levelGap:0}, diff: 'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map: 'citadel',
-      gold: 600, blueDiamonds: 30, shopOwned:{}, dailyBlueDay:'', souls: 4, shards: 6, talentPts: 1, attrPts:0, attrsAlloc:blankAttrs(), attrGrow:blankAttrs(), behavior:blankAttrs(),
+      gold: 600, blueDiamonds: 30, hpPot: 100, mpPot: 100, shopOwned:{}, dailyBlueDay:'', souls: 4, shards: 6, talentPts: 1, attrPts:0, attrsAlloc:blankAttrs(), attrGrow:blankAttrs(), behavior:blankAttrs(),
       equipped: { weapon:makeItem('weapon',0,1), offhand:makeItem('offhand',0,1), helm:makeItem('helm',0,1), armor:makeItem('armor',0,1), gloves:makeItem('gloves',0,1), belt:makeItem('belt',0,1), boots:makeItem('boots',0,1), amulet:makeItem('amulet',1,1), ring1:makeItem('ring1',1,1), ring2:makeItem('ring2',0,1), earring1:makeItem('earring1',0,1), earring2:makeItem('earring2',0,1) }, stage:1, stageLv:3, unlockedStage:1, clearedStages:[], worldline:{}, towerBest:{},
       bag: [makeItem('weapon',2,1), makeItem('armor',1,1), makeGem('attr',1,3), makeGem('support',1,2)], stash: [], gemProf:{}, gemProfType:{}, gemCodex:{}, bagFilter:'all', saveVer:10,
       gems: { chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
@@ -2249,8 +2250,8 @@
     const m = getMap(mapId), s = getStats();
     player = {
       x: 1280, y: m.isSafe ? 840 : 800, angle: 0, right: true, moving: false,
-      hp: s.maxHp, sh: s.maxShield, mp: s.maxMp, maxMp: s.maxMp, hpPot: Math.min(potionCap(s), player.hpPot??100), mpPot: Math.min(potionCap(s), player.mpPot??100),
-      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: m.isSafe?0:2.5, debuffs:{}, hpPotCd:0, mpPotCd:0, manualPotCd:0, healCd:0, recentDmg:0, lastHitDmg:0, healState:'待命', healThreshold:50
+      hp: s.maxHp, sh: s.maxShield, mp: s.maxMp, maxMp: s.maxMp, hpPot: Math.min(potionCap(s), Number.isFinite(+profile.hpPot)?+profile.hpPot:100), mpPot: Math.min(potionCap(s), Number.isFinite(+profile.mpPot)?+profile.mpPot:100),
+      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: m.isSafe?0:4, debuffs:{}, hpPotCd:0, mpPotCd:0, manualPotCd:0, healCd:0, recentDmg:0, lastHitDmg:0, healState:'待命', healThreshold:50
     };
     enemies = []; loots = []; slashes = []; bolts = []; arrows = []; beams = []; novas = []; texts = []; fps = []; vfx = []; spawnT = 5; // 進圖先喘息，環境刷怪延後
     if (!m.isSafe) {
@@ -2553,7 +2554,7 @@
     }
     let mx = (keys.KeyD||keys.ArrowRight?1:0) - (keys.KeyA||keys.ArrowLeft?1:0) + (joy.on?joy.dx:0); if(window.__kwForce)mx=window.__kwForce;
     let my = (keys.KeyS||keys.ArrowDown?1:0) - (keys.KeyW||keys.ArrowUp?1:0) + (joy.on?joy.dy:0);
-    if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const at=nearest(player.x,player.y,1400); const lt=nearestLoot(760,s);
+    if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const _bossR=['miniBoss','majorBoss','zoneBoss','dayBoss','weekBoss','monthBoss','yearBoss']; let at=null,_bd=1e18; for(const e of enemies){ if(e.hp<=0)continue; const d=Math.hypot(e.x-player.x,e.y-player.y); const score=_bossR.includes(e.rank)?((profile.level>=(profile.stageLv||1)||d<380)?d+400:1e17):d; if(score<_bd){_bd=score;at=e;} } if(_bd>=1e17)at=null; const lt=nearestLoot(760,s); // 自動先清小怪群，不隔牆直衝區王送死/卡牆
       if(lt){ const wp=window.__routeWaypoint&&__routeWaypoint(player,lt); const gx=wp?wp.x:lt.x, gy=wp?wp.y:lt.y; const ld=Math.hypot(gx-player.x,gy-player.y); if(ld>24){mx=(gx-player.x)/ld;my=(gy-player.y)/ld;}
         if(at&&Math.hypot(at.x-player.x,at.y-player.y)<215){ castAtk(); autoCastBasic(at); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
       else if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); const keep=profile.classId==='priest'?130:profile.classId==='knight'?150:170; if(ad>keep){const wp=window.__routeWaypoint&&__routeWaypoint(player,at); const gx=wp?wp.x:at.x, gy=wp?wp.y:at.y, gd=Math.hypot(gx-player.x,gy-player.y)||1; mx=(gx-player.x)/gd;my=(gy-player.y)/gd;} else { castAtk(); autoCastBasic(at); if(player.ultCd<=0&&(enemies.length>=3||BOSS_RANKS.includes(at.rank)))castUlt(); } } }
@@ -2629,7 +2630,7 @@
 
       // 索敵距離（自玩修）：全圖怪不再一起追殺；走近/被打才開戰，王守深處不貼臉
       { const _pd0=Math.hypot(player.x-e.x,player.y-e.y);
-        const _aggroR=profile.inTower?99999:({minion:460,brute:500,mage:540,elite:560,miniBoss:640,majorBoss:680,zoneBoss:720,dayBoss:720,weekBoss:720,monthBoss:720,yearBoss:720}[e.rank]||480);
+        const _aggroR=profile.inTower?99999:({minion:460,brute:500,mage:540,elite:560,miniBoss:560,majorBoss:580,zoneBoss:580,dayBoss:580,weekBoss:580,monthBoss:580,yearBoss:580}[e.rank]||480);
         if(e.spawnGrace>0)e.spawnGrace-=dt;
         if(!e.aggro&&(_pd0<_aggroR||e.hp<e.maxHp))e.aggro=true;
         if(e.aggro&&!profile.inTower&&_pd0>1250&&e.hp>=e.maxHp)e.aggro=false; // 拉太遠脫戰回位，不全圖追
@@ -4145,12 +4146,12 @@
     // 入口出生、怪物沿路線由淺到深、區域王守深處（怪等級混帶往前推）
     const start=routePointAt(SYS.route,0);
     player.x=start.x; player.y=start.y; player.angle=Math.atan2(start.dy,start.dx); player.right=start.dx>=0;
-    const rankT={minion:.2,brute:.46,mage:.56,elite:.66,miniBoss:.8,majorBoss:.88,zoneBoss:.97,dayBoss:.93,weekBoss:.93,monthBoss:.93,yearBoss:.93};
+    const rankT={minion:.3,brute:.5,mage:.56,elite:.66,miniBoss:.8,majorBoss:.88,zoneBoss:.97,dayBoss:.93,weekBoss:.93,monthBoss:.93,yearBoss:.93};
     const counts={};
     enemies.forEach(e=>{ const n=counts[e.rank]=(counts[e.rank]||0)+1;
       const t=Math.max(.1,Math.min(.98,(rankT[e.rank]??.4)+(n-1)*.07));
       const rp=routePointAt(SYS.route,t), off=(n%2?1:-1)*62;
-      e.x=rp.x-rp.dy*off; e.y=rp.y+rp.dx*off; e._px=e.x; e._py=e.y; e.homeX=e.x; e.homeY=e.y; e.aggro=false; });
+      e.x=rp.x-rp.dy*off; e.y=rp.y+rp.dx*off; e._px=e.x; e._py=e.y; e.homeX=e.x; e.homeY=e.y; e.aggro=false; if(Math.hypot(e.x-player.x,e.y-player.y)<560)e.spawnGrace=Math.max(e.spawnGrace||0,5); }); // 入口安全：進圖5秒近怪不索敵
     loots.forEach(l=>{ const rp=routePointAt(SYS.route,.08); l.x=rp.x; l.y=rp.y+70; });
     // 程序道具沿路線放（增益石在彎角、寶箱酒桶在走廊邊），不再隨機撒滿圖
     procProps.forEach((pr,i)=>{ const t=.1+ (i/(Math.max(1,procProps.length-1)))*.84;
@@ -4372,14 +4373,17 @@
       [['👤','人物','tri'],['🎒','背包','bag'],['🦊','寵物','pet'],['🪽','翅膀','wing'],['🛒','商城','shop']]);
     mk('iconRowB','position:absolute;right:54px;top:96px;z-index:16;display:flex;gap:5px',
       [['🌀','傳送門','portal'],['✉️','信件','mail'],['⚙️','設定','settings'],['📋','任務','task']]);
-    document.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{ const s=sysEnsure(),k=b.dataset.icon;
+    document.querySelectorAll('[data-icon]').forEach(b=>{ let _lastPress=0; const press=()=>{ const now=Date.now(); if(now-_lastPress<450)return; _lastPress=now; const s=sysEnsure(),k=b.dataset.icon;
       if(k==='sys')openSysPanel();
       else if(k==='gem'){renderGem();document.getElementById('gemModal').classList.remove('hidden');}
       else if(k==='tri'){openTriTab('char');} // 👤人物=人物屬性/裝備分頁，不是背包
       else if(k==='bag'){openTriTab('bag');}
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
       else if(k==='portal'){document.getElementById('btnHome').click();}
-      else if(k==='pet'||k==='wing'||k==='mail'||k==='settings'||k==='task'){openIconPanel(k);} });
+      else if(k==='pet'||k==='wing'||k==='mail'||k==='settings'||k==='task'){openIconPanel(k);} };
+      // 手機手指微移會取消 click（Zhang 2026-12-30 左邊按鈕沒反應）：pointerdown 即按即放，click 只作備援去重
+      b.addEventListener('pointerdown',e=>{e.preventDefault();press();},{passive:false});
+      b.onclick=()=>press(); });
     const sync=()=>{ const hide=document.body.classList.contains('login-mode');
       ['iconRowL','iconRowR','iconRowB'].forEach(id=>{const el=document.getElementById(id); if(el)el.style.display=hide?'none':'flex';}); };
     setInterval(sync,600); sync(); }
@@ -4908,7 +4912,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-selfplay-1';
+  const GAME_VERSION='2026.12.30-leftbtn-batch-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
