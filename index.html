@@ -186,7 +186,7 @@
   }
   /* 公告：遊戲內橫幅，自動消失、不擋操作（原生 confirm/alert/prompt 會踢出全螢幕橫版，禁用） */
   .announce-wrap { position:absolute; top:64px; left:50%; transform:translateX(-50%); z-index:45;
-    display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; width:min(540px,76vw); }
+    display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; width:min(470px,68vw); }
   .announce { pointer-events:none; text-align:center; width:100%; box-sizing:border-box;
     background:linear-gradient(180deg,rgba(38,28,14,.94),rgba(14,12,18,.94)); border:1.5px solid var(--border-gold);
     border-radius:12px; padding:9px 16px 10px; box-shadow:0 8px 30px rgba(0,0,0,.8);
@@ -386,7 +386,7 @@
     .minimap-title { font-size:8.5px; gap:5px; padding:0 2px 2px; }
     #minimapCanvas { width:80px; height:80px; }
     .minimap-title .diff-badge { display:none; }
-    .minimap-title { max-width:118px; } .minimap-title span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .minimap-title { max-width:172px; display:flex; align-items:center; gap:3px; } .minimap-title span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; font-size:10.5px; font-weight:900; color:#ffe9b8; } .minimap-title button{flex:none;padding:1px 3px} @media (orientation:landscape) and (max-height:600px){#btnMiniZoom{display:none}} /* 地圖名完整顯示，點圓圖放大 */
     #btnMenuToggle { display:block; top:86px; right:8px; width:34px; height:34px; font-size:15px; }
     .bc-bar { display:none; bottom:8px; max-width:72vw; flex-wrap:wrap; justify-content:center; }
     .bc-bar.open { display:flex; }
@@ -531,7 +531,7 @@
   .joy-zone{width:220px!important;height:220px!important;bottom:0!important;left:0!important;z-index:16!important;touch-action:none!important}
   .joy-ring{position:absolute;width:122px!important;height:122px!important;left:42px;bottom:34px;transition:opacity .15s;pointer-events:none}
   .joy-knob{width:56px!important;height:56px!important;left:75px;bottom:67px;will-change:transform;pointer-events:none}
-  .joy-zone.active .joy-ring{border-color:rgba(255,213,107,.9);background:rgba(20,16,18,.62)}
+  .joy-zone .joy-ring{opacity:.42}.joy-zone .joy-knob{opacity:.55}.joy-zone.active .joy-ring{opacity:1;border-color:rgba(255,213,107,.9);background:rgba(20,16,18,.62)}.joy-zone.active .joy-knob{opacity:1} /* 待機搖桿半透明不擋畫面，按下才全亮 */
   #iconRowL,#iconRowR,#iconRowB{z-index:20!important}
   .br-skills button,#skillBar6 button,#iconRowL button,#iconRowR button,#iconRowB button{touch-action:none!important;-webkit-tap-highlight-color:transparent}
   .br-skills button:active,#skillBar6 button:active{transform:scale(.92);filter:brightness(1.35)}
@@ -712,7 +712,7 @@
     #triModal .modal-box.tri{ padding:8px; }
     #triModal .modal-head{ margin-bottom:4px; } #triModal .modal-head h2{ font-size:16px; }
     #triModal .tri-tabs{ margin-bottom:5px; } #triModal .tri-tabs button{ padding:5px 4px; font-size:12px; }
-    #triModal[data-tab="bag"] .bag-slot{ min-height:44px; }
+    #triModal[data-tab="bag"] .bag-slot{ min-height:52px; line-height:1.25; }
     #triModal[data-tab="bag"] #cmpBox{ font-size:10.5px; padding:6px; }
   }
 
@@ -837,7 +837,7 @@
   <div class="modal-bg" id="titleModal">
     <div class="modal-box" style="text-align:center;">
       <h2 style="font-size:22px;color:var(--gold-bright);margin:4px 0 6px;">暮色深淵</h2>
-      <p style="font-size:12px;color:var(--dim);margin:0 0 14px;">五難度（普通／困難／惡夢／地獄／混亂）・20張練功地圖・七色裝（白綠藍黃紫橘金，橘傳說／金神話不直掉）・寶石連結・遇強則強彈性縮放</p>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 8px;">20張練功地圖・七色裝・寶石連結・遇強則強<br>打寶練功，怪物也會演化反制你</p><p id="loginVer" style="font-size:10.5px;color:#8a7a5c;margin:0 0 12px;"></p>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button type="button" class="btn-gold" id="btnTitleNew">⚔️ 登入遊戲（人物選擇）</button>
       </div>
@@ -908,7 +908,7 @@
         <div class="tri-col" id="triColBag">
           <div class="col-title"><span>背包（<span id="bagCnt">0</span>/1000）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
           <div class="bag-filters" id="bagFilters"></div><div class="bag-grid" id="bagGrid"></div>
-          <div style="font-size:10px;color:var(--dim);">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-gold)">金</span>・<span style="color:var(--r-orange)">橘</span></div>
+          <div style="font-size:10px;color:var(--dim);">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-orange)">橘</span>・<span style="color:var(--r-gold)">金</span></div>
         </div>
         <div class="cmp-box cmp-sticky" id="cmpBox">點選右側背包裝備即可檢視 <strong>綠↑／紅↓ 差值比對</strong>，並可裝備／存入倉庫／賣出。</div>
       </div>
@@ -1811,6 +1811,8 @@
       gems: { chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
       talents: ['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}
     };
+    Object.values(profile.equipped).forEach(it=>{ it.req={}; }); // 起始裝無六維需求，1級全職業直接穿
+    profile.bag.forEach(it=>{ if(it.kind!=='gem')it.req={}; });
     profile.equipped.weapon.name = '粗鍛·' + (cid==='knight' ? (stance==='1h'?'劍盾':'大劍') : CLASSES[cid].weapon);
     profile.equipped.offhand.name = '粗鍛·' + ({knight:'盾牌',archer:'箭袋',mage:'法器',priest:'聖典盾'}[cid]||'副手');
     const _bw=profile.bag.find(x=>x.slot==='weapon'); if(_bw)_bw.name='備用·'+CLASSES[cid].weapon;
@@ -2212,7 +2214,7 @@
       physDef:_pDef, magicDef:_mDef, elemResist, physRed, magicRed, elemRed, element, dmgType, elasticF: sc.factor,
       buffs:{atk:0,def:0,spd:0,shield:0,regen:0}, buffKind:'', debuffCd: 1.6+Math.random()*1.6, selfBuffCd: 6+Math.random()*4, skillCd: 2.5+Math.random()*2, chargeT:0, slamT:0, enraged:false, summoned:false,
       adaptEl: dominantElement(), adaptLv: adaptLevel(dominantElement()), spd: (rank==='brute'?58:rank==='mage'?60:72)*_spdMul,
-      r: cfg.sz * 0.28, sz: cfg.sz, col: cfg.col, atkCd: 0.8, buffCd: 3.5, buffTimer: 0, flash: 0, phase: Math.random()*6, right: false
+      r: cfg.sz * 0.28, sz: cfg.sz, col: cfg.col, atkCd: 0.8, buffCd: 3.5, buffTimer: 0, flash: 0, phase: Math.random()*6, right: false, homeX:Math.max(BOUNDS.x1,Math.min(BOUNDS.x2,x)), homeY:Math.max(BOUNDS.y1,Math.min(BOUNDS.y2,y)), aggro:!!opts.aggro, spawnGrace:opts.grace||0
     });
   }
   // 怪物增益技能：攻擊/防禦/速度/護盾/回血/再生，怪物法師群體、精英以上自我
@@ -2235,26 +2237,33 @@
     c.textContent=(act.length||hasA)?('⬇️降益 '+act.map(d=>`${d.ico}${d.name}${Math.ceil(player.debuffs[d.id])}s`).join(' ')+(hasA?` ⬇️A案${Math.ceil(player.aDebuff.t)}s`:'')):'';
     c.style.display=(act.length||hasA)?'':'none'; }
 
+  function farSpawnPoint(minD){ // 王/刷怪出生點：離玩家至少 minD，不貼臉；優先路線深處
+    let bx=1900,by=520,bd=-1;
+    const cand=[[1900,520],[660,520],[1900,1080],[660,1080],[1280,300],[1280,1300]];
+    if(window.__SYS&&__SYS.route&&__SYS.route.length>1){ const en=__SYS.route[__SYS.route.length-1]; cand.unshift([en[0],en[1]]); }
+    cand.forEach(([x,y])=>{ const d=Math.hypot(x-player.x,y-player.y); if(d>bd){bd=d;bx=x;by=y;} });
+    if(bd<minD){ const a=Math.atan2(by-player.y,bx-player.x); bx=player.x+Math.cos(a)*minD; by=player.y+Math.sin(a)*minD; }
+    return {x:Math.max(BOUNDS.x1+40,Math.min(BOUNDS.x2-40,bx)),y:Math.max(BOUNDS.y1+40,Math.min(BOUNDS.y2-40,by))}; }
   function enterMap(mapId, riftTier = 0) {
     profile.map = mapId; activeRiftTier = riftTier;
     const m = getMap(mapId), s = getStats();
     player = {
       x: 1280, y: m.isSafe ? 840 : 800, angle: 0, right: true, moving: false,
       hp: s.maxHp, sh: s.maxShield, mp: s.maxMp, maxMp: s.maxMp, hpPot: Math.min(potionCap(s), player.hpPot??100), mpPot: Math.min(potionCap(s), player.mpPot??100),
-      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: 0, debuffs:{}, hpPotCd:0, mpPotCd:0, manualPotCd:0, healCd:0, recentDmg:0, lastHitDmg:0, healState:'待命', healThreshold:50
+      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: m.isSafe?0:2.5, debuffs:{}, hpPotCd:0, mpPotCd:0, manualPotCd:0, healCd:0, recentDmg:0, lastHitDmg:0, healState:'待命', healThreshold:50
     };
-    enemies = []; loots = []; slashes = []; bolts = []; arrows = []; beams = []; novas = []; texts = []; fps = []; vfx = [];
+    enemies = []; loots = []; slashes = []; bolts = []; arrows = []; beams = []; novas = []; texts = []; fps = []; vfx = []; spawnT = 5; // 進圖先喘息，環境刷怪延後
     if (!m.isSafe) {
       spawnEnemy('minion', 1460, 700); spawnEnemy('minion', 1080, 680); spawnEnemy('minion', 1500, 860);
       spawnEnemy('brute', 1380, 620); spawnEnemy('mage', 1620, 720);
       spawnEnemy('elite', 1120, 560);
       { const eco=worldEco(); // 小王生態：世界線越危險越常出現，場上最多一隻
-        if(profile.inTower||Math.random()<eco.miniRate+.35)spawnEnemy('miniBoss', 1540, 520);
-        if(!profile.inTower&&Math.random()<eco.majorRate)spawnEnemy('majorBoss', 1780, 460); }
+        if(profile.inTower||(mapNo()>1&&Math.random()<eco.miniRate+.35))spawnEnemy('miniBoss', 1540, 520); // 第一圖不疊小王/大王，新手先打小怪群
+        if(!profile.inTower&&mapNo()>2&&Math.random()<eco.majorRate)spawnEnemy('majorBoss', 1780, 460); }
       spawnEnemy(riftTier >= 3 ? 'majorBoss' : 'zoneBoss', 1680, 580, {force:riftTier>=3});
       if(!riftTier && !profile.inTower){ const lr=causalPending();
         if(lr){ spawnEnemy(lr, 1900, 520); const C=causalState(),pool=C.pools[lr];
-          announce(`☯ ${RANK_CFG[lr].label}登場！`,`因果連戰 ${C.queue.map(r=>RANK_CFG[r].label).join('→')}・陽${(+pool.yang).toFixed(1)}/陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}・基礎經驗${causalBasePct(lr,profile.level)}%`,{}); } }
+          announce(`☯ ${RANK_CFG[lr].label}在深處等你！`,`因果連戰 ${C.queue.map(r=>RANK_CFG[r].label).join('→')}・陽${(+pool.yang).toFixed(1)}/陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}・基礎經驗${causalBasePct(lr,profile.level)}%`,{}); } }
       if(!riftTier) loots.push({ x:1180, y:820, item:makeItem(null, 0), bob:0 }); // 練功塔不掉裝備
     }
     calcElastic('minion'); spawnVfx('teleport',player.x,player.y+6,{r:70}); updateHud(); saveNow();
@@ -2339,7 +2348,7 @@
     if(LADDER_RANKS.includes(e.rank)){ const out=causalSettle(e.rank,'win'); const C=causalState();
       announce(`☯ ${RANK_CFG[e.rank].label}擊敗！`,`陽能量+${out.add.yang}・經驗${xpGain}%（基礎${causalBasePct(e.rank,profile.level)}%×因果倍率${(e.causalXpMult||1).toFixed(2)}）・能量池 ${causalSummary().poolTxt}`,{});
       const nxt=causalPending();
-      if(nxt) setTimeout(()=>{ if(state==='playing'&&!getMap(profile.map).isSafe&&!enemies.some(x=>LADDER_RANKS.includes(x.rank)&&x.hp>0)){ spawnEnemy(nxt,1900,520); const pool=causalState().pools[nxt];
+      if(nxt) setTimeout(()=>{ if(state==='playing'&&!getMap(profile.map).isSafe&&!enemies.some(x=>LADDER_RANKS.includes(x.rank)&&x.hp>0)){ const _sp=farSpawnPoint(780); spawnEnemy(nxt,_sp.x,_sp.y,{grace:2}); const _nb=enemies[enemies.length-1]; if(_nb)addText({x:_nb.x,y:_nb.y-150,vy:-24,txt:`☯ ${RANK_CFG[nxt].label}降臨（2秒後開戰）`,col:'#ffd042',sz:16,life:2,max:2}); const pool=causalState().pools[nxt];
         announce(`☯ 連戰・${RANK_CFG[nxt].label}登場！`,`陽${(+pool.yang).toFixed(1)}/陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}`,{}); updateHud(); } },900); }
     const _blueGain=LADDER_RANKS.includes(e.rank)?({dayBoss:5,weekBoss:10,monthBoss:20,yearBoss:50}[e.rank]||5):profile.inTower&&(e.rank==='zoneBoss'||e.rank==='majorBoss')?3:e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:rollBlueDrop(e.rank,_mf.total);
     if(_blueGain){ensureProfile();profile.blueDiamonds+=_blueGain;addText({x:e.x,y:e.y-e.sz*0.9,vy:-44,txt:`+${_blueGain} 🔷藍鑽`,col:'#74c0fc',sz:13,life:0.9,max:0.9});}
@@ -2603,7 +2612,7 @@
         let rk = rr < 0.15 ? 'mage' : rr < 0.35 ? 'brute' : rr < 0.35+eco.eliteRate+(_sz?_sz.eliteBonus:0) ? 'elite' : 'minion';
         if(!profile.inTower&&Math.random()<eco.majorRate*.12)rk='majorBoss';
         else if(!profile.inTower&&Math.random()<eco.miniRate*.15)rk='miniBoss';
-        spawnEnemy(rk, player.x + Math.cos(a)*410, player.y + Math.sin(a)*310);
+        spawnEnemy(rk, player.x + Math.cos(a)*(680+Math.random()*180), player.y + Math.sin(a)*(500+Math.random()*140), {grace:0.8}); // 環境怪遠處出生走過來，不貼臉刷
       }
     }
 
@@ -2617,6 +2626,17 @@
       if(e.buffs)Object.keys(e.buffs).forEach(k=>e.buffs[k]=Math.max(0,e.buffs[k]-dt));
       if(e.buffs&&e.buffs.regen>0)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*0.012*dt); // 再生增益
       if(e.poisonT>0){ e.poisonT-=dt; e._poisonTick=(e._poisonTick||0)+dt; if(e._poisonTick>=0.5){ e._poisonTick=0; const pd=Math.max(1,Math.round((e.poisonDps||0)*0.5)); e.hp-=pd; addText({x:e.x+14,y:e.y-e.sz*0.5,vy:-34,txt:`☠️${pd}`,col:'#69db7c',sz:11,life:.55,max:.55}); if(e.hp<=0)onKill(e); } } // 弓手毒箭持續毒傷
+
+      // 索敵距離（自玩修）：全圖怪不再一起追殺；走近/被打才開戰，王守深處不貼臉
+      { const _pd0=Math.hypot(player.x-e.x,player.y-e.y);
+        const _aggroR=profile.inTower?99999:({minion:460,brute:500,mage:540,elite:560,miniBoss:640,majorBoss:680,zoneBoss:720,dayBoss:720,weekBoss:720,monthBoss:720,yearBoss:720}[e.rank]||480);
+        if(e.spawnGrace>0)e.spawnGrace-=dt;
+        if(!e.aggro&&(_pd0<_aggroR||e.hp<e.maxHp))e.aggro=true;
+        if(e.aggro&&!profile.inTower&&_pd0>1250&&e.hp>=e.maxHp)e.aggro=false; // 拉太遠脫戰回位，不全圖追
+        if(!e.aggro||e.spawnGrace>0){ e.moving=false;
+          if(!e.aggro&&e.homeX!==undefined){ const _hd=Math.hypot(e.homeX-e.x,e.homeY-e.y);
+            if(_hd>36){ e.moving=true; e.right=e.homeX>=e.x; e.x+=(e.homeX-e.x)/_hd*e.spd*0.7*dt; e.y+=(e.homeY-e.y)/_hd*e.spd*0.6*dt; e.phase+=dt*(4+e.spd/20); } }
+          continue; } }
       // 怪物增益技能：法師群體增益（攻/防/速/盾/治療/再生輪替）
       if (e.rank === 'mage') {
         e.buffCd -= dt;
@@ -2648,7 +2668,7 @@
       if(BOSS_RANKS.includes(e.rank)&&!e.enraged&&e.hp<e.maxHp*0.30){ e.enraged=true; e.dmg=Math.round(e.dmg*1.30);
         addText({x:e.x,y:e.y-e.sz-30,vy:-34,txt:'🔥 狂暴！攻擊+30% 速度+25%',col:'#ff6b6b',sz:14,life:1.1,max:1.1}); Snd.buff(); }
       if(['zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(e.rank)&&!e.summoned&&e.hp<e.maxHp*0.50){ e.summoned=true;
-        for(let k=0;k<3;k++)spawnEnemy(k===0?'mage':'minion',e.x+(k-1)*130,e.y+90);
+        for(let k=0;k<3;k++)spawnEnemy(k===0?'mage':'minion',e.x+(k-1)*150,e.y+110,{grace:0.8,aggro:true});
         addText({x:e.x,y:e.y-e.sz-30,vy:-34,txt:'👹 召喚援軍！',col:'#ff8844',sz:14,life:1.1,max:1.1}); }
       if(e.slamT>0){ e.slamT-=dt; if(e.slamT<=0&&d<200&&player.inv<=0){ hurtPlayer(e,Math.round(e.dmg*1.6*(1-s.dmgRed)),{label:'💥震地 '}); if(state==='dead')return; } }
       else if(BOSS_RANKS.includes(e.rank)&&e.skillCd<=0&&d<250){ e.skillCd=7; e.slamT=0.8;
@@ -2757,17 +2777,19 @@
       ctx.fillStyle='rgba(0,0,0,0.36)';ctx.beginPath();ctx.ellipse(n.x,n.y+8,29,9,0,0,Math.PI*2);ctx.fill();
       const [key,filter]=npcSprite[n.id]||['mage','none'],sp=sprites[key];
       if(sp&&sp.complete&&sp.naturalWidth){const h=118,w=h*(sp.naturalWidth/sp.naturalHeight);ctx.drawImage(filter!=='none'?tintedSprite(key,sp,filter):sp,n.x-w/2,n.y-h+8+bob,w,h);} // NPC 染色快取
-      ctx.font='800 15px "Noto Sans TC",sans-serif';ctx.textAlign='center';
-      const label=`${n.ico} ${n.label}`,lw=ctx.measureText(label).width+22;
-      ctx.fillStyle='rgba(8,10,14,0.78)';ctx.strokeStyle='rgba(255,211,130,0.75)';ctx.lineWidth=1.4;
-      ctx.beginPath();ctx.roundRect(n.x-lw/2,n.y-142+bob,lw,25,8);ctx.fill();ctx.stroke();
-      ctx.fillStyle='#fff0c4';ctx.fillText(label,n.x,n.y-125+bob);
+      const _ns=Math.max(1,Math.min(2.1,1/Math.max(.42,scale||1))); // 名牌反鏡頭縮放，手機也讀得到
+      ctx.font=`800 ${Math.round(15*_ns)}px "Noto Sans TC",sans-serif`;ctx.textAlign='center';
+      const label=`${n.ico} ${n.label}`,lw=ctx.measureText(label).width+22*_ns;
+      ctx.fillStyle='rgba(8,10,14,0.82)';ctx.strokeStyle='rgba(255,211,130,0.85)';ctx.lineWidth=1.4*_ns;
+      ctx.beginPath();ctx.roundRect(n.x-lw/2,n.y-142+bob-12*_ns,lw,25*_ns,8*_ns);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#fff0c4';ctx.fillText(label,n.x,n.y-125+bob-4*_ns);
     });
-    ctx.font='900 17px "Noto Sans TC",sans-serif';ctx.textAlign='center';
-    const lw=ctx.measureText('🌀 傳送石柱').width+26;
-    ctx.fillStyle='rgba(5,16,28,0.82)';ctx.strokeStyle='rgba(125,215,255,0.9)';ctx.lineWidth=1.6;
-    ctx.beginPath();ctx.roundRect(wp.x-lw/2,wp.y-176,lw,29,9);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#c9efff';ctx.fillText('🌀 傳送石柱',wp.x,wp.y-156);
+    const _ws=Math.max(1,Math.min(2.1,1/Math.max(.42,scale||1)));
+    ctx.font=`900 ${Math.round(17*_ws)}px "Noto Sans TC",sans-serif`;ctx.textAlign='center';
+    const lw=ctx.measureText('🌀 傳送石柱').width+26*_ws;
+    ctx.fillStyle='rgba(5,16,28,0.85)';ctx.strokeStyle='rgba(125,215,255,0.95)';ctx.lineWidth=1.6*_ws;
+    ctx.beginPath();ctx.roundRect(wp.x-lw/2,wp.y-176-14*_ws,lw,29*_ws,9*_ws);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#c9efff';ctx.fillText('🌀 傳送石柱',wp.x,wp.y-156-5*_ws);
   }
 
   function hash01(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);}
@@ -3079,7 +3101,7 @@
     setText(elById('uiGoldChip'),`💰 ${profile.gold.toLocaleString()}`);
     setText(elById('uiSoulChip'),`💎 靈魂石 ${profile.souls}`); const _bc=elById('uiBlueChip'); if(_bc)_bc.textContent=`🔷 藍鑽 ${(profile.blueDiamonds||0).toLocaleString()}`;
     setText(elById('uiElasticChip'),`${lastElastic>1.05?'遇強則強':lastElastic<0.95?'遇弱則弱':'彈性'} ${lastElastic.toFixed(2)}x（浮動${lastElasticRange[0].toFixed(2)}-${lastElasticRange[1].toFixed(2)}）`);
-    setText(elById('uiMapTitle'),m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`練功地圖(${mapBaseLv()}-${mapTopLv()})・怪Lv.${mapBaseLv()}-${mapTopLv()}混・腐敗${(profile.worldline||{})[mapNo()]||0}`));
+    setText(elById('uiMapTitle'),m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`(${mapBaseLv()}-${mapTopLv()}) ${REGION_NAMES[mapNo()-1]||''}`)); // 地圖名短版不被擠成一字，腐敗看選單/世界線面板
     setText(elById('uiDiffTitle'),d.name + '・' + getDensity().name);
     ensureProfile(); const _el=dominantElement(); setText(elById('uiEvoChip'),`演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:''));
     setText(elById('uiHpPot'),`${player.hpPot}/${potionCap(s)}`); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCap(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
@@ -3091,7 +3113,7 @@
     sw.textContent = profile.stance==='1h' ? '🛡️ 劍盾' : '⚔️ 大劍';
     const setCd = (id, v) => { const el = elById(id); if (v>0.05) { el.classList.remove('hidden'); el.textContent = v.toFixed(1); } else el.classList.add('hidden'); };
     setCd('cdAtk', player.atkCd); setCd('cdDash', player.dashCd); setCd('cdShield', player.shCd); setCd('cdUlt', player.ultCd);
-    const boss = enemies.find(e => LADDER_RANKS.includes(e.rank)) || enemies.find(e => e.rank==='zoneBoss'||e.rank==='majorBoss');
+    const boss = enemies.find(e => (LADDER_RANKS.includes(e.rank)||e.rank==='zoneBoss'||e.rank==='majorBoss') && (e.aggro||Math.hypot(e.x-player.x,e.y-player.y)<760)); // 王血條接近/開戰才跳，不進圖就壓畫面
     const bh = elById('bossHud');
     if (boss) { bh.classList.remove('hidden'); setText(elById('bossNameTxt'),`${RANK_CFG[boss.rank].label}・${boss.name}`); const pct = Math.max(0, Math.round(boss.hp/boss.maxHp*100)); setText(elById('bossPctTxt'),pct+'%'); setWidth(elById('bossFill'),pct+'%'); }
     else bh.classList.add('hidden');
@@ -3144,13 +3166,14 @@
         } else if(it.kind==='gem'){ const c=gemCat(it.gemCat); normalizeGemColor(it); const gc=gemColorOf(it); el.style.borderColor=gc.color; el.title=`${gemColorLabel(it)}${c.name} T${it.tier} ×${it.count}｜${gc.desc}｜${c.desc}`;
           el.innerHTML=`<span class="slot-tier" style="color:${gc.color}">${gc.name}T${it.tier}</span><span class="slot-ico">${c.ico}</span><span style="color:${gc.color};font-size:8px;">${it.name.replace('寶石','')}×${it.count}</span>`;
         } else { const rc = getRar(it.rarity).color; el.style.borderColor = rc;
-          normalizeItemSockets(it); el.innerHTML = `<span class="slot-tier">T${it.tier}</span><span class="slot-ico">${SLOTS[it.slot].ico}</span><span style="color:${rc};font-size:8.5px;">${getRar(it.rarity).name}裝${reqCheck(it).ok?'✓':'✗'}</span><span style="font-size:8px;color:#9ce3ff;">${socketIcons(it)}${(it.socketed||[]).length}/${it.sockets}孔</span>`; el.title=`${it.name}｜${socketDetail(it)}｜需求 ${Object.entries(it.req||{}).map(([id,v])=>attrName(id)+v).join('・')}｜詞綴 ${itemAttrsText(it)}`; }
+          normalizeItemSockets(it); const _up=itemPow(it)>itemPow(profile.equipped[it.slot]); el.innerHTML = `<span class="slot-tier">T${it.tier}</span>${_up?'<span style="position:absolute;top:1px;right:3px;color:#69db7c;font-size:10px;font-weight:900;">▲</span>':''}<span class="slot-ico">${SLOTS[it.slot].ico}</span><span style="color:${rc};font-size:9px;font-weight:800;">${SLOTS[it.slot].name}・${getRar(it.rarity).name}${reqCheck(it).ok?'✓':'✗'}</span><span style="font-size:8px;color:#9ce3ff;">${socketIcons(it)}${(it.socketed||[]).length}/${it.sockets}孔${_up?'・可換上':''}</span>`; el.title=`${it.name}｜${socketDetail(it)}｜需求 ${Object.entries(it.req||{}).map(([id,v])=>attrName(id)+v).join('・')}｜詞綴 ${itemAttrsText(it)}`; }
         el.addEventListener('click', () => { selectedBagIdx = i; renderTri(); });
       }
       bg.appendChild(el);
     }
 
     const cmp = document.getElementById('cmpBox');
+    if(selectedBagIdx<0){ const _fi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.kind!=='mat'); if(_fi>=0)selectedBagIdx=_fi; } // 開背包直接顯示第一件比對，不留大片空白
     const sel = profile.bag[selectedBagIdx];
     if (sel && sel.kind==='mat') {
       const md=matDef(sel.matId);
@@ -4127,7 +4150,7 @@
     enemies.forEach(e=>{ const n=counts[e.rank]=(counts[e.rank]||0)+1;
       const t=Math.max(.1,Math.min(.98,(rankT[e.rank]??.4)+(n-1)*.07));
       const rp=routePointAt(SYS.route,t), off=(n%2?1:-1)*62;
-      e.x=rp.x-rp.dy*off; e.y=rp.y+rp.dx*off; e._px=e.x; e._py=e.y; });
+      e.x=rp.x-rp.dy*off; e.y=rp.y+rp.dx*off; e._px=e.x; e._py=e.y; e.homeX=e.x; e.homeY=e.y; e.aggro=false; });
     loots.forEach(l=>{ const rp=routePointAt(SYS.route,.08); l.x=rp.x; l.y=rp.y+70; });
     // 程序道具沿路線放（增益石在彎角、寶箱酒桶在走廊邊），不再隨機撒滿圖
     procProps.forEach((pr,i)=>{ const t=.1+ (i/(Math.max(1,procProps.length-1)))*.84;
@@ -4885,8 +4908,8 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.30-petpickup-1';
-  SYS.version=GAME_VERSION;
+  const GAME_VERSION='2026.12.30-selfplay-1';
+  SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
   function hotSafeMoment(){
@@ -5069,6 +5092,15 @@
       const fullLeft=loots.length, toastTxt=[...document.querySelectorAll('#toastWrap .toast')].map(t=>t.textContent).join('|');
       document.body.dataset.pickupTest=`left=${picked.left} bagDelta=${picked.bagDelta} goldDelta=${picked.goldDelta} hpPot=${picked.hpPot} gemInBag=${picked.gemInBag} fullLeft=${fullLeft} bag=${profile.bag.length} toast=${toastTxt}`;
       console.log(document.body.dataset.pickupTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='selfplay'){ profile.classId='knight'; profile.level=1; enterMap('crypt'); state='playing'; spawnT=9999;
+      const far=enemies.filter(e=>Math.hypot(e.x-player.x,e.y-player.y)>760); const hp0=player.hp;
+      for(let k=0;k<150;k++)update(1/30); // 5秒站著不動：遠怪不應全圖追殺
+      const boss=enemies.find(e=>LADDER_RANKS.includes(e.rank)); const bossBarHidden=document.getElementById('bossHud').classList.contains('hidden');
+      const aggroN=enemies.filter(e=>e.aggro).length; const mapTitle=document.getElementById('uiMapTitle').textContent;
+      const _sp=farSpawnPoint(780); const farD=Math.round(Math.hypot(_sp.x-player.x,_sp.y-player.y));
+      selectedBagIdx=-1; renderTri(); const cmpTxt=document.getElementById('cmpBox').innerText.slice(0,60); const bagLbl=document.querySelector('#bagGrid .bag-slot')?.innerText.replace(/\n/g,'/');
+      document.body.dataset.selfplayTest=`enemies=${enemies.length} far=${far.length} aggroAfter5s=${aggroN} hp ${Math.round(hp0)}->${Math.round(player.hp)} boss=${boss?boss.rank+':aggro'+boss.aggro:'none'} bossBarHidden=${bossBarHidden} mapTitle=${mapTitle} farSpawnD=${farD} bagSel=${selectedBagIdx} bagLbl=${bagLbl} cmp=${cmpTxt}`;
+      console.log(document.body.dataset.selfplayTest); }
     if(new URLSearchParams(location.search).get('autotest')==='petpickup'){ const s=sysEnsure(); s.petOn=true; s.petPickup=true; profile.auto=false; enemies=[]; spawnT=9999;
       player.x=1280; player.y=760; player.hpPot=2; player.mpPot=2; player.buffT=0; const gold0=profile.gold, bag0=profile.bag.length;
       procProps=[{type:'chest',x:player.x+420,y:player.y,used:false,cd:0},{type:'barrel',x:player.x-420,y:player.y,used:false,cd:0},
