@@ -657,11 +657,6 @@
 
   /* === 人物/背包分頁正確（Zhang：按人物快捷鍵是背包，不對）===
      👤人物=屬性六維+裝備12格+詳細屬性；🎒背包=裝備比較+背包無上限；🏪NPC=三欄 */
-  .tri-tabs{ display:flex; gap:6px; margin:0 0 8px; flex:none; }
-  .tri-tabs button{ flex:1; padding:8px 4px; border-radius:9px; border:1.5px solid #5c4b37;
-    background:rgba(34,28,25,.92); color:var(--dim); font-weight:900; font-size:13px; cursor:pointer;
-    touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-  .tri-tabs button.act{ border-color:#ffd56b; color:#ffe394; background:rgba(74,56,28,.95); }
   #triModal[data-tab="char"] .tri-grid{ grid-template-columns:1fr!important; }
   #triModal[data-tab="char"] #triColNpc, #triModal[data-tab="char"] #triColBag,
   #triModal[data-tab="char"] #cmpBox{ display:none!important; }
@@ -712,7 +707,6 @@
   @media (orientation:landscape) and (max-height:520px){
     #triModal .modal-box.tri{ padding:8px; }
     #triModal .modal-head{ margin-bottom:4px; } #triModal .modal-head h2{ font-size:16px; }
-    #triModal .tri-tabs{ margin-bottom:5px; } #triModal .tri-tabs button{ padding:5px 4px; font-size:12px; }
     #triModal[data-tab="bag"] .bag-slot{ min-height:52px; line-height:1.25; }
     #triModal[data-tab="bag"] #cmpBox{ font-size:10.5px; padding:6px; }
   }
@@ -757,7 +751,6 @@
     #triModal[data-tab="npc"] .bag-slot{ min-height:46px; }
     #triModal[data-tab="npc"] .col-title{ font-size:12px; }
     #triModal[data-tab="npc"] .modal-head{ margin-bottom:4px; } #triModal[data-tab="npc"] .modal-head h2{ font-size:15px; }
-    #triModal[data-tab="npc"] .tri-tabs{ margin-bottom:5px; } #triModal[data-tab="npc"] .tri-tabs button{ padding:5px 4px; font-size:12px; }
   }
   @media (orientation:landscape) and (max-width:860px){
     #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:minmax(300px,1.15fr) 1fr!important; }
@@ -765,7 +758,7 @@
   /* === 三介面獨立（2026-12-31 朋友回饋：欄位很多看得擠）===
      👤人物=屬性+裝備；🎒背包=裝備比對+背包；🏪NPC=全寬獨立介面，
      不再塞背包欄與比對欄。NPC買/合成/分解所需物品清單都在服務內容內，
-     成品進🎒背包分頁查看；入口不變（人物鈕/背包鈕/走近NPC/上方三籤切換）。 */
+     成品進🎒背包介面查看；三介面完全獨立、無上方三籤，各自入口（人物鈕/背包鈕/城鎮NPC鈕/走近NPC）。 */
   #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:1fr!important;
     grid-template-areas:"npc"!important; grid-template-rows:minmax(0,1fr)!important; overflow:hidden!important; }
   #triModal[data-tab="npc"] #triColBag, #triModal[data-tab="npc"] #triColChar,
@@ -802,7 +795,6 @@
     align-items:center; font-size:calc(12px*var(--fs)); line-height:1.5; }
   #triModal[data-tab="npc"] #npcBody{ font-size:calc(12px*var(--fs))!important; line-height:1.55; }
   #triModal[data-tab="npc"] .wp-item button{ font-size:calc(12px*var(--fs)); min-height:36px; }
-  #triModal .tri-tabs button{ font-size:calc(13px*var(--fs)); }
   #triModal[data-tab="npc"] .npc-tab{ font-size:calc(13px*var(--fs)); }
   #triModal .col-title{ font-size:calc(12px*var(--fs)); }
   #triModal .modal-head h2{ font-size:calc(16px*var(--fs)); }
@@ -888,7 +880,9 @@
   <div id="menuBackdrop"></div>
   <div class="bc-bar" id="bcBar">
     <button type="button" class="menu-btn stance-btn hidden" id="btnSwapStance">⚔️ 雙手劍</button>
-    <button type="button" class="menu-btn" id="btnOpenTri">👤 人物/裝備</button>
+    <button type="button" class="menu-btn" id="btnOpenTri">👤 人物屬性</button>
+    <button type="button" class="menu-btn" id="btnOpenBag">🎒 背包</button>
+    <button type="button" class="menu-btn" id="btnOpenNpc">🏪 城鎮NPC</button>
     <button type="button" class="menu-btn" id="btnOpenGem">💎 寶石/天賦</button>
     <button type="button" class="menu-btn" id="btnOpenMap">🌀 地圖/難度</button>
     <button type="button" class="menu-btn" id="btnOpenSlots" style="border-color:#69db7c;color:#b2f2bb;font-weight:900">🔄 回人物選擇</button>
@@ -955,15 +949,10 @@
         <h2 id="triTitle">👤 人物屬性・裝備</h2>
         <button type="button" class="btn-dark" id="btnTriClose">關閉</button>
       </div>
-      <div class="tri-tabs" id="triTabs">
-        <button type="button" data-tri-tab="char" class="act">👤 人物屬性</button>
-        <button type="button" data-tri-tab="bag">🎒 背包</button>
-        <button type="button" data-tri-tab="npc">🏪 城鎮NPC</button>
-      </div>
       <div class="tri-grid">
         <!-- LEFT: NPC Services -->
         <div class="tri-col" id="triColNpc">
-          <div class="col-title"><span>城鎮 NPC 功能（買/合成成品進🎒背包分頁）</span><span id="npcGoldTxt">💰 0</span></div>
+          <div class="col-title"><span>城鎮 NPC 功能（買/合成成品進🎒背包介面）</span><span id="npcGoldTxt">💰 0</span></div>
           <div class="npc-tabs" id="npcTabs">
             <button type="button" class="npc-tab act" data-npc="shop">交易</button>
             <button type="button" class="npc-tab" data-npc="gamble">賭注</button>
@@ -3577,7 +3566,7 @@
       fs.innerHTML=frogSynthHtml();
       nb.appendChild(fs); bindFrogSynth(fs);
     } else if (npcTab==='stash') {
-      if (!profile.stash.length) nb.innerHTML = '<div style="color:var(--dim)">個人倉庫目前是空的，可到🎒背包分頁點「存倉庫」。</div>';
+      if (!profile.stash.length) nb.innerHTML = '<div style="color:var(--dim)">個人倉庫目前是空的，可到🎒背包介面點「存倉庫」。</div>';
       profile.stash.forEach((it, idx) => {
         const r = document.createElement('div'); r.className = 'wp-item';
         r.innerHTML = it.kind==='mat'?`<span style="color:${matDef(it.matId).color};font-weight:700;">${matDef(it.matId).ico} ${matDef(it.matId).name} ×${it.count}（特產${'★'.repeat(matDef(it.matId).tier)}）</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`:it.kind==='gem'?`<span style="color:${gemColorOf(normalizeGemColor(it)).color};font-weight:700;">${gemCat(it.gemCat).ico} ${gemColorLabel(it)}${it.name} T${it.tier} ×${it.count}</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`:`<span style="color:${getRar(it.rarity).color};font-weight:700;">${SLOTS[it.slot].ico} [${getRar(it.rarity).name}] T${it.tier} ${it.name}</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`;
@@ -3774,17 +3763,19 @@
     Snd.loot(); saveNow(); renderShop(); updateHud(); toast(`🛒 購買成功：${it.name}`,'#74c0fc'); }
   document.getElementById('btnOpenShop').onclick=()=>{Snd.init();dailyBlueCheck();renderShop();document.getElementById('shopModal').classList.remove('hidden');};
   document.getElementById('btnShopClose').onclick=()=>document.getElementById('shopModal').classList.add('hidden');
-  // 人物/背包/NPC 分頁：人物快捷鍵開人物屬性，不是背包（Zhang 更正）
+  // 人物/背包/NPC 三介面完全獨立（2026-12-31 Zhang：拿掉上方三籤，不要三個在一起）
+  // 👤人物鈕只開人物屬性・裝備；🎒背包鈕只開背包・裝備比對；🏪城鎮NPC鈕/走近NPC只開城鎮NPC。
+  // 介面內沒有切換籤，要換介面先關閉再點各自入口。
   function applyTriTab(tab){ const m=document.getElementById('triModal'); if(!m)return;
     m.dataset.tab=tab;
     document.getElementById('triTitle').textContent =
-      tab==='bag' ? '🎒 背包・裝備比對' : tab==='npc' ? '🏪 城鎮NPC' : '👤 人物屬性・裝備';
-    document.querySelectorAll('#triTabs [data-tri-tab]').forEach(b=>b.classList.toggle('act',b.dataset.triTab===tab)); }
+      tab==='bag' ? '🎒 背包・裝備比對' : tab==='npc' ? '🏪 城鎮NPC' : '👤 人物屬性・裝備'; }
   function openTriTab(tab){ renderTri(); applyTriTab(tab||'char');
     document.getElementById('triModal').classList.remove('hidden'); }
   window.openTriTab=openTriTab; window.applyTriTab=applyTriTab;
-  document.querySelectorAll('#triTabs [data-tri-tab]').forEach(b=>b.onclick=()=>openTriTab(b.dataset.triTab));
   document.getElementById('btnOpenTri').onclick = () => { Snd.init(); openTriTab('char'); };
+  document.getElementById('btnOpenBag').onclick = () => { Snd.init(); openTriTab('bag'); };
+  document.getElementById('btnOpenNpc').onclick = () => { Snd.init(); openTriTab('npc'); };
   document.getElementById('btnTriClose').onclick = () => document.getElementById('triModal').classList.add('hidden');
   document.querySelectorAll('#npcTabs .npc-tab').forEach(b => b.onclick = () => { npcTab=b.dataset.npc; renderTri(); });
   document.getElementById('btnSellJunk').onclick = (ev) => {
@@ -4765,7 +4756,7 @@
     document.querySelectorAll('[data-icon]').forEach(b=>{ let _lastPress=0; const press=()=>{ const now=Date.now(); if(now-_lastPress<450)return; _lastPress=now; const s=sysEnsure(),k=b.dataset.icon;
       if(k==='sys')openSysPanel();
       else if(k==='gem'){renderGem();document.getElementById('gemModal').classList.remove('hidden');}
-      else if(k==='tri'){openTriTab('char');} // 👤人物=人物屬性/裝備分頁，不是背包
+      else if(k==='tri'){openTriTab('char');} // 👤人物=人物屬性・裝備獨立介面，不是背包
       else if(k==='bag'){openTriTab('bag');}
       else if(k==='shop'){renderShop();document.getElementById('shopModal').classList.remove('hidden');}
       else if(k==='portal'){document.getElementById('btnHome').click();}
@@ -5865,7 +5856,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-fontfix-1';
+  const GAME_VERSION='2026.12.31-tri3ui-2';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6391,7 +6382,7 @@
       openTriTab('npc');
       const npcState=`tab=${document.getElementById('triModal').dataset.tab} title=${document.getElementById('triTitle').textContent} char=${vis('triColChar')} bag=${vis('triColBag')} npc=${vis('triColNpc')} cmp=${vis('cmpBox')} npcW=${Math.round(document.getElementById('triColNpc').getBoundingClientRect().width)} modalW=${Math.round(document.querySelector('#triModal .modal-box').getBoundingClientRect().width)}`;
       const want=new URLSearchParams(location.search).get('tab')||'char'; openTriTab(want);
-      document.body.dataset.triTabTest=`char[${charState}] bag[${bagState}] npc[${npcState}] shown=${want}`;
+      document.body.dataset.triTabTest=`char[${charState}] bag[${bagState}] npc[${npcState}] shown=${want} triTabs=${document.querySelectorAll('#triTabs,[data-tri-tab]').length} menuBtns=${['btnOpenTri','btnOpenBag','btnOpenNpc'].filter(id=>document.getElementById(id)).length}`;
       console.log(document.body.dataset.triTabTest); }
     if(new URLSearchParams(location.search).get('autotest')==='monsterall'){ profile.classId='knight'; profile.level=13; profile.stage=3; enterMap('crypt'); state='playing';
       const R={};
