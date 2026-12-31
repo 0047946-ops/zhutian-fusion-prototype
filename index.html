@@ -1658,9 +1658,10 @@
         <div style="display:flex;align-items:center;gap:6px"><span style="font-size:19px;line-height:1">${k.ico}</span><span style="font-weight:900;color:${cfg.col};font-size:15px">${k.room}</span><span style="margin-left:auto;color:${st.open?'#69db7c':'#ffa94d'};font-weight:900;font-size:11.5px">${st.open?'✅ 可挑戰':'🔒 '+st.reason}</span></div>
         <div style="color:var(--dim);font-size:11px;line-height:1.35;margin:3px 0">${k.rule}</div>
         <div style="font-size:11.5px">能量 陽${(+pool.yang).toFixed(1)}／陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}・基礎${causalBasePct(k.rank,profile.level||1)}%・${ladderState(k.rank).win}勝${ladderState(k.rank).loss}敗</div>
+        <div style="font-size:11.5px;color:#ffd8a8">${(()=>{const el=elasticFor(getStats().power,profile.level||1,profile.diff,0,k.rank);return `偵測戰力 ${getStats().power}／預期 ${el.expectPow}（×${el.ratio.toFixed(2)}）・${el.syncLabel}・王血×${el.hpF.toFixed(2)}傷×${el.dmgF.toFixed(2)}・獎勵×${el.rewardMult.toFixed(2)}`;})()}</div>
         <button type="button" class="btn-dark" data-king="${k.rank}" ${st.open?'':'disabled style="opacity:.45"'} style="width:100%;margin-top:5px;padding:6px;${st.open?`border-color:${cfg.col};color:${cfg.col};font-weight:900`:''}">進入${k.room}</button></div>`; }).join('');
     document.getElementById('kingsBody').innerHTML=
-      `<div style="color:var(--dim);margin-bottom:7px;font-size:12px">今日 ${new Date().getFullYear()}/${new Date().getMonth()+1}/${new Date().getDate()}（週${'日一二三四五六'[new Date().getDay()]}）・開放對準日曆：日王每日、週王每七日（週日）、月王每月最後一日、年王12/31。王不在練功地圖出現，勝敗能量都累積。</div>
+      `<div style="color:var(--dim);margin-bottom:7px;font-size:12px">今日 ${new Date().getFullYear()}/${new Date().getMonth()+1}/${new Date().getDate()}（週${'日一二三四五六'[new Date().getDay()]}）・開放對準日曆：日王每日、週王每七日（週日）、月王每月最後一日、年王12/31。王不在練功地圖出現，勝敗能量都累積。四王遇強則強・遇弱則弱：偵測挑戰者戰力同步王強弱，越強獎勵越好（經驗/金幣/藍鑽/碎片/掉落同步放大）。</div>
        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${cards}</div>`;
     m.classList.remove('hidden');
     m.querySelectorAll('[data-king]').forEach(b=>b.onclick=()=>enterKingRoom(b.dataset.king)); }
@@ -1675,7 +1676,8 @@
     enterMap(theme,0); state='playing'; enemies=[]; loots=[];
     spawnEnemy(rank,Math.min(BOUNDS.x2-80,player.x+520),Math.max(BOUNDS.y1+80,player.y-60),{force:true,grace:2,aggro:true}); // 王房登場看得到王，不貼臉
     const pool=causalState().pools[rank];
-    announce(`☯ ${RANK_CFG[rank].label}房間・挑戰開始！`,`${st.reason}・陽${(+pool.yang).toFixed(1)}/陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}・基礎經驗${causalBasePct(rank,profile.level)}%`,{});
+    { const _el=elasticFor(getStats().power,profile.level||1,profile.diff,0,rank);
+      announce(`☯ ${RANK_CFG[rank].label}房間・挑戰開始！`,`${st.reason}・${_el.syncLabel}（戰力${getStats().power}/預期${_el.expectPow}・王血×${_el.hpF.toFixed(2)}傷×${_el.dmgF.toFixed(2)}）・獎勵×${_el.rewardMult.toFixed(2)}・陽${(+pool.yang).toFixed(1)}/陰${(+pool.yin).toFixed(1)}・經驗×${causalXpMult(pool).toFixed(2)}・基礎經驗${causalBasePct(rank,profile.level)}%`,{}); }
     updateHud(); saveNow(); }
   { const _bk=document.getElementById('btnOpenKings'); if(_bk)_bk.onclick=()=>openKingsPanel(); }
 
@@ -1853,7 +1855,7 @@
 
   // 經驗：100% 升一級（xpNext 固定100）；四階段表與等級差修正在因果王區塊
   function xpNextFor(lv){ return 100; }
-  let lastElastic = 1.0;
+  let lastElastic = 1.0, lastRewardMult = 1.0, lastSyncLabel = '';
   // 遇強則強・遇弱則弱：以「該怪等級＋難度預期戰力」為基準比較玩家戰力。
   // 預期戰力依玩家基礎成長曲線（約140+43×Lv）加裝備成長校準；舊版用固定 recPow，
   // 目標戰力遠低於玩家實際戰力，導致永遠封頂1.18、弱者永遠不觸發（2026-12-29 修）。
@@ -1863,10 +1865,17 @@
   let lastElasticRange = [1,1];
   function elasticFor(power, monLv, diffId, roll, rank) {
     const lv = Math.max(1, monLv || 1);
-    const expectPow = (170 + 52 * lv) * (DIFF_EXPECT[diffId] || 1);
+    const expectPow = (480 + 46 * lv) * (DIFF_EXPECT[diffId] || 1); // 預期戰力校準：Lv1起始裝戰力約688，舊170+52Lv=222讓新手全變碾壓級；中後期與舊曲線接近
     const ratio = Math.max(0.1, (power || 0) / expectPow);
-    const baseHpF = Math.min(1.55, Math.max(0.72, Math.pow(ratio, 0.35)));
-    const baseDmgF = Math.min(1.35, Math.max(0.80, Math.pow(ratio, 0.22)));
+    const isKing = !!(rank && typeof LADDER_RANKS!=='undefined' && LADDER_RANKS.includes(rank));
+    const isBoss = !!(rank && typeof BOSS_RANKS!=='undefined' && BOSS_RANKS.includes(rank));
+    // 全同步遇強則強/遇弱則弱（2026-12-31 定案）：所有練功地圖＋練功塔＋五大難度
+    // 偵測挑戰者戰力（預期戰力含難度倍率），怪物同步強弱、獎勵同步：四王最強同步、精英/王次之、一般怪再次
+    const _tier = isKing ? {hpE:0.70,hpLo:0.50,hpHi:2.60,dmgE:0.45,dmgLo:0.65,dmgHi:1.90,rwE:0.60,rwLo:0.60,rwHi:2.50}
+                : isBoss ? {hpE:0.60,hpLo:0.55,hpHi:2.30,dmgE:0.40,dmgLo:0.68,dmgHi:1.75,rwE:0.55,rwLo:0.65,rwHi:2.30}
+                         : {hpE:0.50,hpLo:0.60,hpHi:2.00,dmgE:0.35,dmgLo:0.70,dmgHi:1.60,rwE:0.45,rwLo:0.70,rwHi:2.00};
+    const baseHpF = Math.min(_tier.hpHi, Math.max(_tier.hpLo, Math.pow(ratio, _tier.hpE)));
+    const baseDmgF = Math.min(_tier.dmgHi, Math.max(_tier.dmgLo, Math.pow(ratio, _tier.dmgE)));
     // 浮動區間（Zhang定案）：成長行為/裝備洞數/六維越多元，浮動寬度越大；每隻怪生成時在區間內浮動
     const beh = profile.behavior ? Object.values(profile.behavior).reduce((a,b)=>a+(b||0),0) : 0;
     const grow = profile.attrGrow ? Object.values(profile.attrGrow).reduce((a,b)=>a+(b||0),0) : 0; // 六維行為成長點
@@ -1874,19 +1883,23 @@
     const sockets = eqList.reduce((a,it)=>a+((it.socketed)?it.socketed.length:0),0);
     const eqScore = eqList.reduce((a,it)=>a+(it.tier||1)+({white:0,green:1,blue:2,yellow:3,purple:4,orange:5,gold:6}[it.rarity]||0),0); // 武器裝備盾牌飾品階級品質
     const healW = profile.classId==='priest' ? 0.035 : (profile.level>=35&&profile.subClass==='priest' ? 0.015 : 0); // 治療續航也放大浮動區間
-    const width = Math.min(0.17, 0.04 + beh/9000 + grow*0.0012 + sockets*0.003 + eqScore*0.0006 + healW);
+    const width = Math.min(isKing?0.22:isBoss?0.20:0.18, 0.04 + beh/9000 + grow*0.0012 + sockets*0.003 + eqScore*0.0006 + healW + (isKing?0.05:isBoss?0.04:0.03));
     let r = (roll===undefined ? Math.random()*2-1 : Math.max(-1,Math.min(1,roll)));
     if(rank && typeof BOSS_RANKS!=='undefined' && BOSS_RANKS.includes(rank) && ratio>1.15) r=Math.max(r,0); // 遇強則強：強者打王只抽浮動區間上半，王不抽弱
-    const hpF = Math.min(1.65, Math.max(0.65, baseHpF*(1+r*width)));
-    const dmgF = Math.min(1.42, Math.max(0.74, baseDmgF*(1+r*width*0.6)));
-    return { ratio, expectPow: Math.round(expectPow), hpF, dmgF, baseHpF, baseDmgF, width,
+    if(ratio<0.85) r=Math.min(r,0); // 遇弱則弱：弱者只抽浮動區間下半，怪不抽強（全地圖/塔/難度同步）
+    const hpF = Math.min(_tier.hpHi*1.1, Math.max(_tier.hpLo*0.85, baseHpF*(1+r*width)));
+    const dmgF = Math.min(_tier.dmgHi*1.08, Math.max(_tier.dmgLo*0.9, baseDmgF*(1+r*width*0.6)));
+    // 獎勵倍率依偵測強度（不依隨機浮動）：越強獎勵越好，弱者獎勵下修，封頂防無限（全怪同步）
+    const rewardMult = Math.min(_tier.rwHi, Math.max(_tier.rwLo, Math.pow(ratio, _tier.rwE)));
+    const syncLabel = ratio>=2.2?'🔥碾壓級強度同步':ratio>=1.5?'⚔️強度同步':ratio>=1.15?'⬆️遇強則強':ratio>0.85?'⚖️同級同步':ratio>0.6?'⬇️遇弱則弱':'🌱弱度同步';
+    return { ratio, expectPow: Math.round(expectPow), hpF, dmgF, baseHpF, baseDmgF, width, isKing, rewardMult, syncLabel,
              hpRange:[baseHpF*(1-width), baseHpF*(1+width)] };
   }
   function calcElastic(rank = 'minion', monLv = 0) {
     const d = getDiff(profile.diff), s = getStats(), m = getMap(profile.map);
     const mapMidLv = m.isSafe ? 1 : (monLv || profile.stageLv || 1);
     const el = elasticFor(s.power, mapMidLv, profile.diff, undefined, rank);
-    lastElastic = el.hpF; lastElasticRange = el.hpRange;
+    lastElastic = el.hpF; lastElasticRange = el.hpRange; lastRewardMult = el.rewardMult||1; lastSyncLabel = el.syncLabel||'';
     const r = RANK_CFG[rank] || RANK_CFG.minion;
     const baseHp = (220 + mapMidLv * 24) * d.hpM;
     const baseDmg = (18 + mapMidLv * 2.2) * d.dmgM;
@@ -1895,7 +1908,7 @@
     // 精英以上非因果王血傷隨怪等級成長，後期王不被玩家攻速(0.34秒一擊)DPS碾過；因果王已有階梯倍率不疊
     const bossLvScale = (BOSS_RANKS.includes(rank) && !LADDER_RANKS.includes(rank)) ? { hp:1+mapMidLv*0.018, dmg:1+mapMidLv*0.010 } : { hp:1, dmg:1 }; // 實打校準：四職業自動單吃區王全滅，血傷下修至吃力可過（2026-12-29）
     return {
-      factor: el.hpF, dmgFactor: el.dmgF, ratio: el.ratio,
+      factor: el.hpF, dmgFactor: el.dmgF, ratio: el.ratio, rewardMult: el.rewardMult||1, syncLabel: el.syncLabel||'', expectPow: el.expectPow, power: s.power,
       hp: Math.round(baseHp * r.hp * el.hpF * bossLvScale.hp),
       dmg: Math.round(baseDmg * r.dmg * el.dmgF * bossLvScale.dmg),
       xp: Math.round(baseXp*1000)/1000
@@ -2295,7 +2308,7 @@
       if(player.hp>0)smartHealTick(s);
       if(player.hp<=0){ const _lr=enemies.find(x=>LADDER_RANKS.includes(x.rank)&&x.hp>0);
         if(_lr){ const C=causalState(); const partKey=C.date+':'+_lr.rank;
-          if(!C.partXp[partKey]){ C.partXp[partKey]=1; const part=addXpPct(xpOverMap()?0:causalBasePct(_lr.rank,profile.level||1)*(_lr.causalXpMult||1)*0.2).pct;
+          if(!C.partXp[partKey]){ C.partXp[partKey]=1; const part=addXpPct(xpOverMap()?0:causalBasePct(_lr.rank,profile.level||1)*(_lr.causalXpMult||1)*(_lr.kingRewardMult||1)*0.2).pct;
             toast(`☯ 參與經驗 +${part}%（${RANK_CFG[_lr.rank].label}基礎20%）`,'#9ce3ff'); }
           { const out=causalSettle(_lr.rank,'loss'); saveNow();
             const _nxt={dayBoss:'能量累積明日日王',weekBoss:'能量累積下週王',monthBoss:'能量累積下個月王',yearBoss:'能量累積下一年王'}[_lr.rank];
@@ -2342,7 +2355,7 @@
       rank, name: nm, buffName: m.m.mageBuff, x: Math.max(BOUNDS.x1, Math.min(BOUNDS.x2, x)), y: Math.max(BOUNDS.y1, Math.min(BOUNDS.y2, y)),
       hp: Math.round(sc.hp*ls*_hpMul*ecoHp), maxHp: Math.round(sc.hp*ls*_hpMul*ecoHp), dmg: Math.round(sc.dmg*ls*_dmgMul*ecoDmg), adaptTypes, adaptAtkCdMul:_atkCdMul, xp: sc.xp*(opts.splitChild?.4:variant?1.6:1), monLv,
       variant, behavior, splitChild:!!opts.splitChild, halfHealed:false, counterCd:0, behaviorCd:2+Math.random()*3, groupAmpCd:5+Math.random()*5, monShield:0, dmgPlus1:Math.round(dmgPlus1*100)/100, causalYang:LADDER_RANKS.includes(rank)?causalState().pools[rank].yang:0, causalYin:LADDER_RANKS.includes(rank)?causalState().pools[rank].yin:0, causalStr:ls, causalXpMult:LADDER_RANKS.includes(rank)?causalXpMult(causalState().pools[rank]):1,
-      physDef:_pDef, magicDef:_mDef, elemResist, physRed, magicRed, elemRed, element, dmgType, elasticF: sc.factor,
+      physDef:_pDef, magicDef:_mDef, elemResist, physRed, magicRed, elemRed, element, dmgType, elasticF: sc.factor, kingRewardMult: sc.rewardMult||1, kingSyncLabel: sc.syncLabel||'', kingRatio: sc.ratio||1, kingPowerAtSpawn: sc.power||0, kingSyncCd: 1, syncRewardMult: sc.rewardMult||1, syncLabel: sc.syncLabel||'', syncPowerAtSpawn: sc.power||0,
       buffs:{atk:0,def:0,spd:0,shield:0,regen:0}, buffKind:'', debuffCd: 1.6+Math.random()*1.6, selfBuffCd: 6+Math.random()*4, skillCd: 2.5+Math.random()*2, chargeT:0, slamT:0, enraged:false, summoned:false,
       adaptEl: dominantElement(), adaptLv: adaptLevel(dominantElement()), spd: (rank==='brute'?58:rank==='mage'?60:72)*_spdMul,
       r: cfg.sz * 0.28, sz: cfg.sz, col: cfg.col, atkCd: 0.8, buffCd: 3.5, buffTimer: 0, flash: 0, phase: Math.random()*6, right: false, homeX:Math.max(BOUNDS.x1,Math.min(BOUNDS.x2,x)), homeY:Math.max(BOUNDS.y1,Math.min(BOUNDS.y2,y)), aggro:!!opts.aggro, spawnGrace:opts.grace||0
@@ -2450,21 +2463,21 @@
     const rankMul=LADDER_RANKS.includes(e.rank)?12:['zoneBoss','majorBoss'].includes(e.rank)?8:e.rank==='miniBoss'?4:e.rank==='elite'?2.5:e.rank==='brute'||e.rank==='mage'?1.5:1;
     if(profile.classId==='mage')gainBehavior('int',2.2*rankMul); else if(profile.classId==='priest'){gainBehavior('spi',2.0*rankMul);gainBehavior('int',.8*rankMul);} else if(profile.classId==='archer'){gainBehavior('agi',1.8*rankMul);gainBehavior('str',.8*rankMul);} else gainBehavior('str',2.2*rankMul);
     gainBehavior('vit',.45*rankMul); gainBehavior('agi',.35*rankMul); if(BOSS_RANKS.includes(e.rank))gainBehavior('cha',(e.rank==='elite'?2:6)*rankMul);
-    const _st=getStats(); const _xpBasePct=xpOverMap() ? 0 : LADDER_RANKS.includes(e.rank) ? causalBasePct(e.rank,profile.level||1)*(e.causalXpMult||1) : regularXpPct(e.rank,profile.level||1,e.monLv||profile.level||1);
+    const _st=getStats(); const _xpBasePct=xpOverMap() ? 0 : (LADDER_RANKS.includes(e.rank) ? causalBasePct(e.rank,profile.level||1)*(e.causalXpMult||1) : regularXpPct(e.rank,profile.level||1,e.monLv||profile.level||1))*(e.kingRewardMult||1); // 全同步獎勵：經驗依偵測強度放大/下修（地圖/塔/五難度）
     const _xpBonus=xpBonusBreakdown(_st), _mf=mfBreakdown(_st);
     const _xpAdded=addXpPoints(xpPctToPoints(_xpBasePct*(e.special?2.2:e.splitChild?0.4:e.variant?1.6:1)*_xpBonus.mult)); // 特殊怪×2.2/變異×1.6/分裂體×0.4（2026-12-30 補套用）
     const xpGain=_xpAdded.pct;
     if(_st.killHeal)player.hp=Math.min(_st.maxHp,player.hp+_st.maxHp*_st.killHeal); if(_st.killMana)player.mp=Math.min(_st.maxMp,player.mp+_st.killMana);
     addText({ x:e.x+18, y:e.y-e.sz*0.58, vy:-38, txt:xpOverMap()?`無經驗（此圖最多Lv.${mapTopLv()+1}）`:`+${xpGain}% 經驗`, col:xpOverMap()?'#ffa94d':'#9ce3ff', sz:11, life:0.7, max:0.7 });
     if(_xpAdded.levels&&xpOverMap()) setTimeout(()=>toast(`此圖最多升到Lv.${mapTopLv()+1}，已到頂無經驗，請前往練功地圖(${mapTopLv()+1}-${mapTopLv()+5})`,'#ffa94d'),600);
-    loots.push({ x:e.x, y:e.y, gold: Math.round(25 * (LADDER_RANKS.includes(e.rank)?25:e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1) * (1+_st.goldFind/100)), bob:0 });
-    const dropChance = Math.min(1,((BOSS_RANKS.includes(e.rank) ? 1.0 : e.rank==='elite'?0.85:0.32)+_mf.dropChanceBonus)*worldEco().drop*(e.splitChild?.4:e.variant?1.5:1)); // 世界線生態掉落
+    loots.push({ x:e.x, y:e.y, gold: Math.round(25 * (LADDER_RANKS.includes(e.rank)?25:e.rank==='zoneBoss'||e.rank==='majorBoss'?10:e.rank==='elite'?3:1) * (e.kingRewardMult||1) * (1+_st.goldFind/100)), bob:0 });
+    const dropChance = Math.min(1,((BOSS_RANKS.includes(e.rank) ? 1.0 : e.rank==='elite'?0.85:0.32)+_mf.dropChanceBonus)*worldEco().drop*(e.splitChild?.4:e.variant?1.5:1)*(e.kingRewardMult||1)); // 強度同步掉落率 // 世界線生態掉落
     if (!profile.inTower && Math.random() < dropChance) {
       const minR = LADDER_RANKS.includes(e.rank)?5 : e.rank==='majorBoss'?5 : e.rank==='zoneBoss'?4 : e.rank==='miniBoss'?3 : e.rank==='elite'?2 : 0; // rollRarity 依難度閘門封頂
       loots.push({ x:e.x+16, y:e.y, item:makeItem(null, Math.min(6, Math.max(minR, activeRiftTier)),0,_mf.total), bob:0.5 });
     }
     if (Math.random() < (BOSS_RANKS.includes(e.rank)?1:0.25)) {
-      loots.push({ x:e.x-14, y:e.y, soul: LADDER_RANKS.includes(e.rank)?8:e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:1, bob:1.2 });
+      loots.push({ x:e.x-14, y:e.y, soul: Math.max(1,Math.round((LADDER_RANKS.includes(e.rank)?8:e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:1)*(e.kingRewardMult||1))), bob:1.2 });
     }
     if ((e.rank==='zoneBoss'||e.rank==='majorBoss') && !profile.inTower && mapNo()===20) { ensureProfile(); const _allCleared=new Set([...(profile.clearedStages||[]),20]).size>=20; if(_allCleared&&!profile.clearedDiffs.includes(profile.diff)){ profile.clearedDiffs.push(profile.diff); const ni=DIFFS.findIndex(d=>d.id===profile.diff)+1; toast(ni<DIFFS.length?`🏆 ${getDiff(profile.diff).name}通關！解鎖【${DIFFS[ni].name}】難度`:'🏆 混亂通關！', '#ffd042'); } }
     if((e.rank==='zoneBoss'||e.rank==='majorBoss') && !profile.inTower && profile.stage){ ensureProfile(); if(!profile.clearedStages.includes(profile.stage))profile.clearedStages.push(profile.stage); profile.unlockedStage=Math.max(profile.unlockedStage,Math.min(20,profile.stage+1)); const reg=profile.stage;
@@ -2472,16 +2485,19 @@
         onChoice:(idx)=>{ const pur=idx===0; profile.worldline[reg]=Math.max(-100,Math.min(100,(profile.worldline[reg]||0)+(pur?-6:6))); toast(pur?'世界線淨化':'吸收腐敗・世界線偏移',pur?'#9ce3ff':'#c97aff'); saveNow(); updateHud(); } }); }
     if(profile.inTower && (e.rank==='zoneBoss'||e.rank==='majorBoss')){ profile.towerBest[profile.towerTier]=Math.max(profile.towerBest[profile.towerTier]||0,profile.towerStage); toast('練功塔階段通關！獎勵經驗/金幣/材料（不掉裝備）','#ffe25c'); }
     if(e.rank==='miniBoss' && !profile.inTower) toast('小王擊敗！往地圖深處推，區域王在深處守門','#9ce3ff');
-    const gemChance=Math.min(1,(profile.inTower?0.16:BOSS_RANKS.includes(e.rank)?1:e.rank==='elite'?0.48:e.rank==='mage'?0.24:e.rank==='brute'?0.18:0.11)+_mf.gemChanceBonus);
+    const gemChance=Math.min(1,((profile.inTower?0.16:BOSS_RANKS.includes(e.rank)?1:e.rank==='elite'?0.48:e.rank==='mage'?0.24:e.rank==='brute'?0.18:0.11)+_mf.gemChanceBonus)*(e.kingRewardMult||1));
     if(Math.random()<gemChance){ const gem=rollGemDrop(e.rank,_mf.total); loots.push({x:e.x+30,y:e.y+12,gem,bob:1.6}); }
+    if(BOSS_RANKS.includes(e.rank)&&(e.kingRewardMult||1)>=1.5){ // 越強獎勵越好：強度同步達標額外掉落（顏色閘門不破；練功塔不掉裝備只掉寶石）
+      loots.push({x:e.x+46,y:e.y+20,gem:rollGemDrop(e.rank,_mf.total),bob:1.9});
+      if((e.kingRewardMult||1)>=2.0&&!profile.inTower)loots.push({x:e.x-46,y:e.y+20,item:makeItem(null,Math.min(6,5),0,_mf.total),bob:2.2}); }
     const potChance=BOSS_RANKS.includes(e.rank)?1:e.rank==='elite'?0.35:(e.rank==='mage'||e.rank==='brute')?0.18:0.10;
     if(Math.random()<potChance) loots.push({x:e.x-30,y:e.y+12,potion:Math.random()<0.65?'hp':'mp',bob:2.1});
     Object.values(profile.equipped).flatMap(it=>it?.socketed||[]).forEach(g=>gainGemProf(g.gemCat,BOSS_RANKS.includes(e.rank)?5:1,g.gemType));
     if(LADDER_RANKS.includes(e.rank)){ const out=causalSettle(e.rank,'win'); const C=causalState();
-      announce(`☯ ${RANK_CFG[e.rank].label}擊敗！`,`陽能量+${out.add.yang}・經驗${xpGain}%（基礎${causalBasePct(e.rank,profile.level)}%×因果倍率${(e.causalXpMult||1).toFixed(2)}）・能量池 ${causalSummary().poolTxt}`,{});
+      announce(`☯ ${RANK_CFG[e.rank].label}擊敗！`,`陽能量+${out.add.yang}・${e.kingSyncLabel||''}獎勵×${(e.kingRewardMult||1).toFixed(2)}・經驗${xpGain}%（基礎${causalBasePct(e.rank,profile.level)}%×因果倍率${(e.causalXpMult||1).toFixed(2)}×強度獎勵${(e.kingRewardMult||1).toFixed(2)}）・能量池 ${causalSummary().poolTxt}`,{});
       const nxt=causalPending();
       if(nxt)setTimeout(()=>toast(`☯ ${RANK_CFG[nxt].label}房間已開放：☰選單 → ☯四王挑戰 進入`,'#d0bfff'),900); }
-    const _blueGain=LADDER_RANKS.includes(e.rank)?({dayBoss:5,weekBoss:10,monthBoss:20,yearBoss:50}[e.rank]||5):profile.inTower&&(e.rank==='zoneBoss'||e.rank==='majorBoss')?3:e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:rollBlueDrop(e.rank,_mf.total);
+    const _blueGain=Math.round((LADDER_RANKS.includes(e.rank)?({dayBoss:5,weekBoss:10,monthBoss:20,yearBoss:50}[e.rank]||5):profile.inTower&&(e.rank==='zoneBoss'||e.rank==='majorBoss')?3:e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:rollBlueDrop(e.rank,_mf.total))*(e.kingRewardMult||1));
     if(_blueGain){ensureProfile();profile.blueDiamonds+=_blueGain;addText({x:e.x,y:e.y-e.sz*0.9,vy:-44,txt:`+${_blueGain} 🔷藍鑽`,col:'#74c0fc',sz:13,life:0.9,max:0.9});}
     onKillExtra(e); // 骷髏幣/因果碎片/稱號/賽季/特殊怪獎勵
     saveNow();
@@ -2780,6 +2796,14 @@
     for (let i = enemies.length-1; i>=0; i--) {
       const e = enemies[i]; if (e.hp<=0) { enemies.splice(i,1); continue; }
       e.flash = Math.max(0, e.flash-dt); e.atkCd = Math.max(0, e.atkCd-dt); e.buffTimer = Math.max(0, e.buffTimer-dt);
+      // 全怪即時再同步（所有地圖/練功塔/五難度）：戰中換裝/卸裝戰力變化>10%，怪血傷與獎勵同步提升或下降（防卸裝騙弱怪再換強裝）
+      { e.kingSyncCd=(e.kingSyncCd??1)-dt;
+        if(e.kingSyncCd<=0){ e.kingSyncCd=1; const _pw=getStats().power, _old=e.kingPowerAtSpawn||_pw;
+          if(_old>0&&Math.abs(_pw/_old-1)>0.10){ const _o=elasticFor(_old,e.monLv||profile.level||1,profile.diff,0,e.rank), _n=elasticFor(_pw,e.monLv||profile.level||1,profile.diff,0,e.rank);
+            const _hpF=_n.hpF/Math.max(0.01,_o.hpF), _dmgF=_n.dmgF/Math.max(0.01,_o.dmgF), _pct=e.maxHp>0?e.hp/e.maxHp:1;
+            e.maxHp=Math.max(1,Math.round(e.maxHp*_hpF)); e.hp=Math.max(1,Math.round(e.maxHp*_pct)); e.dmg=Math.max(1,Math.round(e.dmg*_dmgF));
+            e.kingRewardMult=_n.rewardMult; e.syncRewardMult=_n.rewardMult; e.kingSyncLabel=_n.syncLabel; e.syncLabel=_n.syncLabel; e.kingRatio=_n.ratio; e.kingPowerAtSpawn=_pw; e.syncPowerAtSpawn=_pw; e.elasticF=_n.hpF;
+            if(BOSS_RANKS.includes(e.rank))addText({x:e.x,y:e.y-e.sz-30,vy:-36,txt:`☯ ${_n.syncLabel} 同步${_pw>_old?'提升':'下降'}・獎勵×${_n.rewardMult.toFixed(2)}`,col:'#ffd8a8',sz:13,life:1.2,max:1.2}); } } }
       e.counterCd=Math.max(0,(e.counterCd||0)-dt); e.behaviorCd=Math.max(0,(e.behaviorCd||0)-dt); e.groupAmpCd=Math.max(0,(e.groupAmpCd||0)-dt);
       // 群體增幅：精英/小王/大王施放，同一時間只有一種
       if(['elite','miniBoss','majorBoss'].includes(e.rank)&&e.groupAmpCd<=0&&Math.hypot(player.x-e.x,player.y-e.y)<560){
@@ -3264,7 +3288,7 @@
     setText(elById('uiNameChip'),`${profile.name} (${cm.name})`);
     setText(elById('uiGoldChip'),`💰 ${profile.gold.toLocaleString()}`);
     setText(elById('uiSoulChip'),`💎 靈魂石 ${profile.souls}`); const _bc=elById('uiBlueChip'); if(_bc)_bc.textContent=`🔷 藍鑽 ${(profile.blueDiamonds||0).toLocaleString()}`;
-    setText(elById('uiElasticChip'),`${lastElastic>1.05?'遇強則強':lastElastic<0.95?'遇弱則弱':'彈性'} ${lastElastic.toFixed(2)}x（浮動${lastElasticRange[0].toFixed(2)}-${lastElasticRange[1].toFixed(2)}）`);
+    setText(elById('uiElasticChip'),`${lastSyncLabel||'彈性'} ${lastElastic.toFixed(2)}x・獎勵×${lastRewardMult.toFixed(2)}（浮動${lastElasticRange[0].toFixed(2)}-${lastElasticRange[1].toFixed(2)}）`);
     setText(elById('uiMapTitle'),m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`(${mapBaseLv()}-${mapTopLv()}) ${REGION_NAMES[mapNo()-1]||''}`)); // 地圖名短版不被擠成一字，腐敗看選單/世界線面板
     setText(elById('uiDiffTitle'),d.name + '・' + getDensity().name);
     ensureProfile(); const _el=dominantElement(); setText(elById('uiEvoChip'),`演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:''));
@@ -5174,9 +5198,10 @@
     else if(e.rank==='miniBoss')skull=3; else if(e.rank==='zoneBoss')skull=5;
     else if(e.rank==='majorBoss')skull=8; else if(LADDER_RANKS.includes(e.rank))skull={dayBoss:6,weekBoss:10,monthBoss:16,yearBoss:30}[e.rank]||6;
     if(profile.inTower&&(e.rank==='zoneBoss'||e.rank==='majorBoss'))skull+=4;
+    if(skull>0)skull=Math.max(1,Math.round(skull*(e.kingRewardMult||1))); // 全同步骷髏幣獎勵
     if(skull>0)loots.push({x:e.x-44,y:e.y+16,skull,bob:2.8});
     // 因果碎片：限定因果王（日/週/月/年）掉落，一般怪不掉
-    if(LADDER_RANKS.includes(e.rank)){ const n={dayBoss:2,weekBoss:4,monthBoss:8,yearBoss:20}[e.rank]||2;
+    if(LADDER_RANKS.includes(e.rank)){ const n=Math.max(1,Math.round(({dayBoss:2,weekBoss:4,monthBoss:8,yearBoss:20}[e.rank]||2)*(e.kingRewardMult||1)));
       loots.push({x:e.x+52,y:e.y+16,causal:n,bob:3.2});
       addText({x:e.x,y:e.y-e.sz-26,vy:-40,txt:`☯ 因果碎片 ×${n}（限定掉落）`,col:'#b197fc',sz:13,life:1.2,max:1.2}); }
     if(e.rank==='zoneBoss')unlockTitle('zone'); if(e.rank==='majorBoss')unlockTitle('major');
@@ -5643,7 +5668,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-mpheal-talent-3';
+  const GAME_VERSION='2026.12.31-allsync-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -5928,6 +5953,20 @@
       const sur=settleTransfer(blankPools(),'dayBoss','surrender',false).pools;
       document.body.dataset.causalTest=`${reg} | ${diff} | 平日${plain} 週日${sun} 年末${monEnd} | ${afterDay} ${afterWeek} ${afterMonth} ${str} | 投降日陰${sur.dayBoss.yin} | 基礎日王Lv10=${causalBasePct('dayBoss',10)}%週Lv20=${causalBasePct('weekBoss',20)}%週Lv21=${causalBasePct('weekBoss',21)}%月Lv35=${causalBasePct('monthBoss',35)}%年Lv51=${causalBasePct('yearBoss',51)}%年Lv90=${causalBasePct('yearBoss',90)}%`;
       console.log(document.body.dataset.causalTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='allsync'){
+      const diffs=['normal','hard','nightmare','hell','chaos'];
+      const rows=diffs.map(d=>{const ex=(480+46*41)*(DIFF_EXPECT[d]||1);
+        const weak=elasticFor(Math.round(ex*0.5),41,d,0,'minion'), strong=elasticFor(Math.round(ex*2.5),41,d,0,'zoneBoss'), king=elasticFor(Math.round(ex*2.5),41,d,0,'yearBoss');
+        return `${d}:weakHp${weak.hpF.toFixed(2)}/rw${weak.rewardMult.toFixed(2)} zoneHp${strong.hpF.toFixed(2)}/rw${strong.rewardMult.toFixed(2)} kingHp${king.hpF.toFixed(2)}/rw${king.rewardMult.toFixed(2)}`;});
+      document.body.dataset.allsyncTest=rows.join(' | '); console.log(document.body.dataset.allsyncTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='kingsync'){
+      const rows=[0.4,0.7,1,1.5,2.5,4].map(rt=>{const ex=(480+46*41);const el=elasticFor(Math.round(ex*rt),41,'normal',0,'dayBoss');
+        return `ratio${rt}:hpF${el.hpF.toFixed(2)}/dmgF${el.dmgF.toFixed(2)}/reward${el.rewardMult.toFixed(2)}/${el.syncLabel}`;});
+      const weakRoll=elasticFor(Math.round((480+46*41)*0.5),41,'normal',1,'dayBoss');
+      const strongRoll=elasticFor(Math.round((480+46*41)*2),41,'normal',-1,'dayBoss');
+      const mob=elasticFor(Math.round((480+46*41)*2.5),41,'normal',0,'minion');
+      document.body.dataset.kingsyncTest=`${rows.join(' ')} weakRollHpF=${weakRoll.hpF.toFixed(2)} strongRollHpF=${strongRoll.hpF.toFixed(2)} mobHpF=${mob.hpF.toFixed(2)}/mobReward=${mob.rewardMult}`;
+      console.log(document.body.dataset.kingsyncTest); }
     if(new URLSearchParams(location.search).get('autotest')==='kings'){
       const C0={pools:blankPools(),date:'2026-12-31',done:[],rooms:{weekUnlock:'',monthUnlock:''},roomDone:{week:'',month:'',year:''},yearPending:false};
       const ye=roomStatusFor('yearBoss',new Date(2026,11,31),C0,41);
