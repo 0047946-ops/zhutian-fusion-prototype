@@ -975,7 +975,7 @@
         <!-- RIGHT: Inventory Bag -->
         <div class="tri-col" id="triColBag">
           <div class="col-title"><span>背包（<span id="bagCnt">0</span>・無上限）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
-          <div class="bag-filters" id="bagFilters"></div><div class="bag-grid" id="bagGrid"></div>
+          <div class="bag-filters" id="bagFilters"></div><div class="bag-filters" id="bagSorts" title="背包排列：T1-T6 寶石與裝備排序／只看單一 T 階"></div><div class="bag-grid" id="bagGrid"></div>
           <div style="font-size:10px;color:var(--dim);">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-orange)">橘</span>・<span style="color:var(--r-gold)">金</span></div>
         </div>
         <div class="cmp-box cmp-sticky" id="cmpBox">點選背包裝備即可檢視 <strong>綠↑／紅↓ 差值比對</strong>，並可裝備／存入倉庫／賣出。</div>
@@ -1848,6 +1848,16 @@
   }
 
   function itemPowBase(it){ return Math.round(itemPow(it)/Math.max(1,enhanceMult(it))); } // 不含強化倍率的基礎戰力（市場/分解計價用，防強化套利）
+  // 🎒 背包 T1-T6 排列（2026-12-31 朋友建議）：裝備/寶石看 tier、特產材料看星級；顏色序白0→金6。只排顯示順序不動背包本體，selectedBagIdx 索引不受影響。
+  function bagTierOf(it){ return it?.kind==='mat'?(matDef(it.matId)?.tier||1):Math.max(1,Math.min(6,it?.tier||1)); }
+  function bagColorIdx(it){ return it?.kind==='gem'?gemColorIdx(normalizeGemColor(it)):Math.max(0,RARITIES.findIndex(r=>r.id===it?.rarity)); }
+  function bagKindRank(it){ return it?.kind==='gem'?1:it?.kind==='mat'?2:0; }
+  function sortBagVisible(list,mode){ const a=list.slice(); const byTierDesc=(x,y)=>bagTierOf(y.it)-bagTierOf(x.it)||bagColorIdx(y.it)-bagColorIdx(x.it)||bagKindRank(x.it)-bagKindRank(y.it)||x.i-y.i;
+    if(mode==='tierDesc')a.sort(byTierDesc);
+    else if(mode==='tierAsc')a.sort((x,y)=>bagTierOf(x.it)-bagTierOf(y.it)||bagColorIdx(x.it)-bagColorIdx(y.it)||bagKindRank(x.it)-bagKindRank(y.it)||x.i-y.i);
+    else if(mode==='color')a.sort((x,y)=>bagColorIdx(y.it)-bagColorIdx(x.it)||byTierDesc(x,y));
+    else if(mode==='kind')a.sort((x,y)=>bagKindRank(x.it)-bagKindRank(y.it)||byTierDesc(x,y));
+    return a; }
   function shopTierPrice(base){ const chapT=Math.min(5,Math.ceil(mapNo()/4)); return Math.round(base*TIERS[chapT-1].mult/0.55); } // 商店/賭注/方塊價格隨章節T階縮放，防低價買高階裝轉賣套利
   // 🔷 合成方塊兩選項（2026-12-31 Zhang 定案）：選項1消耗3件同稀有度雜裝（黃/紫、自動挑最弱、橘金保護不吃、已強化不吃、鑲嵌寶石自動卸回）；選項2金幣+靈魂石。產出相同，使用者自己選，不再直接扣金幣靈魂石。
   function cubeJunkPick(){ const groups={yellow:[],purple:[]};
@@ -3500,7 +3510,12 @@
       <div class="stat-row"><span>物理防禦/魔法防禦</span><b>${Math.round(s.physDef*100)}% / ${Math.round(s.magicDef*100)}%</b></div><div class="stat-row"><span>全減傷/屬性抗性</span><b>${Math.round(s.dmgRed*100)}% / ${Math.round(s.resist)}</b></div><div class="stat-row"><span>☯因果王輪迴</span><b>${LADDER_RANKS.map(r=>{const st=ladderState(r),pool=causalState().pools[r];return RANK_CFG[r].label+st.win+'勝'+st.loss+'敗・陽'+(+pool.yang).toFixed(1)+'/陰'+(+pool.yin).toFixed(1)+'・強度×'+causalStrength(pool).toFixed(2)+'・經驗×'+causalXpMult(pool).toFixed(2);}).join('<br>')}</b></div><div class="stat-row"><span>經驗</span><b>${fmtXpPct(profile.xpPoints)}% / 100%（底層 ${Math.floor(profile.xpPoints||0).toLocaleString()} / 1,000,000 點）</b></div><div class="stat-row"><span>經驗/掉寶率疊加</span><b>${(()=>{const xb=xpBonusBreakdown(s),mf=mfBreakdown(s);return `經驗 裝備寶石天賦+${xb.gear}%・組隊+${xb.party}%・藥水+${xb.potion}%・總+${xb.total}%（封頂80%）<br>掉寶率 玩家${mf.player}・難度${mf.difficulty}・組隊${mf.party}・彈性${mf.elastic}・有效${mf.total}（封頂300，不破顏色閘門）`;})()}</b></div><div class="stat-row"><span>六維</span><b>力${Math.floor(s.attrs.str)} 體${Math.floor(s.attrs.vit)} 敏${Math.floor(s.attrs.agi)} 智${Math.floor(s.attrs.int)} 精${Math.floor(s.attrs.spi)} 魅${Math.floor(s.attrs.cha)}</b></div>`;
 
     const bf=document.getElementById('bagFilters'); if(bf){ bf.innerHTML=''; [['all','全部'],['equip','裝備'],['gem','寶石'],['mat','🐸特產材料'],...GEM_CATS.map(c=>[c.id,c.name.replace('寶石','')])].forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.className='btn-dark';b.textContent=label;b.style.opacity=(profile.bagFilter||'all')===id?'1':'.55';b.onclick=()=>{profile.bagFilter=id;selectedBagIdx=-1;bagRenderLimit=240;saveNow();renderTri();};bf.appendChild(b);}); }
-    const visible=profile.bag.map((it,i)=>({it,i})).filter(({it})=>(profile.bagFilter||'all')==='all'||(profile.bagFilter==='equip'&&it.kind!=='gem'&&it.kind!=='mat')||(profile.bagFilter==='gem'&&it.kind==='gem')||(profile.bagFilter==='mat'&&it.kind==='mat')||it.gemCat===profile.bagFilter);
+    const _bs=document.getElementById('bagSorts'); if(_bs){ _bs.innerHTML=''; const _mk=(label,act,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn-dark';b.textContent=label;b.style.opacity=act?'1':'.55';if(act)b.style.borderColor='#ffd43b';b.onclick=fn;_bs.appendChild(b);};
+      [['default','排列:預設'],['tierDesc','T6→T1'],['tierAsc','T1→T6'],['color','顏色高→低'],['kind','裝備→寶石→材料']].forEach(([id,label])=>_mk(label,(profile.bagSort||'default')===id,()=>{profile.bagSort=id;bagRenderLimit=240;saveNow();renderTri();}));
+      const _tc=[0,0,0,0,0,0,0]; profile.bag.forEach(it=>{if(it.kind!=='mat')_tc[bagTierOf(it)]++;});
+      _mk('全部T',!(profile.bagTier>0),()=>{profile.bagTier=0;selectedBagIdx=-1;bagRenderLimit=240;saveNow();renderTri();});
+      for(let t=1;t<=6;t++)_mk(`只看T${t}·${_tc[t]}`,profile.bagTier===t,()=>{profile.bagTier=profile.bagTier===t?0:t;selectedBagIdx=-1;bagRenderLimit=240;saveNow();renderTri();}); }
+    const visible=sortBagVisible(profile.bag.map((it,i)=>({it,i})).filter(({it})=>(profile.bagFilter||'all')==='all'||(profile.bagFilter==='equip'&&it.kind!=='gem'&&it.kind!=='mat')||(profile.bagFilter==='gem'&&it.kind==='gem')||(profile.bagFilter==='mat'&&it.kind==='mat')||it.gemCat===profile.bagFilter).filter(({it})=>!(profile.bagTier>0)||(it.kind!=='mat'&&bagTierOf(it)===profile.bagTier)),profile.bagSort||'default');
     const bg = document.getElementById('bagGrid'); bg.innerHTML = '';
     const _show=visible.slice(0,bagRenderLimit); // 無上限背包只渲染前 N 格，避免數千 DOM 卡頓
     const _padTo=Math.max(40,Math.ceil((_show.length+1)/8)*8); // 只補滿一排空位，不建大量空DOM
@@ -3611,7 +3626,7 @@
       nb.appendChild(fs); bindFrogSynth(fs);
     } else if (npcTab==='stash') {
       if (!profile.stash.length) nb.innerHTML = '<div style="color:var(--dim)">個人倉庫目前是空的，可到🎒背包介面點「存倉庫」。</div>';
-      profile.stash.forEach((it, idx) => {
+      sortBagVisible(profile.stash.map((it,i)=>({it,i})),profile.bagSort||'default').forEach(({it,i:idx}) => { // 倉庫跟背包同一排列
         const r = document.createElement('div'); r.className = 'wp-item';
         r.innerHTML = it.kind==='mat'?`<span style="color:${matDef(it.matId).color};font-weight:700;">${matDef(it.matId).ico} ${matDef(it.matId).name} ×${it.count}（特產${'★'.repeat(matDef(it.matId).tier)}）</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`:it.kind==='gem'?`<span style="color:${gemColorOf(normalizeGemColor(it)).color};font-weight:700;">${gemCat(it.gemCat).ico} ${gemColorLabel(it)}${it.name} T${it.tier} ×${it.count}</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`:`<span style="color:${getRar(it.rarity).color};font-weight:700;">${SLOTS[it.slot].ico} [${getRar(it.rarity).name}] T${it.tier} ${it.name}</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`;
         r.querySelector('[data-tk]').onclick = () => { const it=profile.stash[idx]; if(!addToBag(it)) return toast('背包已滿'); profile.stash.splice(idx,1); saveNow(); renderTri(); };
@@ -5926,7 +5941,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-cubechoice-1';
+  const GAME_VERSION='2026.12.31-bagsort-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6125,6 +6140,19 @@
       const eligBefore=randSynthEligibleTotal(); randSynthDraw3(); const drawKeys=randSynthSel.slice(); const drawUsedProtected=drawKeys.some(k=>randSynthProtectedCount(k)>0&&randSynthEligibleCount(randSynthStacks().find(x=>gemKey(x)===k))<drawKeys.filter(x=>x===k).length);
       document.body.dataset.randSynthProtectTest=`afterMany=${afterMany} prot=${protAfterMany} purpleAlive=${purpleAlive} selAfterMany=${selAfterMany} noAuto=${noAutoBefore}->${noAutoAfter} elig=${eligBefore} draw=${drawKeys.length} drawUsedProtected=${drawUsedProtected}`;
       console.log(document.body.dataset.randSynthProtectTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='bagsort'){ const mkE=(slot,tier,rar)=>{const it=makeItem(slot,0,tier);it.rarity=rar;it.enhance=0;it.socketed=[];return it;};
+      profile.bag=[mkE('weapon',2,'blue'),makeGem('attr',6,3,'str','orange'),mkE('armor',6,'purple'),makeGem('support',1,5,null,'white'),mkE('helm',4,'yellow'),makeGem('attr',4,2,'vit','gold'),mkE('boots',1,'white'),makeGem('skill',6,1,null,'purple')];
+      profile.bagFilter='all'; profile.bagTier=0; profile.bagSort='tierDesc'; selectedBagIdx=-1; renderTri(); document.getElementById('triModal').classList.remove('hidden'); applyTriTab('bag');
+      const tiers=()=>[...document.querySelectorAll('#bagGrid .bag-slot .slot-tier')].map(e=>e.textContent);
+      const desc=tiers(); profile.bagSort='tierAsc'; renderTri(); const asc=tiers();
+      profile.bagSort='color'; renderTri(); const col=tiers();
+      profile.bagSort='kind'; renderTri(); const kindFirst=document.querySelector('#bagGrid .bag-slot')?.textContent||'';
+      profile.bagSort='tierDesc'; profile.bagTier=6; selectedBagIdx=-1; renderTri(); const onlyT6=tiers();
+      const sortBtns=[...document.querySelectorAll('#bagSorts button')].map(b=>b.textContent);
+      const firstCell=document.querySelector('#bagGrid .bag-slot'); firstCell?.click(); const selTier=profile.bag[selectedBagIdx]?.tier;
+      profile.bagTier=0; renderTri();
+      document.body.dataset.bagSortTest=`desc=${desc.join(',')} asc=${asc.join(',')} color=${col.join(',')} kindFirstHasEquip=${kindFirst.includes('主手')||kindFirst.includes('胸甲')} onlyT6=${onlyT6.join(',')} btns=${sortBtns.join('|')} clickSelTier=${selTier}`;
+      console.log(document.body.dataset.bagSortTest); }
     if(new URLSearchParams(location.search).get('autotest')==='cubechoice'){ profile.clearedDiffs=['normal']; profile.diff='hard'; profile.gold=100000; profile.souls=10;
       const mk=(slot,rar)=>{const it=makeItem(slot,3,3);it.rarity=rar;it.enhance=0;it.socketed=[];return it;};
       const y1=mk('weapon','yellow'),y2=mk('armor','yellow'),y3=mk('helm','yellow'); y1.sockets=1; y1.socketed=[makeGem('attr',2,1,'str','blue')];
