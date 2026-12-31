@@ -767,6 +767,7 @@
       <span class="chip" id="uiBlueChip" style="border-color:#339af0;color:#a5d8ff">🔷 藍鑽 0</span>
       <span class="chip elastic" id="uiElasticChip">彈性 1.00x</span>
       <span class="chip" id="uiHealChip" style="border-color:#3f9c5f;color:#a7f3c0">💚智慧補血 50%</span>
+      <span class="chip" id="uiMpHealChip" style="border-color:#339af0;color:#a5d8ff">💧智慧補魔 35%</span>
       <span class="chip" id="uiEvoChip">演化：未適應</span>
       <span class="chip" id="uiCausalChip" style="border-color:#9775fa;color:#d0bfff">☯ 因果王：—</span>
       <span class="chip" id="uiXpChip" style="border-color:#4dabf7;color:#a5d8ff">經驗 0%</span>
@@ -820,7 +821,7 @@
     <button type="button" class="menu-btn" id="btnOpenShop" style="border-color:#339af0;color:#a5d8ff">🛒 商城 🔷</button>
     <button type="button" class="menu-btn" id="btnOpenFrog" style="border-color:#69db7c;color:#b2f2bb">🐸 旅行青蛙</button>
     <button type="button" class="menu-btn" id="btnOpenKings" style="border-color:#b197fc;color:#d0bfff;font-weight:900">☯ 四王挑戰</button><button type="button" class="menu-btn" id="btnOpenRift">🗼 練功塔</button><button type="button" class="menu-btn" id="btnHome">🏠 回城</button><button type="button" class="menu-btn" id="btnParty">👁 組隊房間</button><button type="button" class="menu-btn" id="btnFull">⛶ 全螢幕</button>
-    <button type="button" class="menu-btn" id="btnAuto">🤖 自動練功：關</button><button type="button" class="menu-btn" id="btnHeal">💚 智慧補血：50%</button><button type="button" class="menu-btn" id="btnXpPotion">✨ 經驗藥水：0</button>
+    <button type="button" class="menu-btn" id="btnAuto">🤖 自動練功：關</button><button type="button" class="menu-btn" id="btnHeal">💚 智慧補血：50%</button><button type="button" class="menu-btn" id="btnMpHeal">💧 智慧補魔：35%</button><button type="button" class="menu-btn" id="btnXpPotion">✨ 經驗藥水：0</button>
     <button type="button" class="menu-btn" id="btnMute">🔊</button>
   </div>
 
@@ -1184,7 +1185,7 @@
     if(rank==='brute'||rank==='mage') return base+(r<0.2?0:r<0.45?1:r<0.7?2:r<0.88?3:4);
     return base+(r<0.3?0:r<0.55?1:r<0.75?2:r<0.9?3:4); }
   function diffUnlocked(id){ const i=DIFFS.findIndex(d=>d.id===id); if(i<=0) return true; return (profile.clearedDiffs||[]).includes(DIFFS[i-1].id); }
-  function ensureProfile(){ if(!Number.isFinite(+profile.blueDiamonds))profile.blueDiamonds=30; profile.blueDiamonds=Math.max(0,Math.floor(profile.blueDiamonds)); profile.shopOwned=profile.shopOwned||{}; profile.clearedDiffs=profile.clearedDiffs||[]; profile.density=profile.density||'mid'; profile.subClass=profile.subClass||null; profile.evo=profile.evo||{counts:{},adapt:{}}; if(typeof ensureSkillEvo==='function')ensureSkillEvo(); profile.auto=!!profile.auto; profile.heal=profile.heal||{}; profile.heal.on=profile.heal.on!==false; profile.heal.pct=Math.max(40,Math.min(70,Math.round(profile.heal.pct||50))); profile.heal.potUses=Math.max(0,Math.floor(profile.heal.potUses||0)); profile.heal.healUses=Math.max(0,Math.floor(profile.heal.healUses||0)); profile.heal.emergency=Math.max(0,Math.floor(profile.heal.emergency||0)); if(!diffUnlocked(profile.diff)) profile.diff='normal';
+  function ensureProfile(){ if(!Number.isFinite(+profile.blueDiamonds))profile.blueDiamonds=30; profile.blueDiamonds=Math.max(0,Math.floor(profile.blueDiamonds)); profile.shopOwned=profile.shopOwned||{}; profile.clearedDiffs=profile.clearedDiffs||[]; profile.density=profile.density||'mid'; profile.subClass=profile.subClass||null; profile.evo=profile.evo||{counts:{},adapt:{}}; if(typeof ensureSkillEvo==='function')ensureSkillEvo(); profile.auto=!!profile.auto; profile.heal=profile.heal||{}; profile.heal.on=profile.heal.on!==false; profile.heal.pct=Math.max(40,Math.min(70,Math.round(profile.heal.pct||50))); profile.heal.potUses=Math.max(0,Math.floor(profile.heal.potUses||0)); profile.heal.healUses=Math.max(0,Math.floor(profile.heal.healUses||0)); profile.heal.emergency=Math.max(0,Math.floor(profile.heal.emergency||0)); profile.mpHeal=profile.mpHeal||{}; profile.mpHeal.on=profile.mpHeal.on!==false; profile.mpHeal.pct=Math.max(20,Math.min(60,Math.round(profile.mpHeal.pct||35))); profile.mpHeal.uses=Math.max(0,Math.floor(profile.mpHeal.uses||0)); if(!diffUnlocked(profile.diff)) profile.diff='normal';
     if((profile.saveVer||0)<8){ const _oldNext=profile.xpNext||151; if(_oldNext!==100) profile.xp=Math.min(99.99,Math.max(0,(profile.xp||0)/_oldNext*100)); } if((profile.saveVer||0)<9||!Number.isFinite(+profile.xpPoints)) profile.xpPoints=xpPctToPoints(Math.max(0,Math.min(100,+profile.xp||0))); ensureXpState(); profile.stage=profile.stage||1; profile.unlockedStage=profile.unlockedStage||1; profile.clearedStages=profile.clearedStages||[];
     if((profile.saveVer||0)<5){ // 舊版100層 -> 20張練功地圖換算，不遺失進度
       profile.stage=Math.max(1,Math.min(20,Math.ceil(profile.stage/5)));
@@ -1193,7 +1194,7 @@
     profile.stage=Math.max(1,Math.min(20,profile.stage)); profile.unlockedStage=Math.max(1,Math.min(20,profile.unlockedStage));
     if(!profile.inTower) profile.stageLv=mapBaseLv(profile.stage)+2; else profile.stageLv=profile.stageLv||profile.level||1; profile.worldline=profile.worldline||{}; profile.towerBest=profile.towerBest||{}; profile.bossLadder=profile.bossLadder||{};
     profile.equipped=profile.equipped||{}; if(profile.equipped.ring&&!profile.equipped.ring1){profile.equipped.ring1=profile.equipped.ring; delete profile.equipped.ring;}
-    (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); profile.bag=normalizeStacks(profile.bag||[]); profile.stash=normalizeStacks(profile.stash||[]); profile.gemProf=profile.gemProf||{}; profile.gemProfType=profile.gemProfType||{}; profile.gemCodex=profile.gemCodex||{}; profile.bagFilter=profile.bagFilter||'all'; normalizeTalents(); ensureAttrs(); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(it=>{normalizeItemAttrs(it);normalizeItemSockets(it);}); profile.saveVer=10; [...(profile.bag||[]),...(profile.stash||[])].forEach(it=>{if(it.kind==='gem')recordCodex(it.gemCat,it.gemType||gemType(it.gemCat)?.id,it.tier,0,it.gemColor);}); [['function:fPickup','function:fMove'],['function:fAutoPickup','function:fEvade']].forEach(([o,n])=>{ const oc=profile.gemCodex[o]; if(oc){ const nc=profile.gemCodex[n]||(profile.gemCodex[n]={seen:0,maxTier:0,maxColor:0}); nc.seen+=oc.seen||0; nc.maxTier=Math.max(nc.maxTier||0,oc.maxTier||0); nc.maxColor=Math.max(nc.maxColor||0,oc.maxColor||0); delete profile.gemCodex[o]; } const op=profile.gemProfType[o]; if(op){ const np=profile.gemProfType[n]; if(!np||op.lv>np.lv)profile.gemProfType[n]=op; delete profile.gemProfType[o]; } }); Object.values(profile.equipped||{}).forEach(it=>(it?.socketed||[]).forEach(g=>{const OLD={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi',fPickup:'fMove',fAutoPickup:'fEvade'};if(OLD[g.gemType])g.gemType=OLD[g.gemType];g.gemType=g.gemType||gemType(g.gemCat)?.id;g.name=gemType(g.gemCat,g.gemType).name;normalizeGemColor(g);recordCodex(g.gemCat,g.gemType,g.tier,0,g.gemColor);})); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(normalizeItemSockets); if(profile.bag.length>BAG_CAP){profile.stash.push(...profile.bag.splice(BAG_CAP));} }
+    (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); profile.bag=normalizeStacks(profile.bag||[]); profile.stash=normalizeStacks(profile.stash||[]); profile.gemProf=profile.gemProf||{}; profile.gemProfType=profile.gemProfType||{}; profile.gemCodex=profile.gemCodex||{}; profile.bagFilter=profile.bagFilter||'all'; normalizeTalents(); ensureAttrs(); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(it=>{normalizeItemAttrs(it);normalizeItemSockets(it);clampItemStats(it);}); profile.saveVer=10; [...(profile.bag||[]),...(profile.stash||[])].forEach(it=>{if(it.kind==='gem')recordCodex(it.gemCat,it.gemType||gemType(it.gemCat)?.id,it.tier,0,it.gemColor);}); [['function:fPickup','function:fMove'],['function:fAutoPickup','function:fEvade']].forEach(([o,n])=>{ const oc=profile.gemCodex[o]; if(oc){ const nc=profile.gemCodex[n]||(profile.gemCodex[n]={seen:0,maxTier:0,maxColor:0}); nc.seen+=oc.seen||0; nc.maxTier=Math.max(nc.maxTier||0,oc.maxTier||0); nc.maxColor=Math.max(nc.maxColor||0,oc.maxColor||0); delete profile.gemCodex[o]; } const op=profile.gemProfType[o]; if(op){ const np=profile.gemProfType[n]; if(!np||op.lv>np.lv)profile.gemProfType[n]=op; delete profile.gemProfType[o]; } }); Object.values(profile.equipped||{}).forEach(it=>(it?.socketed||[]).forEach(g=>{const OLD={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi',fPickup:'fMove',fAutoPickup:'fEvade'};if(OLD[g.gemType])g.gemType=OLD[g.gemType];g.gemType=g.gemType||gemType(g.gemCat)?.id;g.name=gemType(g.gemCat,g.gemType).name;normalizeGemColor(g);recordCodex(g.gemCat,g.gemType,g.tier,0,g.gemColor);})); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(normalizeItemSockets); if(profile.bag.length>BAG_CAP){profile.stash.push(...profile.bag.splice(BAG_CAP));} }
   const MAPS = [
     { id:'citadel',   name:'命令要塞', isSafe:true,  bg:'bg_village',   lv:[0,0],   desc:'安全主城・商人交易／賭注／合成／倉庫／傳送' },
     { id:'graveyard', name:'荒廢墓園', isSafe:false, bg:'bg_graveyard', lv:[1,15],  desc:'Lv.1–15',
@@ -1379,7 +1380,7 @@
     const useDivineCore=divine&&gemCount('core',1,'coreDivine')>0;
     if(divine&&!useDivineCore&&profile.souls<2)return toast(`神聖鑲嵌到${SLOTS[slot].ico}${SLOTS[slot].name}需要神聖灌注核心或靈魂石 ×2`,'#ff8787');
     const tid=stack.gemType,gcol=stack.gemColor; consumeGem(catId,tier,1,tid,gcol); if(divine){ if(useDivineCore)consumeGem('core',1,1,'coreDivine'); else profile.souls-=2; }
-    eq.socketed.push({gemCat:catId,gemType:tid,tier,divine,gemColor:gcol,rarity:gcol}); recordCodex(catId,tid,tier,0,gcol); gainGemProf(catId,divine?15:8,tid); Snd.shield(); toast(`${divine?'✨ 神聖鑲嵌':'💎 鑲嵌'} ${gemColorLabel(gcol)}${gemType(catId,tid).name} T${tier} → ${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】（${eq.socketed.length}/${eq.sockets}孔）${divine?'（神聖效果×1.5）':''}`,'#ffe25c'); saveNow(); renderTri(); renderGem(); updateHud(); }
+    eq.socketed.push({gemCat:catId,gemType:tid,tier,divine,gemColor:gcol,rarity:gcol}); recordCodex(catId,tid,tier,0,gcol); Snd.shield(); toast(`${divine?'✨ 神聖鑲嵌':'💎 鑲嵌'} ${gemColorLabel(gcol)}${gemType(catId,tid).name} T${tier} → ${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】（${eq.socketed.length}/${eq.sockets}孔）${divine?'（神聖效果×1.5）':''}`,'#ffe25c'); saveNow(); renderTri(); renderGem(); updateHud(); }
   function useDrill(slot,typeId=null,colorId=null){ if(!SLOTS[slot])return toast('請先選擇打洞部位（12部位）','#ff8787'); const eq=profile.equipped[slot]; if(!eq)return toast(`${SLOTS[slot].ico}${SLOTS[slot].name}未裝備，不能打洞`,'#ff8787'); normalizeItemSockets(eq);
     const stack=profile.bag.find(x=>x.kind==='gem'&&x.gemCat==='drill'&&(!typeId||x.gemType===typeId)&&(!colorId||normalizeGemColor(x).gemColor===colorId)); if(!stack)return toast('沒有打洞器（困難以上精英掉落）','#ff8787');
     const max=socketCap(slot); if(eq.sockets>=max)return toast(`${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】已達上限${max}孔`,'#ff8787');
@@ -1439,7 +1440,24 @@
     TN('general','g5',315,110,'經驗學者','經驗 +12%、金幣 +12%',{xpGain:12,goldFind:12},['g4'],'#fab005'),
     TN('general','g6',270,55,'多重星火','分裂 +1、連鎖機率 +4%',{split:1,chainChance:.04},['g5'],'#da77f2'),
     TN('general','g7',180,125,'全能行者','全傷害 +6%、移速 +16、暴擊 +3%',{dmgMult:.06,spd:16,crit:3},['g1','g4'],'#e599f7'),
-    TN('general','gKey',180,40,'諸天行者','全傷害 +10%、掉寶 +15%、經驗 +10%、冷卻 -5%',{dmgMult:.10,mf:15,xpGain:10,cdr:.05},['g7'],'#ffe066')
+    TN('general','gKey',180,40,'諸天行者','全傷害 +10%、掉寶 +15%、經驗 +10%、冷卻 -5%',{dmgMult:.10,mf:15,xpGain:10,cdr:.05},['g7'],'#ffe066'),
+    // 2026-12-31 天賦擴充：四系各加一條新支線（44→60 節點），補藍水/藥水/召喚/適應玩法
+    TN('attack','a_x1',138,192,'嗜血鋒芒','吸血 +2%、暴擊率 +3%',{leech:2,crit:3},['a_p1','a_h1'],'#ff8787'),
+    TN('attack','a_x2',138,132,'破勢連擊','連鎖機率 +5%、分裂機率 +4%',{chainChance:.05,splitChance:.04},['a_x1'],'#f783ac'),
+    TN('attack','a_x3',222,192,'魔力洪流','法力 +80、回魔 +6、魔耗 -6%',{maxMp:80,mpRegen:6,manaSave:.06},['a_m1','a_h1'],'#74c0fc'),
+    TN('attack','a_x4',222,132,'元素裂變','範圍 +10%、持續 +15%、處決 +6%',{area:.10,duration:.15,execute:.06},['a_x3'],'#9775fa'),
+    TN('defense','d_x1',138,192,'堅韌皮膚','生命 +6%、全減傷 +2%',{hpPct:.06,dmgRed:.02},['d_p1','d_h1'],'#a5d8ff'),
+    TN('defense','d_x2',138,132,'反震甲','荊棘反傷 +10%、護盾 +8%',{thorns:.10,shieldPct:.08},['d_x1'],'#ffa94d'),
+    TN('defense','d_x3',222,192,'淨化結界','抗性 +8、護盾每秒回復 +8',{resist:8,barrier:8},['d_m1','d_h1'],'#63e6be'),
+    TN('defense','d_x4',222,132,'魔力護壁','法力 +60、護盾 +120、回魔 +4',{maxMp:60,shield:120,mpRegen:4},['d_x3'],'#91a7ff'),
+    TN('hp','h_x1',135,168,'血液循環','每秒回復 +6、擊殺回復生命 0.8%',{regen:6,killHeal:.008},['h2','h8'],'#94d82d'),
+    TN('hp','h_x2',135,88,'藥劑大師','藥水效果 +30%、藥水冷卻 -20%',{potion:30,potionCd:20},['h_x1'],'#ffa8a8'),
+    TN('hp','h_x3',225,168,'法力血液','法力 +100、擊殺回復法力 +6',{maxMp:100,killMana:6},['h5','h8'],'#74c0fc'),
+    TN('hp','h_x4',225,88,'智慧藥劑','藥水效果 +20%、回魔 +8、魔耗 -5%',{potion:20,mpRegen:8,manaSave:.05},['h_x3'],'#9ce3ff'),
+    TN('general','g_x1',135,168,'召喚親和','召喚強度 +12%、魅力 +3',{summon:.12,attrs:{cha:3}},['g1','g7'],'#da77f2'),
+    TN('general','g_x2',135,88,'靈寵共鳴','召喚強度 +15%、拾取範圍 +40',{summon:.15,pickup:40},['g_x1'],'#e599f7'),
+    TN('general','g_x3',225,168,'商旅之道','金幣尋獲 +15%、掉寶率 +8%',{goldFind:15,mf:8},['g4','g7'],'#fab005'),
+    TN('general','g_x4',225,88,'諸天適應','全傷害 +5%、抗性 +6、閃避 +2%',{dmgMult:.05,resist:6,evade:.02},['g_x3'],'#63e6be')
   ];
   let activeTalentTree='attack';
   let divineSocketMode=false; // 神聖鑲嵌開關：開啟後點12部位任一部位神聖鑲嵌，不再寫死武器
@@ -1497,7 +1515,7 @@
   function causalStrength(pool){ const y=Math.max(0,pool?.yang||0),n=Math.max(0,pool?.yin||0);
     return 1+Math.max(-0.50,Math.min(1.50,(Math.sqrt(y)-Math.sqrt(n))*0.05)); }
   function causalXpMult(pool){ const y=Math.max(0,pool?.yang||0),n=Math.max(0,pool?.yin||0);
-    return 1+Math.sqrt(y+n*0.4)/10; }
+    return Math.min(3,1+Math.sqrt(y+n*0.4)/10); } // 經驗倍率封頂×3，不無限成長
   function dateKey(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
   function parseDateKey(k){ const [y,m,da]=k.split('-').map(Number); return new Date(y,m-1,da); }
   function addDaysKey(k,n){ const d=parseDateKey(k); d.setDate(d.getDate()+n); return dateKey(d); }
@@ -1669,7 +1687,7 @@
     diff:'normal', density:'mid', clearedDiffs:[], subClass:null, evo:{counts:{},adapt:{}}, map:'citadel', gold:600, blueDiamonds:30, shopOwned:{}, dailyBlueDay:'', souls:4, shards:6, talentPts:1, attrPts:0, attrsAlloc:blankAttrs(), attrGrow:blankAttrs(), behavior:blankAttrs(),
     equipped:{}, bag:[], stash:[],
     gems:{ chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
-    talents:['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}
+    talents:['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}, mpHeal:{on:true,pct:35,uses:0}
   };
 
   function getDiff(id) { return DIFFS.find(d => d.id === id) || DIFFS[0]; }
@@ -1704,14 +1722,35 @@
     else if (sl === 'gloves') { it.dmg = Math.round((16 + Math.random()*12) * m); it.crit = Math.round(RARITIES.indexOf(rar) * 1.5); }
     else if (sl === 'boots') { it.hp = Math.round((65 + Math.random()*35) * m); it.shield = Math.round((18 + Math.random()*14) * m); }
     else { it.hp = Math.round((50 + Math.random()*30) * m); it.leech = Math.min(12, Math.floor(RARITIES.indexOf(rar) * 1.2)); it.chain = rar.id === 'orange' ? 2 : rar.id === 'purple' ? 1 : 0; }
-    it.req=itemAttrReq(sl,tNum,rar.id); it.attrs=rollItemAttrs(sl,tNum,rar.id); it.sockets=rollSockets(sl,tNum,rar.id); it.socketed=[]; return it;
+    it.req=itemAttrReq(sl,tNum,rar.id); it.attrs=rollItemAttrs(sl,tNum,rar.id); it.sockets=rollSockets(sl,tNum,rar.id); it.socketed=[]; it._statCap=1; return it;
   }
+  // 裝備基礎數值區間（與 makeItem 同公式）：洗煉只能在此區間重骰，不拿目前數值乘倍率，避免越洗越高無限成長
+  function itemStatRange(it){ const sl=it.slot, tNum=Math.max(1,Math.min(6,it.tier||1)), rar=getRar(it.rarity||'white');
+    const m=Math.max(0.45,TIERS[tNum-1].mult*rar.mult), rarIdx=Math.max(0,RARITIES.indexOf(rar));
+    const R={dmg:[0,0],hp:[0,0],shield:[0,0],crit:0,leech:0,chain:0};
+    if(sl==='weapon'){R.dmg=[Math.round(42*m),Math.round(70*m)];R.crit=Math.round(rarIdx*2.2);}
+    else if(sl==='offhand'){R.hp=[Math.round(70*m),Math.round(115*m)];R.shield=[Math.round(55*m),Math.round(95*m)];}
+    else if(sl==='armor'||sl==='helm'||sl==='belt'){R.hp=[Math.round(110*m),Math.round(180*m)];R.shield=[Math.round(28*m),Math.round(50*m)];}
+    else if(sl==='gloves'){R.dmg=[Math.round(16*m),Math.round(28*m)];R.crit=Math.round(rarIdx*1.5);}
+    else if(sl==='boots'){R.hp=[Math.round(65*m),Math.round(100*m)];R.shield=[Math.round(18*m),Math.round(32*m)];}
+    else {R.hp=[Math.round(50*m),Math.round(80*m)];R.leech=Math.min(12,Math.floor(rarIdx*1.2));R.chain=rar.id==='orange'?2:rar.id==='purple'?1:0;}
+    return R; }
+  function clampItemStats(it){ if(!it||it.kind==='gem'||it.kind==='mat'||!SLOTS[it.slot]||it._statCap)return it;
+    const R=itemStatRange(it);
+    ['dmg','hp','shield'].forEach(k=>{ if(R[k][1]>0)it[k]=Math.max(R[k][0],Math.min(R[k][1],Math.round(it[k]||0))); else it[k]=0; });
+    it.crit=R.crit; it.leech=R.leech; it.chain=R.chain; it._statCap=1; return it; } // 舊版洗爆的數值載入時夾回上限
+  function itemCapText(it){ const R=itemStatRange(it); const parts=[];
+    if(R.dmg[1])parts.push(`攻${it.dmg||0}/${R.dmg[1]}`); if(R.hp[1])parts.push(`血${it.hp||0}/${R.hp[1]}`);
+    if(R.shield[1])parts.push(`盾${it.shield||0}/${R.shield[1]}`); if(R.crit)parts.push(`暴${it.crit||0}/${R.crit}`);
+    return parts.join('・'); }
   function itemPow(it) {
     if (!it) return 0;
     const em = enhanceMult(it); // 強化+20覺醒倍率
     return Math.round((((it.socketed||[]).length*35+(it.sockets||0)*8)+(it.dmg||0)*2.2 + (it.hp||0)*0.4 + (it.shield||0)*0.55 + (it.crit||0)*12 + (it.leech||0)*16 + (it.chain||0)*60) * em);
   }
 
+  function itemPowBase(it){ return Math.round(itemPow(it)/Math.max(1,enhanceMult(it))); } // 不含強化倍率的基礎戰力（市場/分解計價用，防強化套利）
+  function shopTierPrice(base){ const chapT=Math.min(5,Math.ceil(mapNo()/4)); return Math.round(base*TIERS[chapT-1].mult/0.55); } // 商店/賭注/方塊價格隨章節T階縮放，防低價買高階裝轉賣套利
   function getStats() {
     const lv = Math.max(1, profile.level || 1);
     let dmg = 56 + (lv - 1) * 16, hp = 420 + (lv - 1) * 82, shield = 90 + (lv - 1) * 15;
@@ -1792,7 +1831,7 @@
       if(f.resistCap)resistCap+=f.resistCap; if(f.evade)evade+=f.evade; if(f.thorns)thorns+=f.thorns; if(f.barrier)barrier+=f.barrier;
       if(f.regen)regen+=f.regen; if(f.killHeal)killHeal+=f.killHeal; if(f.leech)leech+=f.leech; if(f.potion)potion+=f.potion;
       if(f.potionCarry)potionCarry+=f.potionCarry; if(f.reviveGuard)reviveGuard+=f.reviveGuard; if(f.maxMp)maxMp+=f.maxMp;
-      if(f.mpRegen)mpRegen+=f.mpRegen; if(f.mf)mf+=f.mf; if(f.pickup)pickup+=f.pickup; if(f.xpGain)xpGain+=f.xpGain; if(f.goldFind)goldFind+=f.goldFind;
+      if(f.mpRegen)mpRegen+=f.mpRegen; if(f.mf)mf+=f.mf; if(f.splitChance)splitChance+=f.splitChance; if(f.duration)duration+=f.duration; if(f.manaSave)manaMult*=Math.max(.6,1-f.manaSave); if(f.killMana)killMana+=f.killMana; if(f.summon)summonPow+=f.summon; if(f.potionCd)potionCd+=f.potionCd; if(f.pickup)pickup+=f.pickup; if(f.xpGain)xpGain+=f.xpGain; if(f.goldFind)goldFind+=f.goldFind;
     });
     const attrBd=attrBreakdown(); const A=attrBd.total; const soft=id=>{const p=Math.max(0,(A[id]||10)-10);return p/(1+p/180);};
     dmg+=soft('str')*1.15; physMult+=soft('str')*.0038;
@@ -1902,7 +1941,7 @@
       equipped: { weapon:makeItem('weapon',0,1), offhand:makeItem('offhand',0,1), helm:makeItem('helm',0,1), armor:makeItem('armor',0,1), gloves:makeItem('gloves',0,1), belt:makeItem('belt',0,1), boots:makeItem('boots',0,1), amulet:makeItem('amulet',1,1), ring1:makeItem('ring1',1,1), ring2:makeItem('ring2',0,1), earring1:makeItem('earring1',0,1), earring2:makeItem('earring2',0,1) }, stage:1, stageLv:3, unlockedStage:1, clearedStages:[], worldline:{}, towerBest:{},
       bag: [makeItem('weapon',2,1), makeItem('armor',1,1), makeGem('attr',1,3), makeGem('support',1,2)], stash: [], gemProf:{}, gemProfType:{}, gemCodex:{}, bagFilter:'all', saveVer:10,
       gems: { chain:{on:true,lv:1}, leech:{on:true,lv:1}, crit:{on:false,lv:1}, split:{on:false,lv:1} },
-      talents: ['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}
+      talents: ['core'], heal:{on:true,pct:50,potUses:0,healUses:0,emergency:0}, mpHeal:{on:true,pct:35,uses:0}
     };
     Object.values(profile.equipped).forEach(it=>{ it.req={}; }); // 起始裝無六維需求，1級全職業直接穿
     profile.bag.forEach(it=>{ if(it.kind!=='gem')it.req={}; });
@@ -2343,7 +2382,7 @@
     player = {
       x: 1280, y: m.isSafe ? 840 : 800, angle: 0, right: true, moving: false,
       hp: s.maxHp, sh: s.maxShield, mp: s.maxMp, maxMp: s.maxMp, hpPot: Math.min(potionCap(s), Number.isFinite(+profile.hpPot)?+profile.hpPot:100), mpPot: Math.min(potionCap(s), Number.isFinite(+profile.mpPot)?+profile.mpPot:100),
-      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: m.isSafe?0:4, debuffs:{}, hpPotCd:0, mpPotCd:0, manualPotCd:0, healCd:0, recentDmg:0, lastHitDmg:0, healState:'待命', healThreshold:50
+      walk: 0, atkCd: 0, atkAnim: 0, atkMax: 0.24, swingDir: 1, dashCd: 0, dashT: 0, dx: 0, dy: 0, shCd: 0, ultCd: 0, whirlT: 0, whirlA: 0, whirlTick: 0, inv: m.isSafe?0:4, debuffs:{}, hpPotCd:0, mpPotCd:0, manualPotCd:0, healCd:0, recentDmg:0, lastHitDmg:0, healState:'待命', healThreshold:50, mpState:'待命', mpThreshold:35
     };
     enemies = []; loots = []; slashes = []; bolts = []; arrows = []; beams = []; novas = []; texts = []; fps = []; vfx = []; spawnT = 5; // 進圖先喘息，環境刷怪延後
     if (!m.isSafe) {
@@ -2568,11 +2607,39 @@
     floatHeal(`${mode==='emergency'?'🚨緊急保命':mode==='manual'?'🧪紅水':'💚智慧補血'} +${Math.round(player.hp-before)}`,mode==='emergency'?'#ffd042':'#ff9db0');
     Snd.loot(); saveNow(); return true;
   }
+  function mpPotionAmt(s){ return Math.round(Math.max(150,s.maxMp*0.45)*(1+s.potion/100)); } // 藍水回復隨法力上限成長（45%），後期不再只回150
   function drinkMpPotion(s,mode){
     if(player.mpPot<=0||player.mp>=s.maxMp)return false;
-    player.mpPot--; player.mp=Math.min(s.maxMp,player.mp+Math.round(150*(1+s.potion/100)));
+    const before=player.mp;
+    player.mpPot--; player.mp=Math.min(s.maxMp,player.mp+mpPotionAmt(s));
     player.mpPotCd=Math.max(3,8*(1-Math.min(.6,(s.potionCd||0)/100)));
-    floatHeal('💧藍水','#9ce3ff'); Snd.loot(); saveNow(); return true;
+    if(mode==='smart'){ mpCfg().uses++; player.mpState='智慧喝藍水'; }
+    floatHeal(`${mode==='smart'?'💧智慧藍水':'💧藍水'} +${Math.round(player.mp-before)}`,'#9ce3ff'); Snd.loot(); saveNow(); return true;
+  }
+  // 智慧補魔：中心門檻可調（20-60%），依戰況浮動；法力見底/放不出技能緊急喝
+  function mpCfg(){ ensureProfile(); return profile.mpHeal; }
+  function smartMpThreshold(s){
+    const cfg=mpCfg(); let th=cfg.pct;
+    const near=enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<520);
+    if(near.length>=6)th+=5; else if(near.length>=3)th+=3;
+    if(near.some(e=>['elite','miniBoss','zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'].includes(e.rank)))th+=5;
+    if(player.debuffs&&player.debuffs.manaDrain>0)th+=6; // 被吸魔提早補
+    if(profile.classId==='mage'||profile.classId==='priest')th+=5; // 法系靠技能吃飯
+    if(player.mpPot<=1)th-=5; // 藍水見底保守，緊急仍會喝
+    return Math.max(15,Math.min(65,Math.round(th)));
+  }
+  function smartMpTick(s){
+    const cfg=mpCfg(), m=getMap(profile.map);
+    player.mpThreshold=smartMpThreshold(s);
+    if(!cfg.on||m.isSafe||state!=='playing'||player.hp<=0){player.mpState=cfg.on?(m.isSafe?'村莊回復':'待命'):'已關閉';return false;}
+    const mpPct=player.mp/s.maxMp*100;
+    const cantCast=player.mp<Math.round(8*s.manaMult); // 連普攻都放不出
+    if(mpPct>player.mpThreshold&&!cantCast){player.mpState='監測中';return false;}
+    if(player.mpPot<=0){player.mpState='藍水不足';return false;}
+    if(player.mpPotCd>0){player.mpState=`藍水冷卻 ${player.mpPotCd.toFixed(1)}s`;return false;}
+    // 不浪費：缺的法力不到一瓶回復的六成、又不是緊急，就等回魔
+    if(!cantCast&&mpPct>12&&(s.maxMp-player.mp)<mpPotionAmt(s)*0.6){player.mpState='回魔中';return false;}
+    return drinkMpPotion(s,'smart');
   }
   function castPriestHeal(s,emergency){
     const main=profile.classId==='priest', sub=profile.level>=35&&profile.subClass==='priest';
@@ -2635,7 +2702,7 @@
     const s = getStats(), m = getMap(profile.map); player.maxHpCache=s.maxHp;
     player.atkCd = Math.max(0, player.atkCd - dt); player.atkAnim = Math.max(0, (player.atkAnim || 0) - dt); player.dashCd = Math.max(0, player.dashCd - dt);
     player.shCd = Math.max(0, player.shCd - dt); player.ultCd = Math.max(0, player.ultCd - dt);
-    player.inv = Math.max(0, player.inv - dt); player.hpPotCd=Math.max(0,(player.hpPotCd||0)-dt); player.mpPotCd=Math.max(0,(player.mpPotCd||0)-dt); player.manualPotCd=Math.max(0,(player.manualPotCd||0)-dt); player.healCd=Math.max(0,(player.healCd||0)-dt); player.recentDmg=Math.max(0,(player.recentDmg||0)-s.maxHp*0.06*dt); if(!m.isSafe)smartHealTick(s); tickExtra(dt,s,m); // 流場/王多招/特殊怪/隊友/拖尾/市場 player.maxMp=s.maxMp; player.mp = Math.min(player.maxMp, player.mp + s.mpRegen * dt); if(s.regen)player.hp=Math.min(s.maxHp,player.hp+s.regen*dt); if(s.barrier)player.sh=Math.min(s.maxShield,player.sh+s.barrier*dt);
+    player.inv = Math.max(0, player.inv - dt); player.hpPotCd=Math.max(0,(player.hpPotCd||0)-dt); player.mpPotCd=Math.max(0,(player.mpPotCd||0)-dt); player.manualPotCd=Math.max(0,(player.manualPotCd||0)-dt); player.healCd=Math.max(0,(player.healCd||0)-dt); player.recentDmg=Math.max(0,(player.recentDmg||0)-s.maxHp*0.06*dt); if(!m.isSafe){smartHealTick(s);smartMpTick(s);} tickExtra(dt,s,m); // 流場/王多招/特殊怪/隊友/拖尾/市場 player.maxMp=s.maxMp; player.mp = Math.min(player.maxMp, player.mp + s.mpRegen * dt); if(s.regen)player.hp=Math.min(s.maxHp,player.hp+s.regen*dt); if(s.barrier)player.sh=Math.min(s.maxShield,player.sh+s.barrier*dt);
 
     if (player.whirlT > 0) {
       player.whirlT -= dt; player.whirlA += dt * 24; player.whirlTick += dt;
@@ -3202,7 +3269,7 @@
     setText(elById('uiDiffTitle'),d.name + '・' + getDensity().name);
     ensureProfile(); const _el=dominantElement(); setText(elById('uiEvoChip'),`演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:''));
     setText(elById('uiHpPot'),`${player.hpPot}/${potionCap(s)}`); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCapLabel(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
-    setText(elById('uiMpPot'),`${player.mpPot}/${potionCap(s)}`); const _mpB=elById('btnMpPot'); if(_mpB)_mpB.title=`藍水 ${player.mpPot}/${potionCapLabel(s)}・冷卻 ${(player.mpPotCd||0).toFixed(1)}s`;
+    setText(elById('uiMpPot'),`${player.mpPot}/${potionCap(s)}`); const _mpB=elById('btnMpPot'); if(_mpB)_mpB.title=`藍水 ${player.mpPot}/${potionCapLabel(s)}・冷卻 ${(player.mpPotCd||0).toFixed(1)}s・智慧補魔門檻 ${player.mpThreshold||mpCfg().pct}%・${player.mpState||'待命'}`; const _mchip=elById('uiMpHealChip'); if(_mchip){const _mc=mpCfg(); _mchip.textContent=_mc.on?`💧智慧補魔 ${_mc.pct}%→${player.mpThreshold||_mc.pct}%・${player.mpState||'監測中'}`:'💧智慧補魔 關';} const _mb=elById('btnMpHeal'); if(_mb){const _mc2=mpCfg(); const _ml=_mc2.on?`💧 智慧補魔：${_mc2.pct}%→${player.mpThreshold||_mc2.pct}%・${player.mpState||'待命'}`:'💧 智慧補魔：關'; if(_mb.textContent!==_ml)_mb.textContent=_ml;}
     setText(elById('atkIco'),cm.pIco); setText(elById('atkLbl'),cm.pLbl);
     setText(elById('ultIco'),cm.uIco); setText(elById('ultLbl'),cm.uLbl);
     const sw = elById('btnSwapStance');
@@ -3314,16 +3381,16 @@
     document.querySelectorAll('.npc-tab').forEach(b => b.classList.toggle('act', b.dataset.npc===npcTab));
     const nb = document.getElementById('npcBody'); nb.innerHTML = '';
     if (npcTab==='shop') {
-      ensureXpState(); const _pcap=potionCap(getStats()), _pmiss=Math.max(0,_pcap-player.hpPot)+Math.max(0,_pcap-player.mpPot), _pcost=_pmiss*4; nb.innerHTML = `<button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（各上限 ${potionCapLabel(getStats())} 瓶，缺 ${_pmiss} 瓶・${_pcost} 金幣）</button><button type="button" class="btn-dark full" id="nXpPot">✨ 經驗藥水 +30%／30分鐘（500 金幣，持有 ${profile.xpPotions}）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（220 金幣）</button><div style="color:var(--dim);font-size:12px">經驗加成相加封頂 +80%：裝備/寶石/天賦最高 +50%、組隊最高 +15%、經驗藥水 +30%（重喝只刷新時間，不疊百分比）。</div>`;
+      ensureXpState(); const _pcap=potionCap(getStats()), _pmiss=Math.max(0,_pcap-player.hpPot)+Math.max(0,_pcap-player.mpPot), _pcost=_pmiss*4; const _buyP=shopTierPrice(220); nb.innerHTML = `<button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（各上限 ${potionCapLabel(getStats())} 瓶，缺 ${_pmiss} 瓶・${_pcost} 金幣）</button><button type="button" class="btn-dark full" id="nXpPot">✨ 經驗藥水 +30%／30分鐘（500 金幣，持有 ${profile.xpPotions}）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（${_buyP} 金幣・隨章節階級）</button><div style="color:var(--dim);font-size:12px">經驗加成相加封頂 +80%：裝備/寶石/天賦最高 +50%、組隊最高 +15%、經驗藥水 +30%（重喝只刷新時間，不疊百分比）。</div>`;
       nb.querySelector('#nPot').onclick = () => { if (_pmiss<=0) return toast('藥水已滿（各 '+_pcap+' 瓶）'); if (profile.gold<_pcost) return toast('金幣不足'); profile.gold-=_pcost; const _cap=potionCap(getStats()); player.hpPot=_cap; player.mpPot=_cap; Snd.loot(); saveNow(); renderTri(); toast('藥水已補滿（紅/藍各 '+_cap+' 瓶）！'); };
-      nb.querySelector('#nXpPot').onclick = () => { if (profile.gold<500) return toast('金幣不足'); profile.gold-=500; profile.xpPotions++; Snd.loot(); saveNow(); renderTri(); toast(`✨ 經驗藥水 +1（持有 ${profile.xpPotions}，選單使用）`); }; nb.querySelector('#nBuyW').onclick = () => { if (profile.gold<220||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包已滿'); profile.gold-=220; profile.bag.push(makeItem(null,1)); Snd.loot(); saveNow(); renderTri(); };
+      nb.querySelector('#nXpPot').onclick = () => { if (profile.gold<500) return toast('金幣不足'); profile.gold-=500; profile.xpPotions++; Snd.loot(); saveNow(); renderTri(); toast(`✨ 經驗藥水 +1（持有 ${profile.xpPotions}，選單使用）`); }; nb.querySelector('#nBuyW').onclick = () => { const pr=shopTierPrice(220); if (profile.gold<pr||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包已滿'); profile.gold-=pr; const _bi=makeItem(null,1); _bi.crafted='shop'; profile.bag.push(_bi); Snd.loot(); saveNow(); renderTri(); };
     } else if (npcTab==='gamble') {
-      nb.innerHTML = `<button type="button" class="btn-dark full" id="nGamG">🎲 黃裝賭注（320 金幣，保底藍以上）</button><button type="button" class="btn-dark full" style="border-color:#ff7a29;color:#ffbf91;" id="nGamO">🔥 傳說賭注（4 靈魂石，保底紫，困難以上出橘傳說）</button>`;
-      nb.querySelector('#nGamG').onclick = () => { if (profile.gold<320||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包滿'); profile.gold-=320; const it=makeItem(null,2); profile.bag.push(it); Snd.loot(); toast(`賭出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
-      nb.querySelector('#nGamO').onclick = () => { if (profile.souls<4||profile.bag.length>=BAG_CAP) return toast('靈魂石不足或背包滿'); profile.souls-=4; const it=makeItem(null,4); profile.bag.push(it); Snd.loot(); toast(`開出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
+      nb.innerHTML = `<button type="button" class="btn-dark full" id="nGamG">🎲 黃裝賭注（${shopTierPrice(320)} 金幣・隨章節階級，保底藍以上）</button><button type="button" class="btn-dark full" style="border-color:#ff7a29;color:#ffbf91;" id="nGamO">🔥 傳說賭注（4 靈魂石，保底紫，困難以上出橘傳說）</button>`;
+      nb.querySelector('#nGamG').onclick = () => { const pr=shopTierPrice(320); if (profile.gold<pr||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包滿'); profile.gold-=pr; const it=makeItem(null,2); it.crafted='gamble'; profile.bag.push(it); Snd.loot(); toast(`賭出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
+      nb.querySelector('#nGamO').onclick = () => { if (profile.souls<4||profile.bag.length>=BAG_CAP) return toast('靈魂石不足或背包滿'); profile.souls-=4; const it=makeItem(null,4); it.crafted='gamble'; profile.bag.push(it); Snd.loot(); toast(`開出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
     } else if (npcTab==='cube') {
-      nb.innerHTML = `<div style="color:var(--dim)">合成方塊：消耗 <strong>3 件同稀有度以上雜裝</strong> → 隨機熔煉出 1 件高階 <strong>橘傳說</strong>（金神話只能融合，不直掉）（或花費 300 金幣＋2 靈魂石）。</div><button type="button" class="btn-dark full" id="nCube">🔷 執行方塊合成（300 金＋2 靈魂石）</button>`;
-      nb.querySelector('#nCube').onclick = () => { if (profile.gold<300||profile.souls<2||profile.bag.length>=BAG_CAP) return toast('材料不足或背包滿'); profile.gold-=300; profile.souls-=2; const it=makeItem(null,5); profile.bag.push(it); Snd.shield(); toast(`合成出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
+      nb.innerHTML = `<div style="color:var(--dim)">合成方塊：消耗 <strong>3 件同稀有度以上雜裝</strong> → 隨機熔煉出 1 件高階 <strong>橘傳說</strong>（金神話只能融合，不直掉）（或花費 ${shopTierPrice(300)} 金幣＋2 靈魂石・隨章節階級）。</div><button type="button" class="btn-dark full" id="nCube">🔷 執行方塊合成（${shopTierPrice(300)} 金＋2 靈魂石）</button>`;
+      nb.querySelector('#nCube').onclick = () => { const pr=shopTierPrice(300); if (profile.gold<pr||profile.souls<2||profile.bag.length>=BAG_CAP) return toast('材料不足或背包滿'); profile.gold-=pr; profile.souls-=2; const it=makeItem(null,5); it.crafted='cube'; profile.bag.push(it); Snd.shield(); toast(`合成出【${getRar(it.rarity).name}】${it.name}`, getRar(it.rarity).color); saveNow(); renderTri(); };
       const ready=synthReadyStacks(); const gemStacks=profile.bag.filter(x=>x.kind==='gem');
       const gs=document.createElement('div'); gs.style.cssText='margin-top:8px;border-top:1px solid #3f3428;padding-top:8px;';
       gs.innerHTML=`<b style="color:#ffe394;">🔷 寶石三合一合成</b><div style="color:var(--dim);font-size:11px;">同種類同階同色寶石 ×3 → 升一色 ×1（白→綠→藍→黃→紫→橘→金；金色再合升T階，最高T5金，金永不直掉）。${ready.length?`目前 <b style="color:#ffe25c">${ready.length} 組可合成</b>`:'目前沒有滿 3 顆的同種同階同色寶石，打怪掉落湊齊即可。'}</div>`
@@ -3349,7 +3416,7 @@
       rs.querySelector('#nRandSynth').onclick=()=>doRandSynth();
       rs.querySelector('#nRandSynth10').onclick=()=>doRandSynthMany(10);
       const fuse=document.createElement('button');fuse.type='button';fuse.className='btn-dark full';fuse.textContent='💠 灌注融合：黃裝+橘傳說+灌注核心 → 金神話';nb.appendChild(fuse);
-      fuse.onclick=()=>{const yi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.rarity==='yellow'),oi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.rarity==='orange');if(yi<0||oi<0||gemCount('core',1)<1)return toast('需要背包黃裝×1、橘傳說×1、灌注核心×1','#ff8787');const base=profile.bag[yi];[yi,oi].sort((a,b)=>b-a).forEach(i=>profile.bag.splice(i,1));consumeGem('core',1,1);base.rarity='gold';base.name='神話・'+base.name;base.dmg=Math.round((base.dmg||0)*1.45);base.hp=Math.round((base.hp||0)*1.45);base.shield=Math.round((base.shield||0)*1.45);normalizeItemSockets(base);base.sockets=socketCap(base.slot);base.socketed=base.socketed||[];profile.bag.push(base);gainGemProf('core',20);Snd.shield();toast('💠 灌注融合成功：金神話誕生！','#ffd042');saveNow();renderTri();};
+      fuse.onclick=()=>{const yi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.rarity==='yellow'),oi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.rarity==='orange');if(yi<0||oi<0||gemCount('core',1)<1)return toast('需要背包黃裝×1、橘傳說×1、灌注核心×1','#ff8787');const base=profile.bag[yi];[yi,oi].sort((a,b)=>b-a).forEach(i=>profile.bag.splice(i,1));consumeGem('core',1,1);base.rarity='gold';base.name='神話・'+base.name;base.dmg=Math.round((base.dmg||0)*1.45);base.hp=Math.round((base.hp||0)*1.45);base.shield=Math.round((base.shield||0)*1.45);normalizeItemSockets(base);base.sockets=socketCap(base.slot);base.socketed=base.socketed||[];delete base._statCap;clampItemStats(base);profile.bag.push(base);gainGemProf('core',20);Snd.shield();toast('💠 灌注融合成功：金神話誕生！','#ffd042');saveNow();renderTri();};
       const fs=document.createElement('div'); fs.id='frogSynthBox'; fs.style.cssText='margin-top:8px;border-top:1px solid #2f4a2f;padding-top:8px;';
       fs.innerHTML=frogSynthHtml();
       nb.appendChild(fs); bindFrogSynth(fs);
@@ -3791,6 +3858,8 @@
   document.getElementById('btnAuto').onclick=()=>{ensureProfile();profile.auto=!profile.auto;syncAutoBtn();saveNow();toast(profile.auto?'🤖 自動練功開啟（手動移動可接管）':'自動練功關閉');};
   const syncHealBtn=()=>{const b=document.getElementById('btnHeal'),c=healCfg(); if(b)b.textContent=c.on?`💚 智慧補血：${c.pct}%`:'💚 智慧補血：關';}; syncHealBtn();
   document.getElementById('btnHeal').onclick=()=>{const c=healCfg(); if(!c.on){c.on=true;c.pct=40;} else if(c.pct>=70){c.on=false;} else c.pct+=10; syncHealBtn(); saveNow(); toast(c.on?`💚 智慧補血開啟：中心門檻 ${c.pct}%（戰況浮動40-70%，祭司治療優先、藥水保底）`:'💚 智慧補血關閉（手動喝藥）');};
+  const syncMpBtn=()=>{const b=document.getElementById('btnMpHeal'),c=mpCfg(); if(b)b.textContent=c.on?`💧 智慧補魔：${c.pct}%`:'💧 智慧補魔：關';}; syncMpBtn();
+  document.getElementById('btnMpHeal').onclick=()=>{const c=mpCfg(); const seq=[20,30,40,50,60,0]; const cur=c.on?c.pct:0; const nx=seq[(seq.indexOf(cur)+1)%seq.length]; c.on=nx>0; if(nx)c.pct=nx; syncMpBtn(); saveNow(); toast(c.on?`💧 智慧補魔開啟：中心門檻 ${c.pct}%（戰況浮動15-65%，法力見底緊急喝藍水）`:'💧 智慧補魔關閉（手動喝藍水）');};
   const closeMenu=()=>{document.body.classList.remove('menu-open');document.getElementById('bcBar').classList.remove('open');};
   document.getElementById('btnMenuToggle').onclick=()=>{const open=document.body.classList.toggle('menu-open');document.getElementById('bcBar').classList.toggle('open',open);};
   document.getElementById('menuBackdrop').onclick=closeMenu;
@@ -4430,6 +4499,7 @@
       html=row(`🤖 <b>自動練功</b><br><span style="color:var(--dim)">自動找怪/撿拾/放技能，手動移動可接管</span>`,`<button type="button" class="btn-dark" id="setAuto">${profile.auto?'開':'關'}</button>`)
         +row(`🧲 <b>寵物自動撿拾</b><br><span style="color:var(--dim)">小靈寵自動撿掉落、開木桶/寶箱、摸技能石（寵物面板也可開關）</span>`,`<button type="button" class="btn-dark" id="setPetPickup">${s.petPickup?'開':'關'}</button>`)
         +row(`💚 <b>智慧補血門檻</b><br><span style="color:var(--dim)">血量低於門檻自動治療/喝藥，20%緊急保命</span>`,`<button type="button" class="btn-dark" id="setHeal">${profile.heal.on?profile.heal.pct+'%':'關閉'}</button>`)
+        +row(`💧 <b>智慧補魔門檻</b><br><span style="color:var(--dim)">法力低於門檻自動喝藍水，見底/放不出技能緊急喝；門檻依怪群/王/吸魔浮動</span>`,`<button type="button" class="btn-dark" id="setMpHeal">${profile.mpHeal.on?profile.mpHeal.pct+'%':'關閉'}</button>`)
         +row(`🔊 <b>音效</b>`,`<button type="button" class="btn-dark" id="setMute">${Snd.muted?'靜音':'開啟'}</button>`)
         +row(`⛶ <b>全螢幕橫版</b>`,`<button type="button" class="btn-dark" id="setFull">切換</button>`)
         +row(`🔄 <b>回到人物選擇</b><br><span style="color:var(--dim)">先自動存檔目前人物，再切換 4 個人物欄（存檔分開、不串檔）</span>`,`<button type="button" class="btn-dark" id="setCharSelect" style="border-color:#69db7c;color:#b2f2bb;font-weight:900">回人物選擇</button>`)
@@ -4454,6 +4524,7 @@
     const sa=document.getElementById('setAuto'); if(sa)sa.onclick=()=>{profile.auto=!profile.auto;if(typeof syncAutoBtn==='function')syncAutoBtn();saveNow();openIconPanel('settings');};
     const spp=document.getElementById('setPetPickup'); if(spp)spp.onclick=()=>{s.petPickup=!s.petPickup;if(s.petPickup)s.petOn=true;toast(s.petPickup?'🧲 寵物自動撿拾開啟':'🧲 寵物自動撿拾關閉','#9ce3ff');saveNow();openIconPanel('settings');};
     const sh=document.getElementById('setHeal'); if(sh)sh.onclick=()=>{ensureProfile();const seq=[40,50,60,70,0];const cur=profile.heal.on?profile.heal.pct:0;const nx=seq[(seq.indexOf(cur)+1)%seq.length];profile.heal.on=nx>0;if(nx)profile.heal.pct=nx;saveNow();updateHud();openIconPanel('settings');};
+    const smp=document.getElementById('setMpHeal'); if(smp)smp.onclick=()=>{ensureProfile();const seq=[20,30,40,50,60,0];const cur=profile.mpHeal.on?profile.mpHeal.pct:0;const nx=seq[(seq.indexOf(cur)+1)%seq.length];profile.mpHeal.on=nx>0;if(nx)profile.mpHeal.pct=nx;saveNow();updateHud();openIconPanel('settings');};
     const sm=document.getElementById('setMute'); if(sm)sm.onclick=()=>{Snd.muted=!Snd.muted;document.getElementById('btnMute').textContent=Snd.muted?'🔇':'🔊';openIconPanel('settings');};
     const sf=document.getElementById('setFull'); if(sf)sf.onclick=()=>document.getElementById('btnFull').click();
     const sc=document.getElementById('setCharSelect'); if(sc)sc.onclick=()=>{ if(hasActiveHero)saveNow(true); m.classList.add('hidden'); if(typeof closeMenu==='function')closeMenu(); openCharSelect(); };
@@ -4878,7 +4949,7 @@
       result=`⬆️ 升階出 ${md.ico}${md.name}×${cnt}（特產${'★'.repeat(md.tier)}）`;
     } else if(kind==='infuse'){
       const it=infuseItem; it.frogInfuse=(it.frogInfuse||0)+1;
-      const boost=Math.round((4+avg*3));
+      const boost=Math.round((4+avg*3)); it.frogBoost=+(((it.frogBoost||1)*(1+boost/100)).toFixed(4));
       if(it.slot==='weapon'||it.slot==='gloves')it.dmg=Math.round((it.dmg||0)*(1+boost/100))+Math.round(avg*4);
       else if(['amulet','ring1','ring2','earring1','earring2'].includes(it.slot)){ it.hp=Math.round((it.hp||0)*(1+boost/100))+Math.round(avg*10); it.crit=(it.crit||0)+1; }
       else{ it.hp=Math.round((it.hp||0)*(1+boost/100))+Math.round(avg*12); it.shield=Math.round((it.shield||0)*(1+boost/100))+Math.round(avg*6); }
@@ -5210,7 +5281,7 @@
     bar.style.display='flex'; }
   setInterval(()=>{ if(state==='playing')renderSubSkillBar(); },700);
   // ---- 本機房間組隊（組隊後端除外）：房間碼＋影子隊友實體協戰，party大小進經驗/MF結算 ----
-  function roomSyncParty(){ const s=extraEnsure();
+  function roomSyncParty(){ const s=extraEnsure(); if(s.room.members.length>3)s.room.members.length=3; // 4人房上限（含自己）
     profile.party={size:1+s.room.members.length,
       levelGap:s.room.members.length?Math.round(s.room.members.reduce((a,m)=>a+Math.abs((m.level||profile.level)-profile.level),0)/s.room.members.length):0}; }
   function roomCreate(){ const s=extraEnsure();
@@ -5239,7 +5310,7 @@
     const idx=profile.bag.findIndex(x=>x.kind!=='gem'&&x.kind!=='mat'&&SLOTS[x.slot]);
     if(idx<0)return toast('背包沒有可上架裝備','#ff8787');
     const it=profile.bag.splice(idx,1)[0]; returnSocketedGems(it);
-    const price=Math.round(itemPow(it)*2.2);
+    const price=it.crafted?Math.min(Math.round(itemPowBase(it)*2.2),getRar(it.rarity).sell*3):Math.round(itemPowBase(it)*2.2); // 強化不計價、商店產物封頂，防套利
     s.market.listings.push({item:it,price,at:Date.now()});
     toast(`🏪 上架【${it.name}】售價 ${price} 金（影子買家會來買，或立即影子收購70%）`,'#ffe25c');
     saveNow(); return price; }
@@ -5299,9 +5370,9 @@
     if(!it||it.kind==='gem'||it.kind==='mat'||!SLOTS[it.slot])return toast('只能分解背包裝備','#ff8787');
     profile.bag.splice(idx,1); const back=returnSocketedGems(it);
     const rarIdx=Math.max(0,RARITIES.findIndex(r=>r.id===it.rarity));
-    const gold=Math.round(itemPow(it)*0.8)+50, souls=rarIdx>=3?2:rarIdx>=2?1:0, skull=rarIdx>=4?2:rarIdx>=3?1:0;
+    const crafted=!!it.crafted; const gold=crafted?Math.min(Math.round(itemPowBase(it)*0.8)+50,getRar(it.rarity).sell*2):Math.round(itemPowBase(it)*0.8)+50, souls=crafted?0:(rarIdx>=3?2:rarIdx>=2?1:0), skull=crafted?0:(rarIdx>=4?2:rarIdx>=3?1:0); // 商店/賭注/方塊產物分解不回靈魂/骷髏，防循環套利
     profile.gold+=gold; profile.souls+=souls; profile.skullCoins=(profile.skullCoins||0)+skull;
-    let gemTxt=''; if(rarIdx>=3&&Math.random()<.6){ const g=rollGemDrop('elite',120); addToBag(g); gemTxt=`・${g.name}T${g.tier}`; }
+    let gemTxt=''; if(!crafted&&rarIdx>=3&&Math.random()<.6){ const g=rollGemDrop('elite',120); addToBag(g); gemTxt=`・${g.name}T${g.tier}`; }
     Snd.loot(); toast(`♻️ 分解【${it.name}】金幣+${gold}${souls?'・靈魂石+'+souls:''}${skull?'・骷髏幣+'+skull:''}${gemTxt}${back?'・'+back+'顆寶石自動卸下回背包':''}`,'#69db7c');
     selectedBagIdx=-1; saveNow(); renderTri(); updateHud(); return gold; }
   function smithReroll(slot,mode){ const it=profile.equipped[slot]; if(!it)return toast('該部位未裝備','#ff8787');
@@ -5310,21 +5381,22 @@
     profile.gold-=cost;
     if(mode==='attrs'){ it.attrs=rollItemAttrs(it.slot,it.tier||1,it.rarity||'white');
       toast(`🎲 洗煉六維【${it.name}】新詞綴：${itemAttrsText(it)}`,'#9ce3ff'); }
-    else { const f=()=>0.85+Math.random()*0.45;
-      ['dmg','hp','shield'].forEach(k=>{ if(it[k])it[k]=Math.max(1,Math.round(it[k]*f())); });
-      it.crit=Math.max(0,(it.crit||0)+Math.floor(Math.random()*5)-2);
-      toast(`🎲 洗煉數值【${it.name}】攻${it.dmg||0}/血${it.hp||0}/盾${it.shield||0}/暴${it.crit||0}`,'#9ce3ff'); }
+    else { const R=itemStatRange(it); // 依部位/T階/顏色基礎區間重骰，有上限、不複利成長（舊版乘目前數值會越洗越高）
+      ['dmg','hp','shield'].forEach(k=>{ it[k]=R[k][1]>0?Math.round(R[k][0]+Math.random()*(R[k][1]-R[k][0])):0; });
+      it.crit=R.crit; it.leech=R.leech; it.chain=R.chain; it._statCap=1; if(it.frogInfuse){ const fb=it.frogBoost||Math.pow(1.1,it.frogInfuse); ['dmg','hp','shield'].forEach(k=>{if(it[k])it[k]=Math.round(it[k]*fb);}); if(['amulet','ring1','ring2','earring1','earring2'].includes(it.slot))it.crit+=it.frogInfuse; }
+      const mainK=R.dmg[1]?'dmg':'hp', rollPct=R[mainK][1]>R[mainK][0]?Math.round((it[mainK]-R[mainK][0])/(R[mainK][1]-R[mainK][0])*100):100;
+      toast(`🎲 洗煉數值【${it.name}】${itemCapText(it)}（Roll ${rollPct}%・上限內隨機）`,'#9ce3ff'); }
     Snd.shield(); saveNow(); renderTri(); updateHud(); return true; }
   function renderSmith(nb){ const s=extraEnsure();
     const eqRows=Object.keys(SLOTS).map(slot=>{ const it=profile.equipped[slot];
       if(!it)return `<div class="wp-item"><span style="color:var(--dim)">${SLOTS[slot].ico}${SLOTS[slot].name} 未裝備</span></div>`;
       const enh=it.enhance||0,awk=enh>=20?'🌟🌟覺醒II':enh>=10?'🌟覺醒I':'';
-      return `<div class="wp-item"><span>${SLOTS[slot].ico}${SLOTS[slot].name}【${it.name}】<b style="color:#ffe25c">+${enh}</b>${awk} <span style="color:var(--dim);font-size:10.5px">屬性×${enhanceMult(it).toFixed(2)}</span></span>
+      return `<div class="wp-item"><span>${SLOTS[slot].ico}${SLOTS[slot].name}【${it.name}】<b style="color:#ffe25c">+${enh}</b>${awk} <span style="color:var(--dim);font-size:10.5px">屬性×${enhanceMult(it).toFixed(2)}・${itemCapText(it)}</span></span>
         <span style="display:flex;gap:3px;flex-wrap:wrap"><button type="button" class="btn-dark" data-enh="${slot}" ${enh>=20?'disabled style="opacity:.45"':''}>${enh>=20?'+20滿':'強化+'+(enh+1)+' '+enhanceCost(it)+'金・'+Math.round(enhanceRate(it)*100)+'%'}</button>
         <button type="button" class="btn-dark" data-reroll="${slot}">洗煉數值900</button>
         <button type="button" class="btn-dark" data-rerollattr="${slot}">洗煉六維600</button></span></div>`; }).join('');
     const bagEq=profile.bag.map((it,i)=>({it,i})).filter(x=>x.it.kind!=='gem'&&x.it.kind!=='mat'&&SLOTS[x.it.slot]).slice(0,14);
-    nb.innerHTML=`<div style="color:var(--dim)">🔨 鐵匠：12部位強化上限 <b style="color:#ffe25c">+20</b>（+10覺醒I屬性再+25%、+20覺醒II再+60%・失敗不降級）・分解得金幣/靈魂/骷髏幣/寶石・洗煉重骰數值或六維詞綴</div>`
+    nb.innerHTML=`<div style="color:var(--dim)">🔨 鐵匠：12部位強化上限 <b style="color:#ffe25c">+20</b>（+10覺醒I屬性再+25%、+20覺醒II再+60%・失敗不降級）・分解得金幣/靈魂/骷髏幣/寶石・洗煉依部位/T階/顏色基礎區間重骰（有上限，不會越洗越高無限成長）</div>`
       +eqRows
       +`<div style="margin-top:8px;font-weight:900">♻️ 分解背包裝備（寶石自動卸下回背包）</div>`
       +(bagEq.length?bagEq.map(({it,i})=>`<div class="wp-item"><span style="color:${getRar(it.rarity).color}">${SLOTS[it.slot].ico}[${getRar(it.rarity).name}] T${it.tier} ${it.name} +${it.enhance||0}</span><button type="button" class="btn-dark" data-dismantle="${i}">分解</button></div>`).join('')
@@ -5571,7 +5643,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-randsynth-1';
+  const GAME_VERSION='2026.12.31-mpheal-talent-3';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -5759,6 +5831,18 @@
       document.body.dataset.randSynthContTest=`total=${randSynthTotal()} sel=${randSynthSel.length} synthBtn=${!!document.getElementById('nRandSynth')} synth10Btn=${!!document.getElementById('nRandSynth10')}`; }
     if(new URLSearchParams(location.search).get('autotest')==='bag'){ profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.slice(0,40).map(t=>makeGem(t.cat,2,2,t.id))]); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderGem(); document.getElementById('gemModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
+    if(new URLSearchParams(location.search).get('autotest')==='audit'){ profile.stage=20; profile.gold=1000000; profile.souls=100; const g0=profile.gold,s0=profile.souls;
+      // 方塊循環：300縮放價+2靈魂 -> 橘裝分解（crafted不回靈魂）
+      for(let i=0;i<20;i++){ const pr=shopTierPrice(300); profile.gold-=pr; profile.souls-=2; const it=makeItem(null,5); it.crafted='cube'; profile.bag.unshift(it); smithDismantle(0); }
+      const cubeNet=profile.gold-g0, cubeSouls=profile.souls-s0;
+      // 買裝轉賣市場
+      let buyNet=0; for(let i=0;i<50;i++){ const pr=shopTierPrice(220); const it=makeItem(null,1); it.crafted='shop'; profile.bag.unshift(it); const price=marketListFirst(); const gain=marketInstantSell(extraEnsure().market.listings.length-1); buyNet+=gain-pr; }
+      // 強化套利：T6橘武器+5後市場價不含強化
+      const w=makeItem('weapon',5,6); w.rarity='orange'; w.tier=6; const p0=Math.round(itemPowBase(w)*2.2); w.enhance=5; const p5=Math.round(itemPowBase(w)*2.2);
+      const causalCap=causalXpMult({yang:100000,yin:0});
+      document.body.dataset.econAuditTest=`buyPrice=${shopTierPrice(220)} cubePrice=${shopTierPrice(300)} cube20NetGold=${cubeNet} cube20Souls=${cubeSouls} buySell50Net=${buyNet} enhMarket=${p0}->${p5} causalXpCap=${causalCap}`; }
+    if(new URLSearchParams(location.search).get('autotest')==='rerollcap'){ profile.gold=99999999; const w=makeItem('weapon',5,6); w.rarity='orange'; w.tier=6; w.dmg=99999; w.crit=99; delete w._statCap; profile.equipped.weapon=w; const R=itemStatRange(w); clampItemStats(w); const clamped={dmg:w.dmg,crit:w.crit}; let mx=0,mn=1e9,critBad=0; for(let i=0;i<300;i++){ smithReroll('weapon','stats'); mx=Math.max(mx,w.dmg); mn=Math.min(mn,w.dmg); if(w.crit!==R.crit)critBad++; } const a=makeItem('armor',5,6); a.rarity='orange'; a.tier=6; profile.equipped.armor=a; const RA=itemStatRange(a); let mxHp=0,mxSh=0; for(let i=0;i<300;i++){ smithReroll('armor','stats'); mxHp=Math.max(mxHp,a.hp); mxSh=Math.max(mxSh,a.shield); } document.body.dataset.rerollTest=`range=${R.dmg[0]}-${R.dmg[1]} critCap=${R.crit} clamped=${clamped.dmg}/${clamped.crit} reroll300min=${mn} max=${mx} critBad=${critBad} armorRange=${RA.hp[0]}-${RA.hp[1]}/${RA.shield[0]}-${RA.shield[1]} armorMax=${mxHp}/${mxSh} capText=${itemCapText(w)}`; console.log(document.body.dataset.rerollTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='mpheal'){ profile.classId='mage'; profile.level=35; profile.subClass=null; profile.mpHeal={on:true,pct:35,uses:0}; profile.talents=['core','a_m1','a_x3','a_x4','h1','h5','h_x3','h_x4','g1','g_x1','g_x2']; enterMap('crypt'); state='playing'; const s0=getStats(); player.inv=0; player.hp=s0.maxHp; player.mp=Math.round(s0.maxMp*0.2); player.mpPot=5; player.mpPotCd=0; enemies=[]; const th=smartMpThreshold(s0), mpBefore=player.mp, potBefore=player.mpPot; smartMpTick(s0); const afterDrink={mp:player.mp,pot:player.mpPot,state:player.mpState}; player.mp=s0.maxMp; player.mpPotCd=0; smartMpTick(s0); const afterFull={pot:player.mpPot,state:player.mpState}; profile.mpHeal.on=false; player.mp=0; player.mpPotCd=0; smartMpTick(s0); const afterOff={pot:player.mpPot,state:player.mpState}; profile.mpHeal.on=true; player.mp=0; player.mpPotCd=0; smartMpTick(s0); const afterEmergency={mp:player.mp,pot:player.mpPot,state:player.mpState}; const nodeCount=TALENT_NODES.length; document.body.dataset.mphealTest=`threshold=${th} maxMp=${s0.maxMp} amt=${mpPotionAmt(s0)} mp=${mpBefore}->${afterDrink.mp} pot=${potBefore}->${afterDrink.pot} state=${afterDrink.state} fullPot=${afterFull.pot} fullState=${afterFull.state} offPot=${afterOff.pot} offState=${afterOff.state} emergMp=${afterEmergency.mp} emergPot=${afterEmergency.pot} uses=${profile.mpHeal.uses} nodes=${nodeCount} manaMult=${s0.manaMult.toFixed(2)} summon=${s0.summonPow.toFixed(2)} killMana=${s0.killMana}`; console.log(document.body.dataset.mphealTest); }
     if(new URLSearchParams(location.search).get('autotest')==='heal'){ profile.classId='priest'; profile.level=35; profile.subClass=null; profile.heal={on:true,pct:50,potUses:0,healUses:0,emergency:0}; enterMap('crypt'); state='playing'; const s0=getStats(); player.inv=0; player.hp=Math.round(s0.maxHp*0.44); player.sh=0; player.mp=s0.maxMp; player.hpPot=5; player.hpPotCd=0; player.manualPotCd=0; player.healCd=0; const th=smartHealThreshold(s0), hpBefore=player.hp; smartHealTick(s0); const afterPriest={hp:player.hp,pot:player.hpPot,state:player.healState};
       player.hp=Math.round(s0.maxHp*0.15); player.sh=0; player.healCd=99; player.hpPotCd=99; player.manualPotCd=99; smartHealTick(s0); const afterEmergency={hp:player.hp,pot:player.hpPot,state:player.healState};
       profile.classId='knight'; player.hp=Math.round(s0.maxHp*0.49); player.sh=s0.maxShield; player.hpPotCd=0; player.manualPotCd=0; const potBefore=player.hpPot; smartHealTick(getStats()); const afterKnight={hp:player.hp,pot:player.hpPot,cd:player.hpPotCd,state:player.healState};
