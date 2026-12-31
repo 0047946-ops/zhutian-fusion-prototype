@@ -1429,11 +1429,15 @@
       toast(`🎲 隨機合成出貨：${gemColorLabel(gem)}${gem.name} T${gem.tier}${out.pityHit?'（保底紫以上！）':''}（材料：${desc}）${refilled?'・已自動搭配下一爐（3/3），再按隨機合成連續合成':'・寶石剩 '+randSynthTotal()+' 顆，不足 3 顆停爐'}`,gemColorOf(gem).color);
       saveNow(); renderTri(); renderGem(); }
     return gem; }
-  function doRandSynthMany(n){ let done=0; const outs=[];
+  let _randSynthLockUntil=0; // 防手機連點/點擊穿透重複觸發：165顆按10次應剩145，不是合到剩3
+  function doRandSynthMany(n){ const now=Date.now(); if(now<_randSynthLockUntil)return toast('🎲 合成進行中，請勿連點','#ffd43b');
+    n=Math.max(1,Math.min(10,Math.floor(n)||1)); _randSynthLockUntil=now+900;
+    const before=randSynthTotal(); let done=0; const outs=[];
     while(done<n&&randSynthTotal()>=3){ const g=doRandSynth(true); if(!g||typeof g==='string')break; outs.push(g); done++; }
     if(!done)return toast(`寶石不足：任意合成需要 3 顆（目前 ${randSynthTotal()} 顆）`,'#ff8787');
+    const after=randSynthTotal(), expect=before-done*2; // 每爐吃3出1淨-2，10次淨-20
     Snd.shield(); saveNow(); renderTri(); renderGem();
-    toast(`🎲 連續隨機合成 ${done} 次完成：${outs.map(g=>gemColorLabel(g)+g.name+'T'+g.tier).join('、')}（背包剩 ${randSynthTotal()} 顆${randSynthSel.length>=3?'・下一爐已搭配 3/3':''}）`,'#ffe25c'); }
+    toast(`🎲 連續隨機合成 ${done} 次完成：消耗 ${done*3} 顆→出貨 ${done} 顆，寶石 ${before}→${after} 顆${after!==expect?'（帳目異常預期'+expect+'，請截圖回報）':''}：${outs.map(g=>gemColorLabel(g)+g.name+'T'+g.tier).join('、')}${randSynthSel.length>=3?'・下一爐已搭配 3/3':''}`,'#ffe25c'); }
   function unsocketGem(slot,idx){const eq=profile.equipped[slot];if(!eq||!eq.socketed?.[idx])return;const g=eq.socketed.splice(idx,1)[0];normalizeGemColor(g);profile.bag=normalizeStacks([...profile.bag,makeGem(g.gemCat,g.tier,1,g.gemType,g.gemColor)]);toast(`取下 ${SLOTS[slot].ico}${SLOTS[slot].name}【${eq.name}】的 ${gemColorLabel(g)}${gemType(g.gemCat,g.gemType).name} T${g.tier} 回背包`,'#9ce3ff');saveNow();renderTri();renderGem();updateHud();}
   function socketedGemsOf(it){ if(!it||it.kind==='gem')return []; normalizeItemSockets(it); return it.socketed||[]; }
   function returnSocketedGems(it){ const gems=socketedGemsOf(it).slice(); if(!gems.length)return 0; it.socketed=[]; profile.bag=normalizeStacks([...profile.bag,...gems.map(g=>{normalizeGemColor(g);return makeGem(g.gemCat,g.tier,1,g.gemType,g.gemColor);})]); return gems.length; }
@@ -3552,7 +3556,7 @@
       const selDesc=randSynthSel.map(k=>{const st=randSynthStacks().find(x=>gemKey(x)===k);return st?`${gemColorLabel(st)}${st.name}T${st.tier}`:'？';});
       rs.innerHTML=`<b style="color:#ffe394;">🎲 自定義合成（隨機搭配・隨機出貨）</b><div style="color:var(--dim);font-size:11px;">任意 3 顆寶石（不限種類/階級/顏色，含技能寶石）放入合成爐 → 隨機出 1 顆隨機種類/顏色/階級。保底：出貨階級與顏色不低於材料平均（向下取整）；連續 9 次未出紫以上，第 10 次保底紫以上（目前保底計數 ${profile.randSynthPity||0}/10）；金色需材料含橘/金才可能出。背包共 ${randSynthTotal()} 顆寶石。</div>`
         +`<div style="display:flex;gap:4px;margin:6px 0;flex-wrap:wrap;">${[0,1,2].map(i=>`<button type="button" class="btn-dark" data-rslot="${i}" style="flex:1;min-width:90px;${selDesc[i]?'border-color:#ffd43b;color:#ffe25c;':'opacity:.6'}">${selDesc[i]||'＋ 空槽 '+(i+1)}</button>`).join('')}</div>`
-        +`<div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="btn-dark" id="nRandFill">🎲 隨機搭配 3 顆</button><button type="button" class="btn-dark" id="nRandClear">清空</button><button type="button" class="btn-dark" id="nRandSynth" style="${randSynthSel.length>=3||randSynthTotal()>=3?'border-color:#ffd43b;color:#ffe25c;font-weight:900;':'opacity:.55'}">🎲 隨機合成（${randSynthSel.length}/3）</button><button type="button" class="btn-dark" id="nRandSynth10" style="${randSynthTotal()>=3?'border-color:#b197fc;color:#d0bfff;font-weight:900;':'opacity:.55'}">🎲 連續合成10次</button></div><div style="font-size:10px;color:#b2f2bb;margin-top:3px;">合成完自動隨機搭配下一爐，再按隨機合成即可連續合成，不用重新選材料。</div>`
+        +`<div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="btn-dark" id="nRandFill">🎲 隨機搭配 3 顆</button><button type="button" class="btn-dark" id="nRandClear">清空</button><button type="button" class="btn-dark" id="nRandSynth" style="${randSynthSel.length>=3||randSynthTotal()>=3?'border-color:#ffd43b;color:#ffe25c;font-weight:900;':'opacity:.55'}">🎲 隨機合成（${randSynthSel.length}/3）</button><button type="button" class="btn-dark" id="nRandSynth10" style="${randSynthTotal()>=3?'border-color:#b197fc;color:#d0bfff;font-weight:900;':'opacity:.55'}">🎲 連續合成10次（吃30→出10）</button></div><div style="font-size:10px;color:#b2f2bb;margin-top:3px;">合成完自動隨機搭配下一爐，再按隨機合成即可連續合成，不用重新選材料。</div>`
         +`<div style="font-size:10px;color:var(--dim);margin-top:4px;">點下方寶石放入合成爐，點槽位取下：</div>`
         +randSynthStacks().map(x=>{normalizeGemColor(x);const gc=gemColorOf(x);const used=randSynthSel.filter(k=>k===gemKey(x)).length;return `<div class="wp-item"><span style="color:${gc.color};">${gemCat(x.gemCat).ico} ${gemColorLabel(x)}${x.name} T${x.tier} ×${x.count}${used?'（已放 '+used+'）':''}</span><button type="button" class="btn-dark" data-rpick="${gemKey(x)}" style="${used<(x.count||1)&&randSynthSel.length<3?'border-color:#ffd43b;color:#ffe25c;':'opacity:.5'}">放入</button></div>`;}).join('');
       nb.appendChild(rs);
@@ -5884,7 +5888,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-loginfix-1';
+  const GAME_VERSION='2026.12.31-randsynth165-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6076,6 +6080,7 @@
     if(new URLSearchParams(location.search).get('autotest')==='randsynthcont'){ profile.bag=normalizeStacks([makeGem('attr',1,30,'str','white'),makeGem('support',1,10,'sChain','green')]);
       npcTab='cube'; renderTri(); document.getElementById('triModal').classList.remove('hidden'); applyTriTab('npc');
       document.body.dataset.randSynthContTest=`total=${randSynthTotal()} sel=${randSynthSel.length} synthBtn=${!!document.getElementById('nRandSynth')} synth10Btn=${!!document.getElementById('nRandSynth10')}`; }
+    if(new URLSearchParams(location.search).get('autotest')==='randsynth165'){ profile.bag=normalizeStacks([makeGem('attr',1,165,'str','white')]); const b165=randSynthTotal(); doRandSynthMany(10); const a165=randSynthTotal(); doRandSynthMany(10); const aLock=randSynthTotal(); document.body.dataset.randSynth165Test=`before=${b165} after10=${a165} afterImmediateSecondClick=${aLock} expect=145 lockOk=${aLock===145}`; console.log(document.body.dataset.randSynth165Test); }
     if(new URLSearchParams(location.search).get('autotest')==='bag'){ profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.slice(0,40).map(t=>makeGem(t.cat,2,2,t.id))]); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderGem(); document.getElementById('gemModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
     if(new URLSearchParams(location.search).get('autotest')==='audit'){ profile.stage=20; profile.gold=1000000; profile.souls=100; const g0=profile.gold,s0=profile.souls;
