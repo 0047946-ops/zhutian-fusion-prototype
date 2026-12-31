@@ -1495,8 +1495,9 @@
   function isLastWeekBossDay(d){ // 每月最後一隻週王：當月最後一個週日（第七日），或月末當日打的週王
     if(isMonthEnd(d))return true; if(d.getDay()!==0)return false;
     const n=new Date(d); n.setDate(n.getDate()+7); return n.getMonth()!==d.getMonth(); }
-  // 四王挑戰（2026-12-31 定案）：入口四房間。日王每日；第七日（週日）日王打贏開週王房；
-  // 每月最後一隻週王打贏開月王房；每年最後一日年王房無論日/週/月勝敗、無論等級都能挑戰。
+  // 四王挑戰（2026-12-31 對準日曆定案）：入口四房間，開放日只看日曆。
+  // 日王每日；週王每七日（週日第七日，當日日王打贏才開，只開當日）；
+  // 月王每月最後一日；年王每年最後一日（12/31）無論日/週/月勝敗、無論等級都能挑戰。
   function chainForDate(d,lv){
     const q=['dayBoss'];
     if(d.getDay()===0&&lv>=CAUSAL_UNLOCK.weekBoss)q.push('weekBoss');
@@ -1581,14 +1582,13 @@
   // ===== ☯ 四王挑戰入口：四個房間（日/週/月/年）=====
   const KING_ROOMS=[
     {rank:'dayBoss',ico:'☀️',room:'日王房間',rule:'每日挑戰・勝敗能量都累積（陽/陰入池）'},
-    {rank:'weekBoss',ico:'🌙',room:'週王房間',rule:'第七日（週日）日王打贏即可挑戰・打輸能量累積下週王'},
-    {rank:'monthBoss',ico:'🌕',room:'月王房間',rule:'每月最後一隻週王打贏即可挑戰・打輸能量累積下個月王'},
-    {rank:'yearBoss',ico:'☯️',room:'年王房間',rule:'每年最後一日開放・日/週/月無論勝敗都能挑戰・打輸能量累積下一年王'}];
+    {rank:'weekBoss',ico:'🌙',room:'週王房間',rule:'每七日開放（週日第七日，當日日王打贏即可挑戰，只開當日）・打輸能量累積下週王'},
+    {rank:'monthBoss',ico:'🌕',room:'月王房間',rule:'每月最後一日開放・打輸能量累積下個月王'},
+    {rank:'yearBoss',ico:'☯️',room:'年王房間',rule:'每年最後一日（12/31）開放・日/週/月無論勝敗都能挑戰・打輸能量累積下一年王'}];
   function applyKingUnlock(C,rank,result,d){
     C.rooms=C.rooms||{weekUnlock:'',monthUnlock:''}; C.roomDone=C.roomDone||{week:'',month:'',year:''};
     if(rank==='dayBoss'&&result==='win'&&d.getDay()===0)C.rooms.weekUnlock=dateKey(d); // 第七日打贏日王→開週王房
-    if(rank==='weekBoss'){ C.roomDone.week=C.rooms.weekUnlock||dateKey(d);
-      if(result==='win'&&isLastWeekBossDay(d))C.rooms.monthUnlock=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; } // 最後一隻週王打贏→開月王房
+    if(rank==='weekBoss')C.roomDone.week=dateKey(d); // 週王只在第七日當日結算
     if(rank==='monthBoss')C.roomDone.month=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
     if(rank==='yearBoss')C.roomDone.year=String(isYearEnd(d)||d.getMonth()===11?d.getFullYear():d.getFullYear()-1);
   }
@@ -1598,18 +1598,19 @@
     if(rank==='dayBoss'){
       if(C.date===today&&(C.done||[]).includes('dayBoss'))return {open:false,done:true,reason:'今日已結算，明日再來・能量已累積'};
       return {open:true,reason:'每日開放'}; }
-    if(rank==='weekBoss'){
+    if(rank==='weekBoss'){ // 每七日：只在週日（第七日）開放，當日日王打贏才開，不延到隔週
       if(lv<CAUSAL_UNLOCK.weekBoss)return {open:false,reason:`Lv.${CAUSAL_UNLOCK.weekBoss} 解鎖`};
-      const un=C.rooms.weekUnlock;
-      if(un&&C.roomDone.week===un)return {open:false,done:true,reason:'本週已結算・能量累積下週王'};
-      if(un){ const diff=Math.round((parseDateKey(today)-parseDateKey(un))/86400000);
-        if(diff>=0&&diff<=6)return {open:true,reason:'第七日日王已打贏，週王房開放'}; }
-      return {open:false,reason:d.getDay()===0?'先打贏今日（第七日）日王':'等第七日（週日）打贏日王'}; }
-    if(rank==='monthBoss'){
+      if(C.roomDone.week===today)return {open:false,done:true,reason:'本週週王已結算・能量累積下週王'};
+      if(d.getDay()!==0){ const nx=new Date(d); nx.setDate(nx.getDate()+((7-d.getDay())%7||7));
+        return {open:false,reason:`每七日（週日）開放・下次 ${nx.getMonth()+1}/${nx.getDate()}`}; }
+      if(C.rooms.weekUnlock===today)return {open:true,reason:'第七日日王已打贏，週王房開放（只限今日）'};
+      return {open:false,reason:'今日第七日，先打贏日王'}; }
+    if(rank==='monthBoss'){ // 每月最後一日開放，不看週王勝敗
       if(lv<CAUSAL_UNLOCK.monthBoss)return {open:false,reason:`Lv.${CAUSAL_UNLOCK.monthBoss} 解鎖`};
-      if(C.roomDone.month===ym)return {open:false,done:true,reason:'本月已結算・能量累積下個月王'};
-      if(C.rooms.monthUnlock===ym)return {open:true,reason:'每月最後一隻週王已打贏，月王房開放'};
-      return {open:false,reason:'等每月最後一隻週王打贏'}; }
+      if(C.roomDone.month===ym)return {open:false,done:true,reason:'本月月王已結算・能量累積下個月王'};
+      if(isMonthEnd(d))return {open:true,reason:'每月最後一日，月王房開放（只限今日）'};
+      const me=new Date(d.getFullYear(),d.getMonth()+1,0);
+      return {open:false,reason:`每月最後一日開放・本月 ${me.getMonth()+1}/${me.getDate()}`}; }
     if(rank==='yearBoss'){
       const yr=isYearEnd(d)||d.getMonth()===11?String(d.getFullYear()):String(d.getFullYear()-1);
       if(C.roomDone.year===yr&&(isYearEnd(d)||C.yearPending))return {open:false,done:true,reason:'今年年王已結算・能量累積下一年王'};
@@ -1630,7 +1631,7 @@
         <div style="font-size:11.5px">能量 陽${(+pool.yang).toFixed(1)}／陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}・基礎${causalBasePct(k.rank,profile.level||1)}%・${ladderState(k.rank).win}勝${ladderState(k.rank).loss}敗</div>
         <button type="button" class="btn-dark" data-king="${k.rank}" ${st.open?'':'disabled style="opacity:.45"'} style="width:100%;margin-top:5px;padding:6px;${st.open?`border-color:${cfg.col};color:${cfg.col};font-weight:900`:''}">進入${k.room}</button></div>`; }).join('');
     document.getElementById('kingsBody').innerHTML=
-      `<div style="color:var(--dim);margin-bottom:7px;font-size:12px">四房間分開挑戰，王不在練功地圖出現。勝敗能量都累積：陽王更強經驗更多，陰王變弱。</div>
+      `<div style="color:var(--dim);margin-bottom:7px;font-size:12px">今日 ${new Date().getFullYear()}/${new Date().getMonth()+1}/${new Date().getDate()}（週${'日一二三四五六'[new Date().getDay()]}）・開放對準日曆：日王每日、週王每七日（週日）、月王每月最後一日、年王12/31。王不在練功地圖出現，勝敗能量都累積。</div>
        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${cards}</div>`;
     m.classList.remove('hidden');
     m.querySelectorAll('[data-king]').forEach(b=>b.onclick=()=>enterKingRoom(b.dataset.king)); }
@@ -5555,7 +5556,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-silent-1';
+  const GAME_VERSION='2026.12.31-kingscal-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -5828,11 +5829,17 @@
     if(new URLSearchParams(location.search).get('autotest')==='kings'){
       const C0={pools:blankPools(),date:'2026-12-31',done:[],rooms:{weekUnlock:'',monthUnlock:''},roomDone:{week:'',month:'',year:''},yearPending:false};
       const ye=roomStatusFor('yearBoss',new Date(2026,11,31),C0,41);
-      const wkThu=roomStatusFor('weekBoss',new Date(2026,11,31),C0,41);
-      const C1=JSON.parse(JSON.stringify(C0)); applyKingUnlock(C1,'dayBoss','win',new Date(2026,11,27));
-      const wkSun=roomStatusFor('weekBoss',new Date(2026,11,27),C1,41);
-      applyKingUnlock(C1,'weekBoss','win',new Date(2026,11,27));
-      const mo=roomStatusFor('monthBoss',new Date(2026,11,31),C1,41);
+      const wkThu=roomStatusFor('weekBoss',new Date(2026,11,31),C0,41); // 12/31週四：週王未到第七日
+      const moThu=roomStatusFor('monthBoss',new Date(2026,11,31),C0,41); // 12/31每月最後一日：月王開放（不看週王）
+      const dayThu=roomStatusFor('dayBoss',new Date(2026,11,31),C0,41);
+      const wkSunBefore=roomStatusFor('weekBoss',new Date(2027,0,3),C0,41); // 1/3週日第七日，未打贏日王
+      const C1=JSON.parse(JSON.stringify(C0)); applyKingUnlock(C1,'dayBoss','win',new Date(2027,0,3));
+      const wkSun=roomStatusFor('weekBoss',new Date(2027,0,3),C1,41); // 第七日打贏日王→週王開
+      const wkMon=roomStatusFor('weekBoss',new Date(2027,0,4),C1,41); // 隔日週一：不延開
+      const moJan30=roomStatusFor('monthBoss',new Date(2027,0,30),C0,41);
+      const moJan31=roomStatusFor('monthBoss',new Date(2027,0,31),C0,41);
+      const yeDec30=roomStatusFor('yearBoss',new Date(2026,11,30),C0,41);
+      const mo=moThu;
       let pl=blankPools(); pl.weekBoss={yang:10,yin:2}; pl=settleTransfer(pl,'weekBoss','loss',true).pools;
       const weekLoss=`週池陽${pl.weekBoss.yang}陰${pl.weekBoss.yin}/月池陽${pl.monthBoss.yang}`;
       let py=blankPools(); py.yearBoss={yang:50,yin:10}; py=settleTransfer(py,'yearBoss','loss',true).pools;
@@ -5842,7 +5849,7 @@
       const panelTxt=document.getElementById('kingsBody').textContent;
       if(!new URLSearchParams(location.search).get('panel'))enterKingRoom('yearBoss');
       const boss=enemies.find(e=>e.rank==='yearBoss');
-      document.body.dataset.kingsTest=`yearEnd41 open=${ye.open} weekThu open=${wkThu.open}(${wkThu.reason}) weekAfterSunWin open=${wkSun.open} monthAfterLastWeekWin open=${mo.open} ${weekLoss} ${yearLoss} cards=${cards} panel4=${['日王房間','週王房間','月王房間','年王房間'].every(t=>panelTxt.includes(t))} bossInRoom=${!!boss} bossHp=${boss?boss.maxHp:0} baseYear41=${causalBasePct('yearBoss',41)}%`;
+      document.body.dataset.kingsTest=`cal1231 day=${dayThu.open} week=${wkThu.open}(${wkThu.reason}) month=${moThu.open} year=${ye.open} | jan3Sun weekBeforeDayWin=${wkSunBefore.open}(${wkSunBefore.reason}) weekAfterDayWin=${wkSun.open} jan4Mon week=${wkMon.open} | jan30 month=${moJan30.open} jan31 month=${moJan31.open} dec30 year=${yeDec30.open} | ${weekLoss} ${yearLoss} cards=${cards} panel4=${['日王房間','週王房間','月王房間','年王房間'].every(t=>panelTxt.includes(t))} bossInRoom=${!!boss} bossHp=${boss?boss.maxHp:0} baseYear41=${causalBasePct('yearBoss',41)}%`;
       console.log(document.body.dataset.kingsTest); }
     if(new URLSearchParams(location.search).get('autotest')==='skillcheck'){ profile.classId='knight'; enterMap('crypt'); state='playing'; enemies=[]; spawnEnemy('elite',player.x+180,player.y); const tgt=enemies[0]; tgt.hp=tgt.maxHp=999999;
       const s=sysEnsure(); s.skillCd={}; s.skillOn={k1:false}; const manualOff=castBasic(0), cdOff=!!s.skillCd.k1;
