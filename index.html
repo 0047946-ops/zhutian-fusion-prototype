@@ -762,6 +762,35 @@
   @media (orientation:landscape) and (max-width:860px){
     #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:minmax(300px,1.15fr) 1fr!important; }
   }
+  /* === 三介面獨立（2026-12-31 朋友回饋：欄位很多看得擠）===
+     👤人物=屬性+裝備；🎒背包=裝備比對+背包；🏪NPC=全寬獨立介面，
+     不再塞背包欄與比對欄。NPC買/合成/分解所需物品清單都在服務內容內，
+     成品進🎒背包分頁查看；入口不變（人物鈕/背包鈕/走近NPC/上方三籤切換）。 */
+  #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:1fr!important;
+    grid-template-areas:"npc"!important; grid-template-rows:minmax(0,1fr)!important; overflow:hidden!important; }
+  #triModal[data-tab="npc"] #triColBag, #triModal[data-tab="npc"] #triColChar,
+  #triModal[data-tab="npc"] #cmpBox{ display:none!important; }
+  #triModal[data-tab="npc"] #triColNpc{ min-height:0; overflow:hidden!important; }
+  #triModal[data-tab="npc"] #npcBody{ flex:1 1 auto; min-height:0; max-height:none!important;
+    overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+  #triModal[data-tab="npc"] .wp-item{ min-height:46px; padding:8px 11px; }
+  #triModal[data-tab="npc"] .npc-tab{ min-height:36px; padding:7px 16px; font-size:13px; }
+  @media (orientation:landscape) and (max-height:600px){
+    #triModal .modal-box.tri{ width:98vw; max-width:1100px; }
+    #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:1fr!important; }
+    #triModal[data-tab="npc"] #npcBody{ font-size:12.5px!important; }
+    /* 🎒背包：比對欄收窄、背包格5欄，一眼看更多 */
+    #triModal[data-tab="bag"] .tri-grid{ grid-template-columns:minmax(270px,.85fr) 1.15fr!important; gap:7px; }
+    #triModal[data-tab="bag"] .bag-grid{ grid-template-columns:repeat(5,1fr)!important; gap:5px; }
+    #triModal[data-tab="bag"] .cmp-cols{ grid-template-columns:1fr; }
+    #triModal[data-tab="bag"] .bag-slot{ min-height:50px; }
+    /* 👤人物：裝備12格改4欄x3列，減少捲動 */
+    #triModal[data-tab="char"] #equipGrid{ grid-template-columns:repeat(4,1fr); }
+  }
+  @media (max-width:560px){
+    #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:1fr!important;
+      grid-template-areas:"npc"!important; grid-template-rows:minmax(0,1fr)!important; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -913,7 +942,7 @@
       <div class="tri-grid">
         <!-- LEFT: NPC Services -->
         <div class="tri-col" id="triColNpc">
-          <div class="col-title"><span>城鎮 NPC 功能</span><span id="npcGoldTxt">💰 0</span></div>
+          <div class="col-title"><span>城鎮 NPC 功能（買/合成成品進🎒背包分頁）</span><span id="npcGoldTxt">💰 0</span></div>
           <div class="npc-tabs" id="npcTabs">
             <button type="button" class="npc-tab act" data-npc="shop">交易</button>
             <button type="button" class="npc-tab" data-npc="gamble">賭注</button>
@@ -937,7 +966,7 @@
           <div class="bag-filters" id="bagFilters"></div><div class="bag-grid" id="bagGrid"></div>
           <div style="font-size:10px;color:var(--dim);">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-orange)">橘</span>・<span style="color:var(--r-gold)">金</span></div>
         </div>
-        <div class="cmp-box cmp-sticky" id="cmpBox">點選右側背包裝備即可檢視 <strong>綠↑／紅↓ 差值比對</strong>，並可裝備／存入倉庫／賣出。</div>
+        <div class="cmp-box cmp-sticky" id="cmpBox">點選背包裝備即可檢視 <strong>綠↑／紅↓ 差值比對</strong>，並可裝備／存入倉庫／賣出。</div>
       </div>
     </div>
   </div>
@@ -3519,7 +3548,7 @@
       fs.innerHTML=frogSynthHtml();
       nb.appendChild(fs); bindFrogSynth(fs);
     } else if (npcTab==='stash') {
-      if (!profile.stash.length) nb.innerHTML = '<div style="color:var(--dim)">個人倉庫目前是空的，可從右側背包點「存倉庫」。</div>';
+      if (!profile.stash.length) nb.innerHTML = '<div style="color:var(--dim)">個人倉庫目前是空的，可到🎒背包分頁點「存倉庫」。</div>';
       profile.stash.forEach((it, idx) => {
         const r = document.createElement('div'); r.className = 'wp-item';
         r.innerHTML = it.kind==='mat'?`<span style="color:${matDef(it.matId).color};font-weight:700;">${matDef(it.matId).ico} ${matDef(it.matId).name} ×${it.count}（特產${'★'.repeat(matDef(it.matId).tier)}）</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`:it.kind==='gem'?`<span style="color:${gemColorOf(normalizeGemColor(it)).color};font-weight:700;">${gemCat(it.gemCat).ico} ${gemColorLabel(it)}${it.name} T${it.tier} ×${it.count}</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`:`<span style="color:${getRar(it.rarity).color};font-weight:700;">${SLOTS[it.slot].ico} [${getRar(it.rarity).name}] T${it.tier} ${it.name}</span><button type="button" class="btn-dark" data-tk="${idx}">領出</button>`;
@@ -3720,7 +3749,7 @@
   function applyTriTab(tab){ const m=document.getElementById('triModal'); if(!m)return;
     m.dataset.tab=tab;
     document.getElementById('triTitle').textContent =
-      tab==='bag' ? '🎒 背包' : tab==='npc' ? '🏪 城鎮NPC・裝備背包' : '👤 人物屬性・裝備';
+      tab==='bag' ? '🎒 背包・裝備比對' : tab==='npc' ? '🏪 城鎮NPC' : '👤 人物屬性・裝備';
     document.querySelectorAll('#triTabs [data-tri-tab]').forEach(b=>b.classList.toggle('act',b.dataset.triTab===tab)); }
   function openTriTab(tab){ renderTri(); applyTriTab(tab||'char');
     document.getElementById('triModal').classList.remove('hidden'); }
@@ -5790,7 +5819,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-friendfix-1';
+  const GAME_VERSION='2026.12.31-tri3ui-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6312,7 +6341,7 @@
       openTriTab('bag');
       const bagState=`tab=${document.getElementById('triModal').dataset.tab} title=${document.getElementById('triTitle').textContent} char=${vis('triColChar')} bag=${vis('triColBag')} npc=${vis('triColNpc')} cmp=${vis('cmpBox')}`;
       openTriTab('npc');
-      const npcState=`tab=${document.getElementById('triModal').dataset.tab} char=${vis('triColChar')} bag=${vis('triColBag')} npc=${vis('triColNpc')}`;
+      const npcState=`tab=${document.getElementById('triModal').dataset.tab} title=${document.getElementById('triTitle').textContent} char=${vis('triColChar')} bag=${vis('triColBag')} npc=${vis('triColNpc')} cmp=${vis('cmpBox')} npcW=${Math.round(document.getElementById('triColNpc').getBoundingClientRect().width)} modalW=${Math.round(document.querySelector('#triModal .modal-box').getBoundingClientRect().width)}`;
       const want=new URLSearchParams(location.search).get('tab')||'char'; openTriTab(want);
       document.body.dataset.triTabTest=`char[${charState}] bag[${bagState}] npc[${npcState}] shown=${want}`;
       console.log(document.body.dataset.triTabTest); }
