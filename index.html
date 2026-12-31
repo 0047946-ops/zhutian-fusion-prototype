@@ -307,6 +307,7 @@
     align-items: center; justify-content: center; text-align: center; font-size: 9.5px;
   }
   .eq-slot.sel, .bag-slot.sel { box-shadow: 0 0 0 2px #ffd56b; }
+  .bag-slot { content-visibility: auto; contain-intrinsic-size: auto 52px; } /* 無上限背包：畫面外格子跳過渲染 */
   .slot-ico { font-size: 17px; }
   .slot-tier { position: absolute; top: 2px; left: 3px; font-size: 8px; font-weight: 900; color: #ffe08a; }
   .bag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; overflow-y:auto; max-height:300px; padding-right:2px; }
@@ -655,7 +656,7 @@
   }
 
   /* === 人物/背包分頁正確（Zhang：按人物快捷鍵是背包，不對）===
-     👤人物=屬性六維+裝備12格+詳細屬性；🎒背包=裝備比較+背包1000格；🏪NPC=三欄 */
+     👤人物=屬性六維+裝備12格+詳細屬性；🎒背包=裝備比較+背包無上限；🏪NPC=三欄 */
   .tri-tabs{ display:flex; gap:6px; margin:0 0 8px; flex:none; }
   .tri-tabs button{ flex:1; padding:8px 4px; border-radius:9px; border:1.5px solid #5c4b37;
     background:rgba(34,28,25,.92); color:var(--dim); font-weight:900; font-size:13px; cursor:pointer;
@@ -907,7 +908,7 @@
         </div>
         <!-- RIGHT: Inventory Bag -->
         <div class="tri-col" id="triColBag">
-          <div class="col-title"><span>背包（<span id="bagCnt">0</span>/1000）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
+          <div class="col-title"><span>背包（<span id="bagCnt">0</span>・無上限）</span><button type="button" class="btn-dark" style="padding:2px 6px;font-size:10px;" id="btnSellJunk">賣白/綠/藍</button></div>
           <div class="bag-filters" id="bagFilters"></div><div class="bag-grid" id="bagGrid"></div>
           <div style="font-size:10px;color:var(--dim);">寶石同類同階自動堆疊；七色稀有度：<span style="color:var(--r-white)">白</span>・<span style="color:var(--r-green)">綠</span>・<span style="color:var(--r-blue)">藍</span>・<span style="color:var(--r-yellow)">黃</span>・<span style="color:var(--r-purple)">紫</span>・<span style="color:var(--r-orange)">橘</span>・<span style="color:var(--r-gold)">金</span></div>
         </div>
@@ -1214,7 +1215,7 @@
     { id:'crit',  name:'暴擊輔助', color:'#51cf66', desc:'暴擊機率 +', mult:1.15 },
     { id:'split', name:'分裂輔助', color:'#4dabf7', desc:'額外投射物 +', mult:1.30 }
   ];
-  const BAG_CAP = 1000; // 背包1000格（2026-12-30 定案，原100格）
+  const BAG_CAP = Infinity; // 背包無上限（2026-12-31 定案，原1000格）；所有 >=BAG_CAP 檢查自然永不觸發，撿拾/商人/合成/商城不再擋背包滿
   const GEM_CATS = [
     {id:'attr',name:'屬性寶石',ico:'🔴',color:'#ff6b6b',w:24,gate:()=>true,desc:'力量/靈巧/智力與基礎攻防'},
     {id:'skill',name:'技能寶石',ico:'🔵',color:'#4dabf7',w:15,gate:()=>true,desc:'主動技能型態與技能傷害'},
@@ -1650,7 +1651,7 @@
     updateHud(); saveNow(); }
   { const _bk=document.getElementById('btnOpenKings'); if(_bk)_bk.onclick=()=>openKingsPanel(); }
 
-  let nextId = 1, slotIdx = 0, npcTab = 'shop', selectedBagIdx = -1, state = 'menu';
+  let nextId = 1, slotIdx = 0, npcTab = 'shop', selectedBagIdx = -1, state = 'menu', bagRenderLimit = 240; // 背包無上限：格子分批渲染防大量物品卡頓，點「顯示更多」再加
   let pendingClass = 'knight', pendingStance = '2h', activeRiftTier = 0, hasActiveHero = false;
 
   let profile = {
@@ -1857,7 +1858,7 @@
   let _savePending=false,_saveTimer=0,_saveSnap=null;
   function flushSave(){ if(!_savePending||!_saveSnap)return; _savePending=false; clearTimeout(_saveTimer); _saveTimer=0;
     try { const a=JSON.parse(localStorage.getItem(SLOTS_KEY)||'[]'); const arr=Array.from({length:CHAR_SLOTS},(_,i)=>a[i]||null);
-      arr[_saveSnap.idx]=_saveSnap.data; localStorage.setItem(SLOTS_KEY,JSON.stringify(arr)); } catch {} _saveSnap=null; }
+      arr[_saveSnap.idx]=_saveSnap.data; localStorage.setItem(SLOTS_KEY,JSON.stringify(arr)); } catch(e) { if(!window._saveWarnAt||Date.now()-window._saveWarnAt>60000){ window._saveWarnAt=Date.now(); try{toast('⚠️ 存檔空間不足，存檔可能沒寫入！背包無上限但瀏覽器存檔有容量，請賣掉/分解不需要的裝備再存','#ff8787');}catch(_){} } } _saveSnap=null; }
   function readSlots() { flushSave(); try { const a = JSON.parse(localStorage.getItem(SLOTS_KEY)||'[]'); return Array.from({length:CHAR_SLOTS},(_,i)=>a[i]||null); } catch { return [null,null,null,null]; } }
   function writeSlots(a){ localStorage.setItem(SLOTS_KEY, JSON.stringify(Array.from({length:CHAR_SLOTS},(_,i)=>a[i]||null))); }
   function saveNow(force) { if(hasActiveHero&&typeof player!=='undefined'&&player&&Number.isFinite(player.hpPot)){profile.hpPot=player.hpPot;profile.mpPot=player.mpPot;} // 藥水跟人物存檔繼承，切人物不串上一隻
@@ -2521,7 +2522,8 @@
 
   // 智慧補血：手動門檻為中心依戰況浮動（40%-70%）；祭司治療優先、護盾次之、藥水保底；緊急保命無視自動冷卻
   function healCfg(){ ensureProfile(); return profile.heal; }
-  function potionCap(s){ return 1000+Math.max(0,(s&&s.potionCarry)||0); }
+  function potionCap(s){ return 1000+Math.floor(Math.max(0,(s&&s.potionCarry)||0)); } // 基礎1000＋藥水攜帶加成（天賦藥水精通+1／藥水攜帶寶石），所以會看到1001，不是bug
+  function potionCapLabel(s){ const c=potionCap(s); return c>1000?`${c}（1000+${c-1000}攜帶）`:'1000'; }
   function potionHealAmt(s){ const mastery=Math.min(10,Math.floor(healCfg().potUses/20)); return Math.round(s.maxHp*0.45*(1+(s.potion+mastery)/100)); }
   function predictedNextHit(s){
     let mx=player.lastHitDmg||0;
@@ -3189,8 +3191,8 @@
     setText(elById('uiMapTitle'),m.isSafe?m.name:(profile.inTower?`練功塔 ${profile.towerStage}-${profile.towerWave}`:`(${mapBaseLv()}-${mapTopLv()}) ${REGION_NAMES[mapNo()-1]||''}`)); // 地圖名短版不被擠成一字，腐敗看選單/世界線面板
     setText(elById('uiDiffTitle'),d.name + '・' + getDensity().name);
     ensureProfile(); const _el=dominantElement(); setText(elById('uiEvoChip'),`演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:''));
-    setText(elById('uiHpPot'),`${player.hpPot}/${potionCap(s)}`); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCap(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
-    setText(elById('uiMpPot'),`${player.mpPot}/${potionCap(s)}`); const _mpB=elById('btnMpPot'); if(_mpB)_mpB.title=`藍水 ${player.mpPot}/${potionCap(s)}・冷卻 ${(player.mpPotCd||0).toFixed(1)}s`;
+    setText(elById('uiHpPot'),`${player.hpPot}/${potionCap(s)}`); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCapLabel(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
+    setText(elById('uiMpPot'),`${player.mpPot}/${potionCap(s)}`); const _mpB=elById('btnMpPot'); if(_mpB)_mpB.title=`藍水 ${player.mpPot}/${potionCapLabel(s)}・冷卻 ${(player.mpPotCd||0).toFixed(1)}s`;
     setText(elById('atkIco'),cm.pIco); setText(elById('atkLbl'),cm.pLbl);
     setText(elById('ultIco'),cm.uIco); setText(elById('ultLbl'),cm.uLbl);
     const sw = elById('btnSwapStance');
@@ -3238,12 +3240,13 @@
       <div class="stat-row"><span>生命吸取</span><b>${s.leech.toFixed(1)}%</b></div>
       <div class="stat-row"><span>物理防禦/魔法防禦</span><b>${Math.round(s.physDef*100)}% / ${Math.round(s.magicDef*100)}%</b></div><div class="stat-row"><span>全減傷/屬性抗性</span><b>${Math.round(s.dmgRed*100)}% / ${Math.round(s.resist)}</b></div><div class="stat-row"><span>☯因果王輪迴</span><b>${LADDER_RANKS.map(r=>{const st=ladderState(r),pool=causalState().pools[r];return RANK_CFG[r].label+st.win+'勝'+st.loss+'敗・陽'+(+pool.yang).toFixed(1)+'/陰'+(+pool.yin).toFixed(1)+'・強度×'+causalStrength(pool).toFixed(2)+'・經驗×'+causalXpMult(pool).toFixed(2);}).join('<br>')}</b></div><div class="stat-row"><span>經驗</span><b>${fmtXpPct(profile.xpPoints)}% / 100%（底層 ${Math.floor(profile.xpPoints||0).toLocaleString()} / 1,000,000 點）</b></div><div class="stat-row"><span>經驗/掉寶率疊加</span><b>${(()=>{const xb=xpBonusBreakdown(s),mf=mfBreakdown(s);return `經驗 裝備寶石天賦+${xb.gear}%・組隊+${xb.party}%・藥水+${xb.potion}%・總+${xb.total}%（封頂80%）<br>掉寶率 玩家${mf.player}・難度${mf.difficulty}・組隊${mf.party}・彈性${mf.elastic}・有效${mf.total}（封頂300，不破顏色閘門）`;})()}</b></div><div class="stat-row"><span>六維</span><b>力${Math.floor(s.attrs.str)} 體${Math.floor(s.attrs.vit)} 敏${Math.floor(s.attrs.agi)} 智${Math.floor(s.attrs.int)} 精${Math.floor(s.attrs.spi)} 魅${Math.floor(s.attrs.cha)}</b></div>`;
 
-    const bf=document.getElementById('bagFilters'); if(bf){ bf.innerHTML=''; [['all','全部'],['equip','裝備'],['gem','寶石'],['mat','🐸特產材料'],...GEM_CATS.map(c=>[c.id,c.name.replace('寶石','')])].forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.className='btn-dark';b.textContent=label;b.style.opacity=(profile.bagFilter||'all')===id?'1':'.55';b.onclick=()=>{profile.bagFilter=id;selectedBagIdx=-1;saveNow();renderTri();};bf.appendChild(b);}); }
+    const bf=document.getElementById('bagFilters'); if(bf){ bf.innerHTML=''; [['all','全部'],['equip','裝備'],['gem','寶石'],['mat','🐸特產材料'],...GEM_CATS.map(c=>[c.id,c.name.replace('寶石','')])].forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.className='btn-dark';b.textContent=label;b.style.opacity=(profile.bagFilter||'all')===id?'1':'.55';b.onclick=()=>{profile.bagFilter=id;selectedBagIdx=-1;bagRenderLimit=240;saveNow();renderTri();};bf.appendChild(b);}); }
     const visible=profile.bag.map((it,i)=>({it,i})).filter(({it})=>(profile.bagFilter||'all')==='all'||(profile.bagFilter==='equip'&&it.kind!=='gem'&&it.kind!=='mat')||(profile.bagFilter==='gem'&&it.kind==='gem')||(profile.bagFilter==='mat'&&it.kind==='mat')||it.gemCat===profile.bagFilter);
     const bg = document.getElementById('bagGrid'); bg.innerHTML = '';
-    const _padTo=Math.min(BAG_CAP,Math.max(40,Math.ceil((visible.length+1)/8)*8)); // 1000格不建1000空DOM，只補滿一排
+    const _show=visible.slice(0,bagRenderLimit); // 無上限背包只渲染前 N 格，避免數千 DOM 卡頓
+    const _padTo=Math.max(40,Math.ceil((_show.length+1)/8)*8); // 只補滿一排空位，不建大量空DOM
     for (let vi=0;vi<_padTo;vi++) {
-      const rec=visible[vi], it=rec?.it, i=rec?.i, el = document.createElement('div');
+      const rec=_show[vi], it=rec?.it, i=rec?.i, el = document.createElement('div');
       el.className = 'bag-slot' + (i===selectedBagIdx?' sel':'');
       if (it) {
         if(it.kind==='mat'){ const md=matDef(it.matId); el.style.borderColor=md.color; el.title=`${md.ico} ${md.name} ×${it.count}｜${md.world}特產｜${md.desc}｜合成商人可鍛造裝備/寶石/灌注`;
@@ -3256,6 +3259,7 @@
       }
       bg.appendChild(el);
     }
+    if(visible.length>bagRenderLimit){ const mb=document.createElement('button'); mb.type='button'; mb.className='btn-dark full'; mb.id='bagMoreBtn'; mb.style.gridColumn='1/-1'; mb.textContent=`⬇️ 顯示更多（已顯示 ${bagRenderLimit}/${visible.length} 件，背包無上限）`; mb.onclick=()=>{bagRenderLimit+=480;renderTri();}; bg.appendChild(mb); }
 
     const cmp = document.getElementById('cmpBox');
     if(selectedBagIdx<0){ const _fi=profile.bag.findIndex(x=>x.kind!=='gem'&&x.kind!=='mat'); if(_fi>=0)selectedBagIdx=_fi; } // 開背包直接顯示第一件比對，不留大片空白
@@ -3300,7 +3304,7 @@
     document.querySelectorAll('.npc-tab').forEach(b => b.classList.toggle('act', b.dataset.npc===npcTab));
     const nb = document.getElementById('npcBody'); nb.innerHTML = '';
     if (npcTab==='shop') {
-      ensureXpState(); const _pcap=potionCap(getStats()), _pmiss=Math.max(0,_pcap-player.hpPot)+Math.max(0,_pcap-player.mpPot), _pcost=_pmiss*4; nb.innerHTML = `<button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（各上限 ${_pcap} 瓶，缺 ${_pmiss} 瓶・${_pcost} 金幣）</button><button type="button" class="btn-dark full" id="nXpPot">✨ 經驗藥水 +30%／30分鐘（500 金幣，持有 ${profile.xpPotions}）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（220 金幣）</button><div style="color:var(--dim);font-size:12px">經驗加成相加封頂 +80%：裝備/寶石/天賦最高 +50%、組隊最高 +15%、經驗藥水 +30%（重喝只刷新時間，不疊百分比）。</div>`;
+      ensureXpState(); const _pcap=potionCap(getStats()), _pmiss=Math.max(0,_pcap-player.hpPot)+Math.max(0,_pcap-player.mpPot), _pcost=_pmiss*4; nb.innerHTML = `<button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（各上限 ${potionCapLabel(getStats())} 瓶，缺 ${_pmiss} 瓶・${_pcost} 金幣）</button><button type="button" class="btn-dark full" id="nXpPot">✨ 經驗藥水 +30%／30分鐘（500 金幣，持有 ${profile.xpPotions}）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（220 金幣）</button><div style="color:var(--dim);font-size:12px">經驗加成相加封頂 +80%：裝備/寶石/天賦最高 +50%、組隊最高 +15%、經驗藥水 +30%（重喝只刷新時間，不疊百分比）。</div>`;
       nb.querySelector('#nPot').onclick = () => { if (_pmiss<=0) return toast('藥水已滿（各 '+_pcap+' 瓶）'); if (profile.gold<_pcost) return toast('金幣不足'); profile.gold-=_pcost; const _cap=potionCap(getStats()); player.hpPot=_cap; player.mpPot=_cap; Snd.loot(); saveNow(); renderTri(); toast('藥水已補滿（紅/藍各 '+_cap+' 瓶）！'); };
       nb.querySelector('#nXpPot').onclick = () => { if (profile.gold<500) return toast('金幣不足'); profile.gold-=500; profile.xpPotions++; Snd.loot(); saveNow(); renderTri(); toast(`✨ 經驗藥水 +1（持有 ${profile.xpPotions}，選單使用）`); }; nb.querySelector('#nBuyW').onclick = () => { if (profile.gold<220||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包已滿'); profile.gold-=220; profile.bag.push(makeItem(null,1)); Snd.loot(); saveNow(); renderTri(); };
     } else if (npcTab==='gamble') {
@@ -5556,7 +5560,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-kingscal-1';
+  const GAME_VERSION='2026.12.31-baginf-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -5754,7 +5758,7 @@
              {x:player.x+520,y:player.y+240,soul:3,bob:0}];
       for(let k=0;k<600&&loots.length;k++) update(1/30);
       const picked={left:loots.length,bagDelta:profile.bag.length-bag0,goldDelta:profile.gold-gold0,hpPot:player.hpPot,gemInBag:profile.bag.some(x=>x.kind==='gem'&&x.gemType==='str'&&x.gemColor==='blue')};
-      while(profile.bag.length<BAG_CAP) profile.bag.push(makeItem('armor',1,1));
+      while(profile.bag.length<1500) profile.bag.push(makeItem('armor',1,1)); // 背包無上限：塞1500件仍應全撿
       loots=[{x:player.x+30,y:player.y,item:makeItem('weapon',5,5),bob:0},{x:player.x-30,y:player.y,gem:makeGem('support',3,1,'sChain','purple'),bob:0}];
       for(let k=0;k<90;k++) update(1/30);
       const fullLeft=loots.length, toastTxt=[...document.querySelectorAll('#toastWrap .toast')].map(t=>t.textContent).join('|');
@@ -5909,6 +5913,14 @@
       renderTri(); const bagCells=document.querySelectorAll('#bagGrid .bag-slot').length, bagCnt=document.getElementById('bagCnt').textContent;
       document.body.dataset.cdFixTest=`lefts=${lefts} castAfter=${castAfter} barHas582=${barTxt.includes('582')} bagCap=${BAG_CAP} bagBefore=${bagBefore} added150=${added} bagCnt=${bagCnt} bagCells=${bagCells}`;
       console.log(document.body.dataset.cdFixTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='baginf'){ profile.classId='priest'; enterMap('crypt'); state='playing'; enemies=[];
+      const bag0=profile.bag.length; let added=0; for(let i=0;i<3000;i++){ if(addToBag(makeItem('armor',1,1)))added++; }
+      const t0=performance.now(); renderTri(); const renderMs=Math.round(performance.now()-t0);
+      const cells=document.querySelectorAll('#bagGrid .bag-slot').length, moreBtn=!!document.getElementById('bagMoreBtn'), bagCnt=document.getElementById('bagCnt').textContent;
+      document.getElementById('bagMoreBtn')?.click(); const cells2=document.querySelectorAll('#bagGrid .bag-slot').length;
+      if(!profile.talents.includes('h6'))profile.talents.push('h6'); const st=getStats();
+      document.body.dataset.bagInfTest=`cap=${BAG_CAP} bag0=${bag0} added3000=${added} bagNow=${profile.bag.length} bagCnt=${bagCnt} cells=${cells} moreBtn=${moreBtn} cellsAfterMore=${cells2} renderMs=${renderMs} potionCarry=${st.potionCarry} potionCap=${potionCap(st)} potionLabel=${potionCapLabel(st)} capNoBonus=${potionCap({potionCarry:0})} capGem3=${potionCapLabel({potionCarry:3})}`;
+      console.log(document.body.dataset.bagInfTest); }
     if(new URLSearchParams(location.search).get('autotest')==='bookskill'){ profile.classId='knight'; enterMap('crypt'); state='playing';
       const s=sysEnsure(); s.skillCd={}; s.skillOn={}; s.skillOrder=null; renderSkillBar();
       const bookBtn=!!document.querySelector('[data-book]');
