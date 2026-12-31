@@ -942,7 +942,7 @@
     <div class="modal-box" style="max-width:560px;">
       <div class="modal-head"><h2>🌀 世界地圖＆五大難度</h2><button type="button" class="btn-dark" id="btnMapClose">關閉</button></div>
       <div class="diff-tabs" id="diffTabs"></div>
-      <div style="font-size:11px;color:var(--dim);margin:4px 0 2px;">怪物密度（初／中／高）</div><div class="diff-tabs" id="densityRow"></div>
+      <div style="font-size:11px;color:var(--dim);margin:4px 0 2px;">怪物密度（初／中／高／🔥特級：同屏上限24・刷怪1.05秒一波2隻・經驗×1.35・精英率+5%）</div><div class="diff-tabs" id="densityRow"></div>
       <div id="mapList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
   </div>
@@ -1094,7 +1094,7 @@
   function classPortraitSrc(cid){ return ASSET_URIS[CLASS_PORTRAIT[cid]||'hero'] || ''; }
   function fillClassPortraits(){ document.querySelectorAll('[data-portrait]').forEach(img=>{ img.src=classPortraitSrc(img.dataset.portrait); }); }
   const SUB_COMBOS = { knight:{archer:'疾風騎士',mage:'雷霆聖騎',priest:'聖殿騎士'}, archer:{knight:'重裝獵手',mage:'魔箭手',priest:'聖光遊俠'}, mage:{knight:'戰鬥法師',archer:'元素射手',priest:'神諭法師'}, priest:{knight:'懲戒騎士',archer:'審判射手',mage:'聖焰祭司'} };
-  const DENSITIES = [ {id:'low',name:'初密度',cap:7,spawn:3.4,xp:0.9}, {id:'mid',name:'中密度',cap:11,spawn:2.6,xp:1.0}, {id:'high',name:'高密度',cap:16,spawn:1.7,xp:1.18} ];
+  const DENSITIES = [ {id:'low',name:'初密度',cap:7,spawn:3.4,xp:0.9,elite:0,batch:1}, {id:'mid',name:'中密度',cap:11,spawn:2.6,xp:1.0,elite:0.01,batch:1}, {id:'high',name:'高密度',cap:16,spawn:1.7,xp:1.18,elite:0.02,batch:1}, {id:'special',name:'🔥特級密度',cap:24,spawn:1.05,xp:1.35,elite:0.05,batch:2} ]; // 特級（2026-12-31 新增）：同屏上限24、刷怪1.05秒一波2隻、經驗×1.35、精英率+5%，怪海壓境獎勵同步上調
   function getDensity(){ return DENSITIES.find(d=>d.id===profile.density)||DENSITIES[1]; }
   // 六維：力量/體質/敏捷/智力/精神/魅力。行為成長為主、每級2自由點為輔（總綱定案）
   const ATTRS=[
@@ -1509,7 +1509,7 @@
   function regularXpPct(rank,playerLv,monLv){
     if(!profile.inTower&&playerLv>mapTopLv()&&(monLv||playerLv)<=mapTopLv())return 0; // 超圖零經驗，防低圖農精英/區王
     const base=XP_STAGE_BASE[xpStageIdx(playerLv)]*(XP_RANK_MULT[rank]??1);
-    return base*xpLevelFactor((monLv||playerLv)-playerLv)*(getDiff(profile.diff).xpM||1); // 難度經驗倍率（普通1/困難1.5/惡夢2.25/地獄3.3/混亂4.8，2026-12-30 補套用，原定義未生效）
+    return base*xpLevelFactor((monLv||playerLv)-playerLv)*(getDiff(profile.diff).xpM||1)*(getDensity().xp||1); // 難度經驗倍率×密度經驗係數（初0.9/中1/高1.18/特級1.35，密度係數2026-12-31補套用，原定義未生效）
   }
   // 因果王基礎經驗 %（零能量）：週王21級、月王35級、年王51級解鎖
   const CAUSAL_BASE={dayBoss:[25,10,4,1.2],weekBoss:[60,28,12,4.5],monthBoss:[0,55,28,12],yearBoss:[0,0,55,35]}; // 2026-12-30 再下修約半（原日王50/17.5/6/1.75・週125/50/20/7.25・月0/110/50/21・年0/0/100/60）
@@ -2819,10 +2819,11 @@
         const a = Math.random()*Math.PI*2;
         const rr = Math.random(), eco=worldEco();
         // 世界線生態：危險越高精英/小王/大王越常出現（小王大王場上各最多一隻，spawnEnemy守門）
-        let rk = rr < 0.15 ? 'mage' : rr < 0.35 ? 'brute' : rr < 0.35+eco.eliteRate+(_sz?_sz.eliteBonus:0) ? 'elite' : 'minion';
+        let rk = rr < 0.15 ? 'mage' : rr < 0.35 ? 'brute' : rr < 0.35+eco.eliteRate+(_sz?_sz.eliteBonus:0)+(getDensity().elite||0) ? 'elite' : 'minion'; // 密度精英率：特級+5%
         if(!profile.inTower&&Math.random()<eco.majorRate*.12)rk='majorBoss';
         else if(!profile.inTower&&Math.random()<eco.miniRate*.15)rk='miniBoss';
         spawnEnemy(rk, player.x + Math.cos(a)*(680+Math.random()*180), player.y + Math.sin(a)*(500+Math.random()*140), {grace:0.8}); // 環境怪遠處出生走過來，不貼臉刷
+        if((getDensity().batch||1)>1 && enemies.length < Math.round(getDensity().cap*(_sz?_sz.capMult:1))) spawnEnemy(Math.random()<0.2?'brute':'minion', player.x + Math.cos(a+2.4)*(680+Math.random()*180), player.y + Math.sin(a+2.4)*(500+Math.random()*140), {grace:0.8}); // 特級一波2隻怪海
       }
     }
 
@@ -5701,7 +5702,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-rebmap-1';
+  const GAME_VERSION='2026.12.31-density-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6020,6 +6021,13 @@
       const tw=calcElastic('zoneBoss',100); profile.inTower=false;
       rows.push(`實生一轉練功塔精英 Lv.${te.monLv} hp${te.maxHp} rebMap${te.rebMap} 塔rebHp×${tw.rebMapHp.toFixed(2)}`);
       profile.sys.rebirth=0; document.body.dataset.rebmapTest=rows.join(' | '); console.log(document.body.dataset.rebmapTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='density'){
+      profile.level=41; profile.stage=9; profile.inTower=false; profile.diff='normal'; const rows=[];
+      DENSITIES.forEach(d=>{ profile.density=d.id; rows.push(`${d.name} cap${d.cap} spawn${d.spawn}s xp×${d.xp} elite+${Math.round((d.elite||0)*100)}% batch${d.batch} 小怪經驗${regularXpPct('minion',41,43).toFixed(3)}% 危險圖上限${Math.round(d.cap*MAP_SIZE_KINDS.danger.capMult)}`); });
+      profile.density='special'; renderMapModal();
+      const btns=[...document.querySelectorAll('#densityRow button')].map(b=>b.textContent+(b.classList.contains('act')?'✓':'')).join('/');
+      rows.push(`選單按鈕=${btns} HUD密度=${getDensity().name}`);
+      document.body.dataset.densityTest=rows.join(' | '); console.log(document.body.dataset.densityTest); }
     if(new URLSearchParams(location.search).get('autotest')==='fullcal'){
       // 全程校準模擬：Lv1-100典型成長（裝備T階/顏色/強化/寶石/天賦/自由點/行為成長/智慧補血開）遇強遇弱比值與擊殺時間
       const buildAt=(lv,cid,sub,strong,diff)=>{
