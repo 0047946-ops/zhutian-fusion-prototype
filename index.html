@@ -738,6 +738,30 @@
     #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:1fr!important;
       grid-template-areas:"npc" "bag" "cmp"; grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto; }
   }
+  /* === NPC欄位擠修復（朋友回饋2026-12-31）：手機橫版NPC欄放寬、列高/按鈕加大、比對欄收小 === */
+  #triModal[data-tab="npc"] .wp-item{ flex-wrap:wrap; min-height:42px; padding:7px 9px; line-height:1.4; }
+  #triModal[data-tab="npc"] .wp-item>span{ flex:1 1 150px; min-width:0; overflow-wrap:anywhere; }
+  #triModal[data-tab="npc"] .wp-item button{ flex:none; min-height:36px; padding:7px 12px; font-size:12px; }
+  #triModal[data-tab="npc"] .wp-item>span:last-child:not(:only-child){ flex:none; }
+  #triModal[data-tab="npc"] .wp-item>span:last-child button{ min-height:34px; padding:6px 8px; font-size:11px; }
+  #triModal[data-tab="npc"] #npcBody{ gap:6px!important; font-size:12px!important; padding-right:2px; }
+  #triModal[data-tab="npc"] #npcBody .btn-dark.full{ min-height:40px; padding:9px 10px; font-size:12.5px; line-height:1.35; }
+  #triModal[data-tab="npc"] .npc-tabs{ flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding-bottom:2px; }
+  #triModal[data-tab="npc"] .npc-tab{ flex:none; min-height:32px; padding:6px 11px; font-size:12px; }
+  @media (orientation:landscape) and (max-height:600px){
+    #triModal .modal-box.tri{ width:98vw; max-width:1100px; padding:7px 9px; }
+    #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:minmax(350px,1.18fr) 1fr!important; gap:7px; }
+    #triModal[data-tab="npc"] .tri-col{ padding:7px; gap:6px; }
+    #triModal[data-tab="npc"] #cmpBox{ max-height:62px; font-size:10.5px; padding:6px 8px; }
+    #triModal[data-tab="npc"] .bag-grid{ grid-template-columns:repeat(4,1fr); gap:5px; }
+    #triModal[data-tab="npc"] .bag-slot{ min-height:46px; }
+    #triModal[data-tab="npc"] .col-title{ font-size:12px; }
+    #triModal[data-tab="npc"] .modal-head{ margin-bottom:4px; } #triModal[data-tab="npc"] .modal-head h2{ font-size:15px; }
+    #triModal[data-tab="npc"] .tri-tabs{ margin-bottom:5px; } #triModal[data-tab="npc"] .tri-tabs button{ padding:5px 4px; font-size:12px; }
+  }
+  @media (orientation:landscape) and (max-width:860px){
+    #triModal[data-tab="npc"] .tri-grid{ grid-template-columns:minmax(300px,1.15fr) 1fr!important; }
+  }
 </style>
 </head>
 <body class="login-mode">
@@ -2768,10 +2792,21 @@
     }
     let mx = (keys.KeyD||keys.ArrowRight?1:0) - (keys.KeyA||keys.ArrowLeft?1:0) + (joy.on?joy.dx:0); if(window.__kwForce)mx=window.__kwForce;
     let my = (keys.KeyS||keys.ArrowDown?1:0) - (keys.KeyW||keys.ArrowUp?1:0) + (joy.on?joy.dy:0);
-    if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const _bossR=['miniBoss','majorBoss','zoneBoss','dayBoss','weekBoss','monthBoss','yearBoss']; let at=null,_bd=1e18; for(const e of enemies){ if(e.hp<=0)continue; const d=Math.hypot(e.x-player.x,e.y-player.y); const score=_bossR.includes(e.rank)?((profile.level>=(profile.stageLv||1)||d<380)?d+400:1e17):d; if(score<_bd){_bd=score;at=e;} } if(_bd>=1e17)at=null; const lt=nearestLoot(760,s); // 自動先清小怪群，不隔牆直衝區王送死/卡牆
-      if(lt){ const wp=window.__routeWaypoint&&__routeWaypoint(player,lt); const gx=wp?wp.x:lt.x, gy=wp?wp.y:lt.y; const ld=Math.hypot(gx-player.x,gy-player.y); if(ld>24){mx=(gx-player.x)/ld;my=(gy-player.y)/ld;}
-        if(at&&Math.hypot(at.x-player.x,at.y-player.y)<215){ castAtk(); autoCastBasic(at); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
-      else if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); const keep=profile.classId==='priest'?130:profile.classId==='knight'?150:170; if(ad>keep){const wp=window.__routeWaypoint&&__routeWaypoint(player,at); const gx=wp?wp.x:at.x, gy=wp?wp.y:at.y, gd=Math.hypot(gx-player.x,gy-player.y)||1; mx=(gx-player.x)/gd;my=(gy-player.y)/gd;} else { castAtk(); autoCastBasic(at); if(player.ultCd<=0&&(enemies.length>=3||BOSS_RANKS.includes(at.rank)))castUlt(); } } }
+    if(profile.auto && !m.isSafe && ml0(mx,my)<0.08){ const _bossR=['miniBoss','majorBoss','zoneBoss','dayBoss','weekBoss','monthBoss','yearBoss']; let at=null,_bd=1e18; for(const e of enemies){ if(e.hp<=0||(e._autoSkipUntil&&gTime<e._autoSkipUntil))continue; const d=Math.hypot(e.x-player.x,e.y-player.y); const _wallPen=(window.__wallBetween&&__wallBetween(player,e))?520:0; const score=_bossR.includes(e.rank)?((profile.level>=(profile.stageLv||1)||d<380)?d+400+_wallPen:1e17):d+_wallPen; if(score<_bd){_bd=score;at=e;} } if(_bd>=1e17)at=null; let lt=(player._autoLootSkipUntil&&gTime<player._autoLootSkipUntil)?null:nearestLoot(760,s); if(lt&&window.__wallBetween&&__wallBetween(player,lt)&&at&&Math.hypot(at.x-player.x,at.y-player.y)<420)lt=null; // 隔牆掉落先打近怪，不隔牆卡地形
+      const _navTo=(t)=>{ const wp=(window.__navWaypoint&&__navWaypoint(player,t))||(window.__routeWaypoint&&__routeWaypoint(player,t)); return wp||t; };
+      if(lt){ const g=_navTo(lt); const ld=Math.hypot(g.x-player.x,g.y-player.y); if(ld>24){mx=(g.x-player.x)/ld;my=(g.y-player.y)/ld;}
+        if(at&&Math.hypot(at.x-player.x,at.y-player.y)<260){ castAtk(); autoCastBasic(at); if(player.ultCd<=0&&enemies.length>=3)castUlt(); } }
+      else if(at){ const ad=Math.hypot(at.x-player.x,at.y-player.y); const keep=profile.classId==='priest'?130:profile.classId==='knight'?150:profile.classId==='archer'?225:profile.classId==='mage'?215:170; if(ad>keep){const g=_navTo(at), gd=Math.hypot(g.x-player.x,g.y-player.y)||1; mx=(g.x-player.x)/gd;my=(g.y-player.y)/gd; if(ad<300){castAtk();autoCastBasic(at);} } else { castAtk(); autoCastBasic(at); if(player.ultCd<=0&&(enemies.length>=3||BOSS_RANKS.includes(at.rank)))castUlt(); } }
+      // 卡住偵測：想移動卻幾乎沒動（卡牆/卡怪群）→ 側移繞開＋暫時換目標，不原地掛機卡死
+      player._autoStuckT=(player._autoStuckT||0)+dt;
+      if(player._autoDetourT>0){ player._autoDetourT-=dt; mx=player._autoDetourX; my=player._autoDetourY; }
+      else if(ml0(mx,my)>0.08&&player._autoStuckT>=0.7){ const moved=Math.hypot(player.x-(player._autoLastX??player.x),player.y-(player._autoLastY??player.y));
+        if(player._autoLastX!==undefined&&moved<20){ const side=(player._autoSide=(player._autoSide||1)*-1); const il=ml0(mx,my)||1;
+          player._autoDetourX=(-my/il)*side; player._autoDetourY=(mx/il)*side; player._autoDetourT=0.5;
+          if(lt)player._autoLootSkipUntil=gTime+3; if(at&&Math.hypot(at.x-player.x,at.y-player.y)>260)at._autoSkipUntil=gTime+4;
+          mx=player._autoDetourX; my=player._autoDetourY; }
+        player._autoStuckT=0; player._autoLastX=player.x; player._autoLastY=player.y; }
+      else if(player._autoStuckT>=0.7){ player._autoStuckT=0; player._autoLastX=player.x; player._autoLastY=player.y; } }
     { const tx=joy.on?joy.dx:0,ty=joy.on?joy.dy:0,k=1-Math.exp(-22*dt); joy.sx+=(tx-joy.sx)*k; joy.sy+=(ty-joy.sy)*k; if(joy.on){mx+=joy.sx-joy.dx;my+=joy.sy-joy.dy;} }
     const ml = Math.sqrt(mx*mx+my*my); if (ml > 1) { mx/=ml; my/=ml; }
     if (player.dashT > 0) { player.dashT -= dt; player.x += player.dx*660*dt; player.y += player.dy*560*dt; gainBehavior('agi',dt*7); }
@@ -4342,6 +4377,37 @@
     const wp=routePointAt(pts,(pa.s+step)/pa.total);
     return Math.hypot(wp.x-a.x,wp.y-a.y)>70?wp:null;
   };
+  // BFS導航（朋友回饋掛機卡地形）：直線被牆擋時沿格子梯度繞牆，不再直線推牆
+  window.__wallBetween=function(a,b){ if(!SYS.walls||!SYS.walls.length)return false;
+    for(const w of SYS.walls){ const x1=w.x-w.w/2-26,x2=w.x+w.w/2+26,y1=w.y-w.h/2-26,y2=w.y+w.h/2+26;
+      let t0=0,t1=1; const dx=b.x-a.x,dy=b.y-a.y;
+      const clip=(p,q)=>{ if(Math.abs(p)<1e-9)return q>=0; const r=q/p; if(p<0){if(r>t1)return false; if(r>t0)t0=r;} else {if(r<t0)return false; if(r<t1)t1=r;} return true; };
+      if(clip(-dx,a.x-x1)&&clip(dx,x2-a.x)&&clip(-dy,a.y-y1)&&clip(dy,y2-a.y)&&t0<t1&&t1>0.02&&t0<0.98)return true; }
+    return false; };
+  const NAV={cell:64,cols:40,rows:23,dist:null,key:'',at:0};
+  window.__navWaypoint=function(a,b){ if(!SYS.walls||!SYS.walls.length||!a||!b)return null;
+    if(Math.hypot(b.x-a.x,b.y-a.y)<90||!__wallBetween(a,b))return null; // 直線通就直走
+    const {cell,cols,rows}=NAV, tx=Math.max(0,Math.min(cols-1,Math.floor(b.x/cell))), ty=Math.max(0,Math.min(rows-1,Math.floor(b.y/cell)));
+    const key=tx+','+ty+'/'+SYS.walls.length+'/'+(SYS.wallShape||'');
+    if(NAV.key!==key||!NAV.dist||gTime-NAV.at>1.2){ NAV.key=key; NAV.at=gTime;
+      const blocked=new Uint8Array(cols*rows);
+      SYS.walls.forEach(w=>{ const x1=Math.max(0,Math.floor((w.x-w.w/2-28)/cell)),x2=Math.min(cols-1,Math.floor((w.x+w.w/2+28)/cell));
+        const y1=Math.max(0,Math.floor((w.y-w.h/2-28)/cell)),y2=Math.min(rows-1,Math.floor((w.y+w.h/2+28)/cell));
+        for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)blocked[y*cols+x]=1; });
+      const dist=new Int16Array(cols*rows).fill(-1); const q=[[tx,ty]]; dist[ty*cols+tx]=0; blocked[ty*cols+tx]=0;
+      for(let qi=0;qi<q.length;qi++){ const [x,y]=q[qi],d=dist[y*cols+x];
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(([ox,oy])=>{ const nx=x+ox,ny=y+oy;
+          if(nx<0||ny<0||nx>=cols||ny>=rows||blocked[ny*cols+nx]||dist[ny*cols+nx]>=0)return;
+          dist[ny*cols+nx]=d+1; q.push([nx,ny]); }); }
+      NAV.dist=dist; NAV.blocked=blocked; }
+    const cx=Math.max(0,Math.min(cols-1,Math.floor(a.x/cell))), cy=Math.max(0,Math.min(rows-1,Math.floor(a.y/cell)));
+    const cur=NAV.dist[cy*cols+cx]; if(cur<0)return __routeWaypoint(a,b); if(cur===0)return null;
+    let best=null,bd=cur;
+    [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([ox,oy])=>{ const nx=cx+ox,ny=cy+oy;
+      if(nx<0||ny<0||nx>=cols||ny>=rows)return;
+      if(ox&&oy&&(NAV.blocked[cy*cols+nx]||NAV.blocked[ny*cols+cx]))return; // 斜走不切牆角
+      const nd=NAV.dist[ny*cols+nx]; if(nd>=0&&nd<bd){bd=nd;best={x:(nx+.5)*cell,y:(ny+.5)*cell};} });
+    return best; };
   function genWalls(forceId){ SYS.walls=[]; SYS.route=[]; SYS.branches=[]; SYS.wallShape='';
     if(getMap(profile.map).isSafe||profile.inTower)return; // 村莊/練功塔開闊場地不放走廊牆
     const params=new URLSearchParams(location.search);
@@ -4481,7 +4547,16 @@
       resolveWalls(player,26); enemies.forEach(e=>resolveWalls(e,Math.max(24,e.r||30)));
       // 怪物分離推擠不重疊
       for(let i=0;i<enemies.length;i++)for(let j=i+1;j<enemies.length;j++){const a=enemies[i],b=enemies[j];
-        const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy); if(d>0&&d<54){const p=(54-d)/2/d;a.x-=dx*p;a.y-=dy*p;b.x+=dx*p;b.y+=dy*p;}} }
+        const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy); if(d>0&&d<54){const p=(54-d)/2/d;a.x-=dx*p;a.y-=dy*p;b.x+=dx*p;b.y+=dy*p;}}
+      enemies.forEach(e=>resolveWalls(e,Math.max(24,e.r||30))); // 分離推擠後再解牆，不被推入牆卡住
+      // 怪物卡住自救：索敵中想追卻幾乎沒動→沿垂直方向滑開一小段（不穿牆，解牆保底）
+      enemies.forEach(e=>{ if(!e.aggro||e.hp<=0)return; e._stuckCheckT=(e._stuckCheckT||0)+1/60;
+        if(e._stuckCheckT>=1){ const moved=Math.hypot(e.x-(e._stuckLastX??e.x),e.y-(e._stuckLastY??e.y));
+          const pd=Math.hypot(player.x-e.x,player.y-e.y);
+          if(e._stuckLastX!==undefined&&moved<10&&pd>(e.r||30)+46&&e.rank!=='mage'&&e.behavior!=='ranged'){
+            const side=(e._stuckSide=(e._stuckSide||1)*-1), ux=(player.x-e.x)/(pd||1), uy=(player.y-e.y)/(pd||1);
+            e.x+=-uy*side*54; e.y+=ux*side*54; resolveWalls(e,Math.max(24,e.r||30)); }
+          e._stuckCheckT=0; e._stuckLastX=e.x; e._stuckLastY=e.y; } }); }
     _renderOrig2();
     if(!player.x||document.body.classList.contains('login-mode'))return;
     ctx.save(); ctx.translate(ox,oy); ctx.scale(scale,scale);
@@ -5268,11 +5343,11 @@
     toast(`💀 死亡懲罰：金幣-${goldLoss}・經驗-${(xpLoss/XP_POINTS_PER_PCT).toFixed(1)}%`,'#ff8787');
     saveNow(true); return {goldLoss,xpLoss}; }
   // ---- 流場尋路：BFS 距離場（牆體阻擋），怪物/自動沿梯度走，不卡牆 ----
-  const FLOW={cell:80,cols:32,rows:18,dist:null,at:0,px:-1,py:-1};
+  const FLOW={cell:64,cols:40,rows:23,dist:null,blocked:null,at:0,px:-1,py:-1};
   function flowCompute(){ const {cell,cols,rows}=FLOW;
     const blocked=new Uint8Array(cols*rows);
-    (SYS.walls||[]).forEach(w=>{ const x1=Math.max(0,Math.floor((w.x-w.w/2-24)/cell)),x2=Math.min(cols-1,Math.floor((w.x+w.w/2+24)/cell));
-      const y1=Math.max(0,Math.floor((w.y-w.h/2-24)/cell)),y2=Math.min(rows-1,Math.floor((w.y+w.h/2+24)/cell));
+    (SYS.walls||[]).forEach(w=>{ const x1=Math.max(0,Math.floor((w.x-w.w/2-18)/cell)),x2=Math.min(cols-1,Math.floor((w.x+w.w/2+18)/cell));
+      const y1=Math.max(0,Math.floor((w.y-w.h/2-18)/cell)),y2=Math.min(rows-1,Math.floor((w.y+w.h/2+18)/cell));
       for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)blocked[y*cols+x]=1; });
     const dist=new Int16Array(cols*rows).fill(-1);
     const sx=Math.max(0,Math.min(cols-1,Math.floor(player.x/cell))),sy=Math.max(0,Math.min(rows-1,Math.floor(player.y/cell)));
@@ -5281,7 +5356,7 @@
       [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{ const nx=x+dx,ny=y+dy;
         if(nx<0||ny<0||nx>=cols||ny>=rows||blocked[ny*cols+nx]||dist[ny*cols+nx]>=0)return;
         dist[ny*cols+nx]=d+1; q.push([nx,ny]); }); }
-    FLOW.dist=dist; FLOW.at=gTime; FLOW.px=sx; FLOW.py=sy; return dist; }
+    FLOW.dist=dist; FLOW.blocked=blocked; FLOW.at=gTime; FLOW.px=sx; FLOW.py=sy; return dist; }
   function flowDir(e,dx,dy,d){ // 回傳 [dx,dy] 移動方向（未正規化，呼叫端用 d 正規化前先重算）
     if(d>300&&window.__routeWaypoint){ const wp=__routeWaypoint(e,player);
       if(wp&&!(SYS.walls&&SYS.walls.length))return [wp.x-e.x,wp.y-e.y]; }
@@ -5291,7 +5366,9 @@
     const cur=dist[cy*cols+cx]; if(cur<=0)return [dx,dy];
     let best=null,bd=cur;
     [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([ox,oy])=>{ const nx=cx+ox,ny=cy+oy;
-      if(nx<0||ny<0||nx>=cols||ny>=rows)return; const nd=dist[ny*cols+nx];
+      if(nx<0||ny<0||nx>=cols||ny>=rows)return;
+      if(ox&&oy&&FLOW.blocked&&(FLOW.blocked[cy*cols+nx]||FLOW.blocked[ny*cols+cx]))return; // 斜走不切牆角卡住
+      const nd=dist[ny*cols+nx];
       if(nd>=0&&nd<bd){bd=nd;best=[(nx+.5)*cell,(ny+.5)*cell];} });
     if(!best)return [dx,dy];
     return [best[0]-e.x,best[1]-e.y]; }
@@ -5713,7 +5790,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2026.12.31-rebmapgate-1';
+  const GAME_VERSION='2026.12.31-friendfix-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6044,6 +6121,24 @@
       profile.inTower=true; rows.push(`一轉練功塔 rebHp×${calcElastic('zoneBoss',100).rebMapHp.toFixed(2)}`); profile.inTower=false;
       profile.mapMode='rebirth'; renderMapModal(); rows.push(`一轉面板頁籤=${[...document.querySelectorAll('#mapModeRow button')].map(b=>b.textContent+(b.classList.contains('act')?'✓':'')).join('/')}`);
       profile.sys.rebirth=0; profile.mapMode='normal'; document.body.dataset.rebmapgateTest=rows.join(' | '); console.log(document.body.dataset.rebmapgateTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='friendfix'){
+      profile.auto=true; profile.density='mid'; profile.diff='normal'; doEnterStage(1); state='playing'; player.inv=99999;
+      // 人造牆擋在玩家與怪之間：直線被擋、BFS導航要給繞牆點、自動練功8秒要繞過去打到怪
+      enemies=[]; loots=[]; spawnT=9999;
+      player.x=700; player.y=720; SYS.walls=[{x:1000,y:720,w:30,h:520}]; SYS.route=[]; SYS.wallShape='testwall';
+      spawnEnemy('minion',1300,720,{aggro:true}); const tgt=enemies[enemies.length-1]; tgt.hp=tgt.maxHp=999999; tgt.aggro=true;
+      const wallHit=__wallBetween(player,tgt); const nav=__navWaypoint(player,tgt);
+      const startX=player.x; let minD=1e18;
+      for(let k=0;k<480;k++){ player.inv=99999; player.hp=getStats().maxHp; update(1/60); render(); minD=Math.min(minD,Math.hypot(tgt.x-player.x,tgt.y-player.y)); }
+      const reached=minD<320;
+      // NPC面板量測
+      enterMap('citadel'); state='playing'; npcTab='smith'; renderTri();
+      document.getElementById('triModal').dataset.tab='npc'; document.getElementById('triModal').classList.remove('hidden');
+      const npcCol=document.getElementById('triColNpc').getBoundingClientRect(), bagCol=document.getElementById('triColBag').getBoundingClientRect();
+      const firstRow=document.querySelector('#npcBody .wp-item'); const rowH=firstRow?Math.round(firstRow.getBoundingClientRect().height):0;
+      const tabH=Math.round(document.querySelector('.npc-tab').getBoundingClientRect().height);
+      document.body.dataset.friendfixTest=`wallBetween=${wallHit} nav=${nav?Math.round(nav.x)+','+Math.round(nav.y):'null'} moved=${Math.round(player.x-startX)} minDist=${Math.round(minD)} reached=${reached} npcColW=${Math.round(npcCol.width)} bagColW=${Math.round(bagCol.width)} rowH=${rowH} tabH=${tabH} vw=${innerWidth}x${innerHeight}`;
+      console.log(document.body.dataset.friendfixTest); }
     if(new URLSearchParams(location.search).get('autotest')==='density'){
       profile.level=41; profile.stage=9; profile.inTower=false; profile.diff='normal'; const rows=[];
       DENSITIES.forEach(d=>{ profile.density=d.id; rows.push(`${d.name} cap${d.cap} spawn${d.spawn}s xp×${d.xp} elite+${Math.round((d.elite||0)*100)}% batch${d.batch} 小怪經驗${regularXpPct('minion',41,43).toFixed(3)}% 危險圖上限${Math.round(d.cap*MAP_SIZE_KINDS.danger.capMult)}`); });
