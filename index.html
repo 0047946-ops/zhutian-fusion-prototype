@@ -1624,16 +1624,14 @@
       m.innerHTML=`<div class="modal-box" style="max-width:760px;max-height:96dvh;overflow:auto"><div class="modal-head"><h2>☯ 四王挑戰</h2><button type="button" class="btn-dark" id="kingsClose">關閉</button></div><div id="kingsBody" style="font-size:13px;line-height:1.55"></div></div>`;
       document.body.appendChild(m); m.querySelector('#kingsClose').onclick=()=>m.classList.add('hidden'); }
     const cards=KING_ROOMS.map(k=>{ const st=roomStatus(k.rank),pool=C.pools[k.rank],cfg=RANK_CFG[k.rank];
-      return `<div style="border:1px solid ${st.open?cfg.col:'#555'};border-radius:12px;padding:8px;background:rgba(255,255,255,.03)">
-        <div style="font-size:20px;line-height:1">${k.ico}</div>
-        <div style="font-weight:900;color:${cfg.col};font-size:16px">${k.room}</div>
-        <div style="color:var(--dim);font-size:11.5px;min-height:34px">${k.rule}</div>
-        <div style="font-size:12px">能量池 陽${(+pool.yang).toFixed(1)}／陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}<br>基礎經驗 ${causalBasePct(k.rank,profile.level||1)}%・${ladderState(k.rank).win}勝${ladderState(k.rank).loss}敗</div>
-        <div style="margin:6px 0;color:${st.open?'#69db7c':'#ffa94d'};font-weight:900">${st.open?'✅ 可挑戰':'🔒 '+st.reason}</div>
-        <button type="button" class="btn-dark" data-king="${k.rank}" ${st.open?'':'disabled style="opacity:.45"'} style="width:100%;${st.open?`border-color:${cfg.col};color:${cfg.col};font-weight:900`:''}">進入${k.room}</button></div>`; }).join('');
+      return `<div style="border:1px solid ${st.open?cfg.col:'#555'};border-radius:12px;padding:7px 9px;background:rgba(255,255,255,.03)">
+        <div style="display:flex;align-items:center;gap:6px"><span style="font-size:19px;line-height:1">${k.ico}</span><span style="font-weight:900;color:${cfg.col};font-size:15px">${k.room}</span><span style="margin-left:auto;color:${st.open?'#69db7c':'#ffa94d'};font-weight:900;font-size:11.5px">${st.open?'✅ 可挑戰':'🔒 '+st.reason}</span></div>
+        <div style="color:var(--dim);font-size:11px;line-height:1.35;margin:3px 0">${k.rule}</div>
+        <div style="font-size:11.5px">能量 陽${(+pool.yang).toFixed(1)}／陰${(+pool.yin).toFixed(1)}・強度×${causalStrength(pool).toFixed(2)}・經驗×${causalXpMult(pool).toFixed(2)}・基礎${causalBasePct(k.rank,profile.level||1)}%・${ladderState(k.rank).win}勝${ladderState(k.rank).loss}敗</div>
+        <button type="button" class="btn-dark" data-king="${k.rank}" ${st.open?'':'disabled style="opacity:.45"'} style="width:100%;margin-top:5px;padding:6px;${st.open?`border-color:${cfg.col};color:${cfg.col};font-weight:900`:''}">進入${k.room}</button></div>`; }).join('');
     document.getElementById('kingsBody').innerHTML=
-      `<div style="color:var(--dim);margin-bottom:8px">四個房間分開挑戰，不用在練功地圖等王出現。勝敗能量都累積進能量池：陽讓王更強、經驗更多；陰讓王變弱（遇弱則弱）。</div>
-       <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">${cards}</div>`;
+      `<div style="color:var(--dim);margin-bottom:7px;font-size:12px">四房間分開挑戰，王不在練功地圖出現。勝敗能量都累積：陽王更強經驗更多，陰王變弱。</div>
+       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${cards}</div>`;
     m.classList.remove('hidden');
     m.querySelectorAll('[data-king]').forEach(b=>b.onclick=()=>enterKingRoom(b.dataset.king)); }
   function enterKingRoom(rank){ const st=roomStatus(rank);
@@ -5557,7 +5555,7 @@
   // 不跳同意框：背景偵測新版→等安全時機（不在王戰/面板開啟/死亡）→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入畫面。
   // 誠實限制：瀏覽器換新版程式必須重載頁面一次（約1秒），但免按同意、不回登入、狀態保留。
-  const GAME_VERSION='2026.12.31-kings-1';
+  const GAME_VERSION='2026.12.31-kings-2';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
