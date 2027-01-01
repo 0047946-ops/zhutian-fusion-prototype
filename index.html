@@ -1708,7 +1708,24 @@
     TN('general','g_y1',60,195,'疾風行者','移速 +28、閃避 +2%',{spd:28,evade:.02},['g1'],'#ffd43b'),
     TN('general','g_y2',300,195,'幸運星','掉寶率 +12%、金幣 +12%',{mf:12,goldFind:12},['g4'],'#fab005'),
     TN('general','g_y3',180,165,'博學者','經驗 +12%、冷卻 -4%',{xpGain:12,cdr:.04},['g7'],'#74c0fc'),
-    TN('general','g_yKey',180,80,'諸天旅者','全傷害 +7%、移速 +20、掉寶 +10%',{dmgMult:.07,spd:20,mf:10},['g7'],'#ffe066')
+    TN('general','g_yKey',180,80,'諸天旅者','全傷害 +7%、移速 +20、掉寶 +10%',{dmgMult:.07,spd:20,mf:10},['g7'],'#ffe066'),
+    // 2027-01-01 天賦再擴充：四系各+4（76→92節點），點滿者有新節點可點
+    TN('attack','a_z1',30,225,'破軍鋒芒','物理 +8%、處決 +6%',{phys:.08,execute:.06},['a_y1'],'#ff8787'),
+    TN('attack','a_z2',330,225,'星辰法則','魔法 +8%、冷卻 -4%',{magic:.08,cdr:.04},['a_y3'],'#9775fa'),
+    TN('attack','a_z3',105,18,'狂戰神格','攻速 +6%、暴擊 +4%',{atkSpd:.06,crit:4},['a_pKey'],'#f783ac'),
+    TN('attack','a_zKey',255,18,'萬法神座','物理 +10%、魔法 +10%、暴傷 +20%',{phys:.10,magic:.10,critDmg:.20},['a_mKey'],'#ffe066'),
+    TN('defense','d_z1',30,225,'神鐵甲冑','物理防禦 +7%、護盾 +10%',{physDef:.07,shieldPct:.10},['d_y1'],'#74c0fc'),
+    TN('defense','d_z2',330,225,'星辰結界','魔法防禦 +7%、抗性 +10',{magicDef:.07,resist:10},['d_y3'],'#63e6be'),
+    TN('defense','d_z3',105,18,'不動明王','全減傷 +4%、生命 +8%',{dmgRed:.04,hpPct:.08},['d_pKey'],'#ced4da'),
+    TN('defense','d_zKey',255,18,'諸天壁壘','雙防 +8%、護盾 +15%、抗性上限 +5',{physDef:.08,magicDef:.08,shieldPct:.15,resistCap:5},['d_mKey'],'#ffe066'),
+    TN('hp','h_z1',25,150,'神血沸騰','生命 +12%、回復 +8',{hpPct:.12,regen:8},['h_y1'],'#51cf66'),
+    TN('hp','h_z2',335,150,'血魔契約','吸血 +4%、暴擊 +3%',{leech:4,crit:3},['h_y2'],'#ff8787'),
+    TN('hp','h_z3',105,18,'藥神眷顧','藥水效果 +35%、藥水冷卻 -15%',{potion:35,potionCd:15},['h4'],'#ffa8a8'),
+    TN('hp','h_zKey',255,18,'不滅神軀','生命 +20%、擊殺回血 1.5%、回復 +12',{hpPct:.20,killHeal:.015,regen:12},['h7'],'#ffe066'),
+    TN('general','g_z1',25,150,'御風神行','移速 +32、閃避 +3%',{spd:32,evade:.03},['g_y1'],'#ffd43b'),
+    TN('general','g_z2',335,150,'命運寶庫','掉寶率 +15%、金幣 +15%',{mf:15,goldFind:15},['g_y2'],'#fab005'),
+    TN('general','g_z3',105,18,'召喚主宰','召喚強度 +20%、魅力 +4',{summon:.20,attrs:{cha:4}},['g_x2'],'#da77f2'),
+    TN('general','g_zKey',255,18,'諸天漫遊者','全傷害 +8%、經驗 +12%、冷卻 -5%、移速 +20',{dmgMult:.08,xpGain:12,cdr:.05,spd:20},['g_x4'],'#ffe066')
   ];
   let activeTalentTree='attack';
   let divineSocketMode=false; // 神聖鑲嵌開關：開啟後點12部位任一部位神聖鑲嵌，不再寫死武器
@@ -2807,6 +2824,7 @@
       if(nxt)setTimeout(()=>toast(`☯ ${RANK_CFG[nxt].label}房間已開放：船舵選單 → ☯四王挑戰 進入`,'#d0bfff'),900); }
     const _blueGain=Math.round((LADDER_RANKS.includes(e.rank)?({dayBoss:5,weekBoss:10,monthBoss:20,yearBoss:50}[e.rank]||5):profile.inTower&&(e.rank==='zoneBoss'||e.rank==='majorBoss')?3:e.rank==='majorBoss'?4:e.rank==='zoneBoss'?2:rollBlueDrop(e.rank,_mf.total))*(e.kingRewardMult||1));
     if(_blueGain){ensureProfile();profile.blueDiamonds+=_blueGain;addText({x:e.x,y:e.y-e.sz*0.9,vy:-44,txt:`+${_blueGain} 🔷藍鑽`,col:'#74c0fc',sz:13,life:0.9,max:0.9});}
+    if((e.rank==='elite'&&Math.random()<.02)||(BOSS_RANKS.includes(e.rank)&&Math.random()<.10)){ const _ids=Object.keys(DOLL_TYPES),_did=_ids[Math.floor(Math.random()*_ids.length)]; dollGain(_did); if(!dollEnsure().dollEquip)dollEnsure().dollEquip={id:_did,tier:1}; addText({x:e.x,y:e.y-e.sz*1.1,vy:-44,txt:`🥚 魔偶蛋孵出 ${DOLL_TYPES[_did].ico}${DOLL_TYPES[_did].name}`,col:'#ffd042',sz:13,life:1.1,max:1.1}); }
     onKillExtra(e); // 骷髏幣/因果碎片/稱號/賽季/特殊怪獎勵
     saveNow();
   }
@@ -4273,7 +4291,7 @@
       {ico:'👤',lbl:'人物',name:'人物屬性',desc:'六維・12部位裝備・詳細屬性',btn:'btnOpenTri'},
       {ico:'🎒',lbl:'背包',name:'背包',desc:'裝備比對・T1-T6排列・無上限',btn:'btnOpenBag'},
       {ico:'🏪',lbl:'NPC',name:'城鎮NPC',desc:'交易・賭注・黑市・合成・倉庫・鐵匠',btn:'btnOpenNpc'},
-      {ico:'💎',lbl:'寶石',name:'寶石/天賦',desc:'技能寶石連結・天賦樹76節點',btn:'btnOpenGem'},
+      {ico:'💎',lbl:'寶石',name:'寶石/天賦',desc:'技能寶石連結・天賦樹92節點',btn:'btnOpenGem'},
       {ico:'🐸',lbl:'青蛙',name:'旅行青蛙',desc:'149位面旅行・特產合成',btn:'btnOpenFrog'},
       {ico:'🛒',lbl:'商城',name:'商城',desc:'藍鑽便利・外觀，不賣戰力',btn:'btnOpenShop'}];
     const SW_FN={sys:()=>openSysPanel(),pet:()=>openIconPanel('pet'),wing:()=>openIconPanel('wing'),
@@ -4447,23 +4465,29 @@
     s.petOn=s.petOn!==false; s.petPickup=s.petPickup!==false; s.wing=s.wing||0; // 🧲寵物自動撿拾預設開（Zhang 2026-12-30） s.mailDay=s.mailDay||''; s.frog=s.frog||null; // 🐸 旅行青蛙狀態
     s.birth=s.birth||null;
     return s; }
-  // ---- 1. 進化樹三主幹：生態/行為/靈性，各4階節點，點數靠對應行為累積 ----
+  // ---- 1. 進化樹三主幹：生態/行為/靈性，各12階節點（2027-01-01 8→12階，點數上限9999），點數靠對應行為累積 ----
   const EVO_TREE={
     eco:{name:'🌿生態主幹',how:'擊殺怪物累積',nodes:[
       {id:'eco1',name:'野性直覺',desc:'傷害+4%',fx:{dmg:.04}},{id:'eco2',name:'獵食者',desc:'對精英/王傷害+10%',fx:{elite:.10}},
       {id:'eco3',name:'共生甲殼',desc:'生命+8%・減傷+3%',fx:{hp:.08,red:.03}},{id:'eco4',name:'生態霸主',desc:'傷害+8%・掉寶率+20',fx:{dmg:.08,mf:20}},
       {id:'eco5',name:'掠食本能',desc:'對精英/王傷害+8%・傷害+4%',fx:{elite:.08,dmg:.04}},{id:'eco6',name:'厚皮共生',desc:'生命+8%・減傷+2%',fx:{hp:.08,red:.02}},
-      {id:'eco7',name:'嗜血生態',desc:'吸血+2%・擊殺回血+1%',fx:{leech:2,killHeal:.01}},{id:'eco8',name:'萬物霸主',desc:'傷害+10%・對精英/王+10%・掉寶率+25',fx:{dmg:.10,elite:.10,mf:25}}]},
+      {id:'eco7',name:'嗜血生態',desc:'吸血+2%・擊殺回血+1%',fx:{leech:2,killHeal:.01}},{id:'eco8',name:'萬物霸主',desc:'傷害+10%・對精英/王+10%・掉寶率+25',fx:{dmg:.10,elite:.10,mf:25}},
+      {id:'eco9',name:'諸天獵手',desc:'對精英/王傷害+10%・傷害+5%',fx:{elite:.10,dmg:.05}},{id:'eco10',name:'共生神甲',desc:'生命+10%・減傷+3%・抗性+8',fx:{hp:.10,red:.03,resist:8}},
+      {id:'eco11',name:'血脈覺醒',desc:'吸血+3%・擊殺回血+1.5%・回復+10',fx:{leech:3,killHeal:.015,regen:10}},{id:'eco12',name:'萬界主宰',desc:'傷害+12%・對精英/王+12%・掉寶率+30・經驗+10%',fx:{dmg:.12,elite:.12,mf:30,xp:10}}]},
     beh:{name:'🏃行為主幹',how:'移動/施法/受擊累積',nodes:[
       {id:'beh1',name:'身法',desc:'移速+5%・攻速+4%',fx:{spd:.05,atk:.04}},{id:'beh2',name:'連擊節奏',desc:'暴擊+4%',fx:{crit:4}},
       {id:'beh3',name:'閃避本能',desc:'閃避+4%',fx:{evade:.04}},{id:'beh4',name:'行雲流水',desc:'冷卻-10%・攻速+6%',fx:{cdr:.10,atk:.06}},
       {id:'beh5',name:'疾風身法',desc:'移速+5%・閃避+3%',fx:{spd:.05,evade:.03}},{id:'beh6',name:'連擊大師',desc:'暴擊+4%・攻速+5%',fx:{crit:4,atk:.05}},
-      {id:'beh7',name:'影步',desc:'閃避+4%・冷卻-5%',fx:{evade:.04,cdr:.05}},{id:'beh8',name:'無影行者',desc:'移速+6%・攻速+6%・冷卻-6%',fx:{spd:.06,atk:.06,cdr:.06}}]},
+      {id:'beh7',name:'影步',desc:'閃避+4%・冷卻-5%',fx:{evade:.04,cdr:.05}},{id:'beh8',name:'無影行者',desc:'移速+6%・攻速+6%・冷卻-6%',fx:{spd:.06,atk:.06,cdr:.06}},
+      {id:'beh9',name:'疾風領域',desc:'移速+6%・閃避+3%',fx:{spd:.06,evade:.03}},{id:'beh10',name:'千擊連舞',desc:'暴擊+5%・攻速+6%',fx:{crit:5,atk:.06}},
+      {id:'beh11',name:'時空步',desc:'閃避+5%・冷卻-6%',fx:{evade:.05,cdr:.06}},{id:'beh12',name:'無影神行',desc:'移速+8%・攻速+8%・冷卻-8%・暴擊+5%',fx:{spd:.08,atk:.08,cdr:.08,crit:5}}]},
     spi:{name:'✨靈性主幹',how:'治療/護盾/擊殺王累積',nodes:[
       {id:'spi1',name:'靈光',desc:'護盾+10%',fx:{shield:.10}},{id:'spi2',name:'回響',desc:'擊殺回血+1.5%',fx:{killHeal:.015}},
       {id:'spi3',name:'結界',desc:'全減傷+4%・抗性+8',fx:{red:.04,resist:8}},{id:'spi4',name:'超脫',desc:'傷害+6%・經驗+10%',fx:{dmg:.06,xp:10}},
       {id:'spi5',name:'靈光結界',desc:'護盾+12%・抗性+6',fx:{shield:.12,resist:6}},{id:'spi6',name:'生命回響',desc:'擊殺回血+1.5%・每秒回復+8',fx:{killHeal:.015,regen:8}},
-      {id:'spi7',name:'超脫意志',desc:'全減傷+4%・抗性+10',fx:{red:.04,resist:10}},{id:'spi8',name:'諸天靈主',desc:'傷害+8%・經驗+12%・護盾+10%',fx:{dmg:.08,xp:12,shield:.10}}]}};
+      {id:'spi7',name:'超脫意志',desc:'全減傷+4%・抗性+10',fx:{red:.04,resist:10}},{id:'spi8',name:'諸天靈主',desc:'傷害+8%・經驗+12%・護盾+10%',fx:{dmg:.08,xp:12,shield:.10}},
+      {id:'spi9',name:'靈光神域',desc:'護盾+15%・抗性+8',fx:{shield:.15,resist:8}},{id:'spi10',name:'生命神泉',desc:'擊殺回血+2%・回復+12',fx:{killHeal:.02,regen:12}},
+      {id:'spi11',name:'超脫神軀',desc:'全減傷+5%・生命+8%・抗性+12',fx:{red:.05,hp:.08,resist:12}},{id:'spi12',name:'諸天道尊',desc:'傷害+10%・經驗+15%・護盾+15%・減傷+3%',fx:{dmg:.10,xp:15,shield:.15,red:.03}}]}};
 
   // ---- 翅膀擴充（2026-12-31）：7類型外觀+功能，升階0~6共用等級，類型藍鑽解鎖免費切換，不課金 ----
   const WING_TYPES={
@@ -4490,8 +4514,41 @@
         c.quadraticCurveTo(len*.5,16+droop*40,6,16+i*8); c.closePath(); c.fill(); }
       c.restore(); });
     c.restore(); c.globalAlpha=1; }
+
+  // ---- 魔偶寵物（2027-01-01，靈感：餘燼遠征隊魔偶）：十種各有絕活，裝備1隻跟隨生效；
+  //      三隻同種同階合成升階，失敗保留1隻（只消失2隻，不全滅）；孵蛋30藍鑽隨機一種，精英/王小機率掉蛋直接孵化 ----
+  const DOLL_TYPES={
+    sword:{ico:'⚔️',name:'劍偶',desc:'攻擊絕活：傷害+3%/階',fx:{dmg:.03}},
+    shield:{ico:'🛡️',name:'盾偶',desc:'護盾絕活：護盾+6%/階・減傷+1%/階',fx:{shield:.06,red:.01}},
+    medic:{ico:'💚',name:'醫偶',desc:'補血絕活：回復+7/階・擊殺回血+0.8%/階',fx:{regen:7,killHeal:.008}},
+    potion:{ico:'🧪',name:'藥偶',desc:'省藥絕活：藥水效果+18%/階・藥水冷卻-8%/階',fx:{potion:18,potionCd:8}},
+    warehouse:{ico:'📦',name:'倉偶',desc:'送倉庫絕活：拾取範圍+70/階・金幣+8%/階・掉寶+6/階',fx:{pickup:70,gold:8,mf:6}},
+    bow:{ico:'🏹',name:'弓偶',desc:'暴擊絕活：暴擊+3%/階・攻速+2%/階',fx:{crit:3,atk:.02}},
+    mage:{ico:'🔮',name:'法偶',desc:'法術絕活：傷害+2%/階・冷卻-3%/階',fx:{dmg:.02,cdr:.03}},
+    speed:{ico:'👟',name:'風偶',desc:'速度絕活：移速+3%/階・閃避+1.5%/階',fx:{spd:.03,evade:.015}},
+    xp:{ico:'📚',name:'學偶',desc:'經驗絕活：經驗+8%/階',fx:{xp:8}},
+    guardian:{ico:'🧿',name:'守偶',desc:'守護絕活：減傷+2%/階・抗性+6/階・生命+3%/階',fx:{red:.02,resist:6,hp:.03}}};
+  const DOLL_MAX_TIER=3, DOLL_EGG_COST=30;
+  function dollEnsure(){ const s=sysEnsure(); s.dolls=s.dolls||{}; Object.keys(DOLL_TYPES).forEach(id=>{ s.dolls[id]=s.dolls[id]||[0,0,0]; });
+    if(s.dollEquip&&(!DOLL_TYPES[s.dollEquip.id]||!(s.dolls[s.dollEquip.id][s.dollEquip.tier-1]>0)))s.dollEquip=null; return s; }
+  function dollFx(){ const s=dollEnsure(),out={}; if(!s.dollEquip)return out;
+    Object.entries(DOLL_TYPES[s.dollEquip.id].fx).forEach(([k,v])=>out[k]=v*s.dollEquip.tier); return out; }
+  function dollGain(id){ const s=dollEnsure(); s.dolls[id][0]++; return s; }
+  function dollHatch(){ const s=dollEnsure(); if(profile.blueDiamonds<DOLL_EGG_COST){toast(`🥚 魔偶蛋需${DOLL_EGG_COST}藍鑽（持有${profile.blueDiamonds}）`,'#ff8787');return null;}
+    profile.blueDiamonds-=DOLL_EGG_COST; const ids=Object.keys(DOLL_TYPES),id=ids[Math.floor(Math.random()*ids.length)];
+    dollGain(id); if(!s.dollEquip)s.dollEquip={id,tier:1};
+    toast(`🥚 孵出魔偶【${DOLL_TYPES[id].ico}${DOLL_TYPES[id].name}】1階・${DOLL_TYPES[id].desc}`,'#ffd042');
+    saveNow(); updateHud(); return id; }
+  function dollFuse(id,tier,forceRoll){ const s=dollEnsure(); // 三隻同種同階合成升階；失敗保留1隻
+    if(tier>=DOLL_MAX_TIER){toast('魔偶已最高3階','#ff8787');return false;}
+    if((s.dolls[id][tier-1]||0)<3){toast(`需3隻同種同階魔偶（目前${s.dolls[id][tier-1]||0}隻）`,'#ff8787');return false;}
+    const rate=tier===1?.30:.15, roll=(forceRoll!==undefined?forceRoll:Math.random());
+    s.dolls[id][tier-1]-=3;
+    if(roll<rate){ s.dolls[id][tier]++; toast(`✨ 合成成功！${DOLL_TYPES[id].ico}${DOLL_TYPES[id].name} 升到 ${tier+1} 階（成功率${Math.round(rate*100)}%）`,'#69db7c'); }
+    else { s.dolls[id][tier-1]++; toast(`💔 合成失敗（成功率${Math.round(rate*100)}%）：消失2隻，保留1隻${DOLL_TYPES[id].name}${tier}階，不全滅`,'#ffa94d'); }
+    dollEnsure(); saveNow(); updateHud(); return roll<rate; }
   function evoFx(){ const s=sysEnsure(),out={}; Object.values(EVO_TREE).forEach(t=>t.nodes.forEach(n=>{ if(s.evoTree.nodes[n.id])Object.entries(n.fx).forEach(([k,v])=>out[k]=(out[k]||0)+v); })); return out; }
-  function evoGain(trunk,amt){ const s=sysEnsure(); s.evoTree[trunk]=Math.min(1999,(s.evoTree[trunk]||0)+amt); }
+  function evoGain(trunk,amt){ const s=sysEnsure(); s.evoTree[trunk]=Math.min(9999,(s.evoTree[trunk]||0)+amt); }
   function evoBuy(trunk,idx){ const s=sysEnsure(),t=EVO_TREE[trunk],n=t.nodes[idx]; if(!n||s.evoTree.nodes[n.id])return false;
     if(idx>0&&!s.evoTree.nodes[t.nodes[idx-1].id]){toast('需先解鎖前一階節點','#ff8787');return false;}
     const cost=(idx+1)*30; if(s.evoTree[trunk]<cost){toast(`${t.name}點數不足（需${cost}，靠${t.how}）`,'#ff8787');return false;}
@@ -4615,7 +4672,7 @@
     profile.bag=normalizeStacks(profile.bag); toast(changed?`👕 一鍵換裝：換上 ${changed} 件最高階裝備${movedGems?`・💎 ${movedGems} 顆寶石自動鑲嵌新裝`:''}${backGems?`・⚠️ 洞數不足 ${backGems} 顆寶石自動卸下回背包（${backNames.join('；')}）`:''}`:'👕 已是最高階裝備',backGems?'#ffd43b':'#9ce3ff'); saveNow(); updateHud(); return changed; }
   // ---- getStats 疊加：進化樹/套裝/詞綴/連結/轉生/小屋(批次B補)/翅膀 ----
   const _getStatsOrig=getStats;
-  getStats=function(){ const st=_getStatsOrig(); const _raw0=st.rawDmg,_hp0=st.maxHp,_pow0=st.power; const s=sysEnsure(),fx=evoFx(),set=setResonance(),link=gemLinkFx(),wfx=wingFx(); Object.entries(wfx).forEach(([k,v])=>fx[k]=(fx[k]||0)+v);
+  getStats=function(){ const st=_getStatsOrig(); const _raw0=st.rawDmg,_hp0=st.maxHp,_pow0=st.power; const s=sysEnsure(),fx=evoFx(),set=setResonance(),link=gemLinkFx(),wfx=wingFx(); Object.entries(wfx).forEach(([k,v])=>fx[k]=(fx[k]||0)+v); Object.entries(dollFx()).forEach(([k,v])=>fx[k]=(fx[k]||0)+v); // 魔偶絕活疊加
     const affPow=Object.values(profile.equipped||{}).reduce((a,it)=>a+(it?.affixPow||0),0);
     const house=s.house,houseDmg=Math.min(.05,(house.forge||0)*.01),houseHp=Math.min(.05,(house.bed||0)*.01);
     st.rawDmg=Math.round(st.rawDmg*(1+(fx.dmg||0)+set.dmg+affPow*.01+houseDmg+(s.rebirth||0)*.05));
@@ -4626,7 +4683,7 @@
     st.critPct=Math.min(95,st.critPct+(fx.crit||0)+link.crit); st.critC=st.critPct/100;
     st.evade=Math.min(.6,(st.evade||0)+(fx.evade||0)); st.cdr=Math.min(.6,(st.cdr||0)+(fx.cdr||0)+link.cdr);
     st.dmgRed=Math.min(.75,(st.dmgRed||0)+(fx.red||0)); st.resist=(st.resist||0)+(fx.resist||0);
-    st.killHeal=(st.killHeal||0)+(fx.killHeal||0); st.mf=(st.mf||0)+(fx.mf||0)+set.mf+Math.min(10,(house.garden||0)*2);
+    st.killHeal=(st.killHeal||0)+(fx.killHeal||0); st.potion=(st.potion||0)+(fx.potion||0); st.potionCd=(st.potionCd||0)+(fx.potionCd||0); st.pickup=(st.pickup||0)+(fx.pickup||0); st.mf=(st.mf||0)+(fx.mf||0)+set.mf+Math.min(10,(house.garden||0)*2);
     st.xpGain=(st.xpGain||0)+(fx.xp||0)+Math.min(10,(house.shrine||0)*2);
     st.power=Math.round(_pow0*(0.68*(st.rawDmg/Math.max(1,_raw0))+0.32*(st.maxHp/Math.max(1,_hp0)))); // 偵測戰力同步重算：轉生/進化樹/套裝/詞綴/小屋加成全計入（舊版只算fx.dmg+set，轉生後偵測低估）
     return st; };
@@ -4956,6 +5013,7 @@
   function summonDefs(){ const s=sysEnsure(),defs=[];
     socketedGems().filter(g=>g.gemCat==='summon').forEach(g=>defs.push({name:gemType(g.gemCat,g.gemType).name,ico:'👻',pow:g.tier*gemColorOf(g).mult}));
     if(s.petOn)defs.push({name:'小靈寵',ico:'🦊',pow:1.2,pet:1});
+    const _de=dollEnsure().dollEquip; if(_de)defs.push({name:DOLL_TYPES[_de.id].name+_de.tier+'階',ico:DOLL_TYPES[_de.id].ico,pow:.8+_de.tier*.5,doll:1});
     return defs.slice(0,4); }
   // 🧲 寵物自動撿拾（Zhang 2026-12-30）：小靈寵自動跑去撿掉落＋開木桶/寶箱/摸技能石（練功塔光球也撿）
   // 優先序：寶石>裝備>寶箱>藥水>技能石/光球>酒桶>靈魂>金幣（距離加權）；背包/藥水滿不撿留地上；石塊是裝飾不撿
@@ -5136,6 +5194,12 @@
       html=row(`🦊 <b>小靈寵</b><br><span style="color:var(--dim)">獨立實體跟隨，自動攻擊最近敵人</span>`,`<button type="button" class="btn-dark" id="petToggle">${s.petOn?'出戰中':'休息中'}</button>`)
         +row(`🧲 <b>寵物自動撿拾</b><br><span style="color:var(--dim)">小靈寵自動跑去撿掉落（裝備/寶石/藥水/金幣/靈魂），順便開木桶、寶箱、摸技能石，練功塔光球也撿；背包/藥水滿不撿留地上。需小靈寵出戰</span>`,`<button type="button" class="btn-dark" id="petPickupToggle" style="${s.petPickup?'border-color:#69db7c;color:#b2f2bb;font-weight:900':''}">${s.petPickup?'開':'關'}</button>`)
         +`<div>目前召喚（最多4隻）：${defs.map(d=>d.ico+d.name).join('、')||'無'}</div><div style="color:var(--dim)">鑲嵌召喚寶石可增加骷髏/石像/元素精靈等召喚實體，魅力提高召喚戰力。</div>`
+        +`<div style="margin-top:8px;border-top:1px solid #3f3428;padding-top:8px"><b>🪆 魔偶寵物</b> <span style="color:var(--dim)">十種各有絕活，裝備1隻跟隨生效；三隻同種同階合成升階（1→2階成功30%、2→3階15%），<b>失敗保留1隻</b>只消失2隻</span></div>`
+        +row(`🥚 <b>孵魔偶蛋</b><br><span style="color:var(--dim)">隨機一種1階・精英2%/王10%擊殺也會掉蛋・持有藍鑽🔷${profile.blueDiamonds}</span>`,`<button type="button" class="btn-dark" id="dollHatch" style="border-color:#ffd042;color:#ffe394;font-weight:900">孵蛋 ${DOLL_EGG_COST}🔷</button>`)
+        +Object.entries(DOLL_TYPES).map(([id,t])=>{const c=dollEnsure().dolls[id],eq=dollEnsure().dollEquip;
+          const tiers=[1,2,3].map(tier=>c[tier-1]>0?`<button type="button" class="btn-dark" data-dollequip="${id}:${tier}" style="${eq&&eq.id===id&&eq.tier===tier?'border-color:#69db7c;color:#b2f2bb;font-weight:900':''}">${tier}階×${c[tier-1]}${eq&&eq.id===id&&eq.tier===tier?'・裝備中':'・裝備'}</button>`:'').join(' ');
+          const fuses=[1,2].map(tier=>c[tier-1]>=3?`<button type="button" class="btn-dark" data-dollfuse="${id}:${tier}" style="border-color:#da77f2;color:#e599f7">三合一升${tier+1}階（${tier===1?30:15}%・失敗保留1隻）</button>`:'').join(' ');
+          return row(`${t.ico} <b>${t.name}</b><br><span style="color:var(--dim)">${t.desc}</span>`,(tiers||'<span style="color:var(--dim)">未持有</span>')+(fuses?' '+fuses:''));}).join('')
         +row(`🐸 <b>旅行青蛙</b><br><span style="color:var(--dim)">${frogStatusText()}・去諸天萬界搜當地特產帶回背包，材料可合成裝備寶石</span>`,`<button type="button" class="btn-dark" id="petFrog" style="border-color:#69db7c;color:#b2f2bb;font-weight:900;">🐸 青蛙小屋</button>`);
     } else if(kind==='wing'){ title='🪽 翅膀'; wingEnsure();
       const lv=s.wing||0,cur=WING_TYPES[s.wingType],upCost=40+lv*20;
@@ -5160,6 +5224,9 @@
     const sm=document.getElementById('setMute'); if(sm)sm.onclick=()=>{Snd.muted=!Snd.muted;document.getElementById('btnMute').textContent=Snd.muted?'🔇':'🔊';openIconPanel('settings');};
     const sf=document.getElementById('setFull'); if(sf)sf.onclick=()=>document.getElementById('btnFull').click();
     const sc=document.getElementById('setCharSelect'); if(sc)sc.onclick=()=>{ if(hasActiveHero)saveNow(true); m.classList.add('hidden'); if(typeof closeMenu==='function')closeMenu(); openCharSelect(); };
+    const dh=document.getElementById('dollHatch'); if(dh)dh.onclick=()=>{dollHatch();openIconPanel('pet');};
+    m.querySelectorAll('[data-dollequip]').forEach(b=>b.onclick=()=>{const [id,tier]=b.dataset.dollequip.split(':');dollEnsure().dollEquip={id,tier:+tier};toast(`🪆 裝備魔偶【${DOLL_TYPES[id].ico}${DOLL_TYPES[id].name}】${tier}階・${DOLL_TYPES[id].desc}`,'#9ce3ff');saveNow();updateHud();openIconPanel('pet');});
+    m.querySelectorAll('[data-dollfuse]').forEach(b=>b.onclick=()=>{const [id,tier]=b.dataset.dollfuse.split(':');dollFuse(id,+tier);openIconPanel('pet');});
     const pf=document.getElementById('petFrog'); if(pf)pf.onclick=()=>{m.classList.add('hidden');openFrogPanel();};
     const pt=document.getElementById('petToggle'); if(pt)pt.onclick=()=>{s.petOn=!s.petOn;toast(s.petOn?'🦊 小靈寵出戰':'🦊 小靈寵休息','#9ce3ff');saveNow();openIconPanel('pet');};
     const pp=document.getElementById('petPickupToggle'); if(pp)pp.onclick=()=>{s.petPickup=!s.petPickup;if(s.petPickup)s.petOn=true;toast(s.petPickup?'🧲 寵物自動撿拾開啟：掉落/木桶/寶箱/技能石都撿':'🧲 寵物自動撿拾關閉','#9ce3ff');saveNow();openIconPanel('pet');};
@@ -6284,7 +6351,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.01-shipwheel-3';
+  const GAME_VERSION='2027.01.01-doll-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6364,6 +6431,16 @@
       document.body.dataset.expandTest=`wingTypes=${Object.keys(WING_TYPES).length} wingMax=${WING_MAX} spdLight=${spdLight} dmgFlame=${dmgFlame}>${dmgLight} mfVoid=${mfVoid} evo=${evoCounts} ecoBuy5=${!!s.evoTree.nodes.eco5} ecoCost=${ecoBefore-s.evoTree.eco} talents=${talentN} skills=${skillN} ord0=${ord0} ord1=${ord1} wingBtns=${wingBtns}`;
       console.log(document.body.dataset.expandTest); }
 
+    if(new URLSearchParams(location.search).get('autotest')==='doll'){ const s=dollEnsure();
+      profile.blueDiamonds=100; const hid=dollHatch(); const afterHatch=profile.blueDiamonds;
+      s.dolls.sword=[3,0,0]; const fuseOk=dollFuse('sword',1,0.01); const swordAfterOk=s.dolls.sword.join('/');
+      s.dolls.bow=[3,0,0]; const fuseFail=dollFuse('bow',1,0.99); const bowAfterFail=s.dolls.bow.join('/');
+      s.dollEquip=null; const dmgNoDoll=getStats().rawDmg; s.dolls.sword[1]=1; s.dollEquip={id:'sword',tier:2}; const dmgDoll=getStats().rawDmg;
+      const evoCounts=Object.values(EVO_TREE).map(t=>t.nodes.length).join('/');
+      s.evoTree.eco=9999; s.evoTree.nodes={eco1:1,eco2:1,eco3:1,eco4:1,eco5:1,eco6:1,eco7:1,eco8:1}; evoBuy('eco',8); const eco9=!!s.evoTree.nodes.eco9, ecoLeft=Math.floor(s.evoTree.eco);
+      openIconPanel('pet'); const dollBtns=document.querySelectorAll('[data-dollequip]').length, hatchBtn=!!document.getElementById('dollHatch');
+      document.body.dataset.dollTest=`types=${Object.keys(DOLL_TYPES).length} hatch=${hid} blue=${afterHatch} fuseOk=${fuseOk} sword=${swordAfterOk} fuseFail=${fuseFail} bow=${bowAfterFail} dmg=${dmgNoDoll}->${dmgDoll} evo=${evoCounts} eco9=${eco9} ecoLeft=${ecoLeft} talents=${TALENT_NODES.length} dollBtns=${dollBtns} hatchBtn=${hatchBtn}`;
+      console.log(document.body.dataset.dollTest); }
     if(new URLSearchParams(location.search).get('autotest')==='samesub'){ const out=[];
       ['knight','archer','mage','priest'].forEach(c=>{ profile.classId=c; profile.level=40; profile.subClass=null; const base=getStats();
         profile.subClass=c; const spec=getStats(); renderSubSkillBar();
