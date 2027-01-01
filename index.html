@@ -2069,19 +2069,40 @@
     return a; }
   function shopTierPrice(base){ const chapT=Math.min(5,Math.ceil(mapNo()/4)); return Math.round(base*TIERS[chapT-1].mult/0.55); } // 商店/賭注/方塊價格隨章節T階縮放，防低價買高階裝轉賣套利
   // 🔷 合成方塊兩選項（2026-12-31 Zhang 定案；2027-01-01 改手動選材）：選項1由玩家手動點選3件同稀有度雜裝（黃/紫皆可，紫裝不再被黃裝優先擋住；方塊產出/已強化裝備也只有玩家手動點選才當材料，永不自動列入）；選項2金幣+靈魂石。產出相同、標記crafted='cube'，合成完選材清空，產出不自動列入下一爐（跟寶石產出保護同規則）。橘/金保護不列入材料清單。
-  let cubeSel=[]; let cubeMatFilter='purple'; let cubeMatShow=150;
+  let cubeSel=[]; let cubeMatFilter='purple'; let cubeMatShow=150; let cubeBatchLockUntil=0;
   function cubeMatEligible(it){ return !!(it&&it.kind!=='gem'&&it.kind!=='mat'&&SLOTS[it.slot]&&(it.rarity==='yellow'||it.rarity==='purple')); }
   function cubeMatList(){ return (profile.bag||[]).filter(cubeMatEligible).sort((a,b)=>(a.rarity===b.rarity?0:a.rarity==='purple'?-1:1)||((a.crafted==='cube')-(b.crafted==='cube'))||itemPowBase(a)-itemPowBase(b)); }
   function cubeMatCounts(){ const c={yellow:0,purple:0,crafted:0}; (profile.bag||[]).forEach(it=>{ if(cubeMatEligible(it)){ c[it.rarity]++; if(it.crafted==='cube')c.crafted++; } }); return c; }
-  function cubeSelValid(){ const seen=new Set(); cubeSel=cubeSel.filter(it=>{ if(!it||seen.has(it)||!cubeMatEligible(it)||!(profile.bag||[]).includes(it))return false; seen.add(it); return cubeSel[0]&&it.rarity===cubeSel[0].rarity; }).slice(0,3); return cubeSel; }
+  function cubeSelValid(){ const seen=new Set(); cubeSel=cubeSel.filter(it=>{ if(!it||seen.has(it)||!cubeMatEligible(it)||!(profile.bag||[]).includes(it))return false; seen.add(it); return cubeSel[0]&&it.rarity===cubeSel[0].rarity; }).slice(0,30); return cubeSel; }
   function cubePickToggle(it){ cubeSelValid(); const i=cubeSel.indexOf(it);
     if(i>=0){ cubeSel.splice(i,1); renderTri(); return; }
     if(!cubeMatEligible(it)) return toast('這件不能當方塊材料（只收黃裝/紫裝，橘/金保護）','#ff8787');
-    if(cubeSel.length>=3) return toast('已選滿 3 件，先點已選材料取下再換','#ffd43b');
-    if(cubeSel.length&&it.rarity!==cubeSel[0].rarity) return toast(`要 3 件同稀有度：已選【${getRar(cubeSel[0].rarity).name}】，不能混【${getRar(it.rarity).name}】；先清空再選另一色`,'#ffd43b');
+    if(cubeSel.length>=30) return toast('已選滿 30 件（批次上限），先點已選材料取下再換','#ffd43b');
+    if(cubeSel.length&&it.rarity!==cubeSel[0].rarity) return toast(`要同稀有度（單爐 3 件／批次 30 件）：已選【${getRar(cubeSel[0].rarity).name}】，不能混【${getRar(it.rarity).name}】；先清空再選另一色`,'#ffd43b');
     cubeSel.push(it); renderTri(); }
+  // 批次輔助勾選（玩家自己按才勾）：補滿30件同稀有度最弱雜裝，自動排除🔒方塊產出與已強化裝備；勾完可逐件取下調整，不按就不會勾、更不會消耗。
+  function cubeQuickSelect30(){ cubeSelValid();
+    const rar=cubeSel.length?cubeSel[0].rarity:(cubeMatFilter==='yellow'?'yellow':'purple');
+    const pool=cubeMatList().filter(it=>it.rarity===rar&&it.crafted!=='cube'&&!(it.enhance>0)&&!cubeSel.includes(it));
+    let added=0; for(const it of pool){ if(cubeSel.length>=30)break; cubeSel.push(it); added++; }
+    renderTri();
+    if(cubeSel.length>=30) toast(`已勾選 30 件【${getRar(rar).name}】最弱雜裝（不含🔒方塊產出與已強化裝備），可逐件取下調整，確認後按「批次合成 30→10」`,'#ffe25c');
+    else toast(`可自動勾選的【${getRar(rar).name}】雜裝不足：已選 ${cubeSel.length}/30（🔒方塊產出與已強化裝備不自動勾，要用請手動點選）`,'#ffd43b');
+    return cubeSel.length; }
   function doCubeSynth(mode){ ensureProfile();
+    if(mode==='junkBatch'){ cubeSelValid();
+      if(Date.now()<cubeBatchLockUntil) return toast('批次合成進行中，請勿連點','#ffd43b');
+      if(cubeSel.length!==30){ const c=cubeMatCounts(); return toast(`批次合成要手動選滿 30 件同稀有度（目前已選 ${cubeSel.length}/30・背包紫裝 ${c.purple} 件・黃裝 ${c.yellow} 件）。可逐件點「放入」，或按「勾選最弱30件」輔助勾選（不含🔒方塊產出與已強化裝備）；不會自動挑材料直接消耗`,'#ffd43b'); }
+      cubeBatchLockUntil=Date.now()+900;
+      const eaten=cubeSel.slice(), rar=eaten[0].rarity; let gemBack=0; eaten.forEach(it=>{ gemBack+=returnSocketedGems(it); });
+      const eatSet=new Set(eaten); profile.bag=profile.bag.filter(x=>!eatSet.has(x)); selectedBagIdx=-1; cubeSel=[];
+      const outs=[]; for(let i=0;i<10;i++){ const it=makeItem(null,5); it.crafted='cube'; profile.bag.push(it); outs.push(it); }
+      const outDesc=outs.reduce((m,it)=>{m[it.rarity]=(m[it.rarity]||0)+1;return m;},{});
+      Snd.shield();
+      toast(`🔷 批次合成：消耗手動選的 30 件【${getRar(rar).name}】雜裝${gemBack?`（${gemBack} 顆鑲嵌寶石自動卸回背包）`:''} → 合成出 10 件（${Object.keys(outDesc).map(r=>'【'+getRar(r).name+'】×'+outDesc[r]).join('・')}）。🔒 產出未自動列入材料，要再合成請手動點選`,'#ffe25c');
+      saveNow(); renderTri(); return outs; }
     if(mode==='junk'){ cubeSelValid();
+      if(cubeSel.length>3){ return toast(`已選 ${cubeSel.length} 件：單爐只要 3 件，請取下多餘的；選滿 30 件可按「批次合成 30→10」`,'#ffd43b'); }
       if(cubeSel.length<3){ const c=cubeMatCounts(); return toast(`請先手動設定材料：點下方裝備「放入」湊滿 3 件同稀有度（目前已選 ${cubeSel.length}/3・背包紫裝 ${c.purple} 件・黃裝 ${c.yellow} 件）。不會自動挑材料，方塊產出也要你手動點選才會再合成，或改用選項2金幣+靈魂石`,'#ffd43b'); }
       const eaten=cubeSel.slice(), rar=eaten[0].rarity; let gemBack=0; eaten.forEach(it=>{ gemBack+=returnSocketedGems(it); });
       const eatSet=new Set(eaten); profile.bag=profile.bag.filter(x=>!eatSet.has(x)); selectedBagIdx=-1; cubeSel=[];
@@ -3893,9 +3914,10 @@
       const _shown=_mats.slice(0,cubeMatShow);
       nb.innerHTML = `<div style="color:var(--dim)">合成方塊：<strong>兩種方式自己選</strong>，產出相同 → 隨機熔煉出 1 件高階 <strong>橘傳說</strong>（普通難度最高紫・金神話只能融合，不直掉）。</div>`
         +`<div style="color:#ffe394;font-weight:900;margin-top:4px;">🔷 選項1・雜裝熔煉（手動選材料）</div>`
-        +`<div style="color:var(--dim);font-size:11px;">點下方裝備「放入」湊滿 <strong>3 件同稀有度</strong>（紫裝 ${ _cc.purple} 件・黃裝 ${_cc.yellow} 件）才可熔煉；<strong>不會自動挑材料</strong>，🔒方塊產出與已強化裝備也只有你手動點選才會被吃掉，合成完選材清空、產出不自動列入下一爐（跟寶石一樣）。橘/金保護不列入。</div>`
-        +`<div style="display:flex;gap:4px;margin:6px 0;flex-wrap:wrap;">${[0,1,2].map(i=>{const it=cubeSel[i];return `<button type="button" class="btn-dark" data-cslot="${i}" style="flex:1;min-width:90px;${it?'border-color:'+getRar(it.rarity).color+';color:'+getRar(it.rarity).color+';':'opacity:.6'}">${it?SLOTS[it.slot].ico+'T'+it.tier+' '+it.name:'＋ 空槽 '+(i+1)}</button>`;}).join('')}</div>`
-        +`<div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="btn-dark" id="nCubeJunk" style="${cubeSel.length>=3?'border-color:#ffe25c;color:#ffe394;font-weight:900;':'opacity:.55'}">🔷 執行雜裝熔煉（已選 ${cubeSel.length}/3${cubeSel.length?'・'+getRar(cubeSel[0].rarity).name:''}）</button><button type="button" class="btn-dark" id="nCubeClear">清空選材</button></div>`
+        +`<div style="color:var(--dim);font-size:11px;">點下方裝備「放入」手動選材料：<strong>單爐 3 件</strong>或<strong>批次 30 件→出 10 件</strong>，都要同稀有度（紫裝 ${ _cc.purple} 件・黃裝 ${_cc.yellow} 件）；<strong>不會自動挑材料直接消耗</strong>，🔒方塊產出與已強化裝備也只有你手動點選才會被吃掉，合成完選材清空、產出不自動列入下一爐（跟寶石一樣）。橘/金保護不列入。</div>`
+        +(cubeSel.length<=3?`<div style="display:flex;gap:4px;margin:6px 0;flex-wrap:wrap;">${[0,1,2].map(i=>{const it=cubeSel[i];return `<button type="button" class="btn-dark" data-cslot="${i}" style="flex:1;min-width:90px;${it?'border-color:'+getRar(it.rarity).color+';color:'+getRar(it.rarity).color+';':'opacity:.6'}">${it?SLOTS[it.slot].ico+'T'+it.tier+' '+it.name:'＋ 空槽 '+(i+1)}</button>`;}).join('')}</div>`
+        :`<div style="margin:6px 0;color:#ffe394;font-size:11px;">已手動選 <strong>${cubeSel.length}/30</strong> 件【${getRar(cubeSel[0].rarity).name}】${cubeSel.length>=30?'・可執行批次合成 30→10':'・再選 '+(30-cubeSel.length)+' 件可批次合成'}（點下方材料「✓已選・取下」可調整）</div>`)
+        +`<div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="btn-dark" id="nCubeJunk" style="${cubeSel.length===3?'border-color:#ffe25c;color:#ffe394;font-weight:900;':'opacity:.55'}">🔷 單爐熔煉 3→1（已選 ${cubeSel.length}/3）</button><button type="button" class="btn-dark" id="nCubeBatch" style="${cubeSel.length===30?'border-color:#ffe25c;color:#ffe394;font-weight:900;':'opacity:.55'}">🔷 批次合成 30→10（已選 ${cubeSel.length}/30${cubeSel.length?'・'+getRar(cubeSel[0].rarity).name:''}）</button><button type="button" class="btn-dark" id="nCubeQuick">勾選最弱30件（不含🔒產出/已強化）</button><button type="button" class="btn-dark" id="nCubeClear">清空選材</button></div>`
         +`<div style="display:flex;gap:4px;margin:6px 0;flex-wrap:wrap;">${[['purple','只看紫裝 '+_cc.purple],['yellow','只看黃裝 '+_cc.yellow],['all','全部 '+( _cc.purple+_cc.yellow)]].map(([k,lb])=>`<button type="button" class="btn-dark" data-cfilter="${k}" style="${cubeMatFilter===k?'border-color:#ffd43b;color:#ffe25c;font-weight:900;':'opacity:.75'}">${lb}</button>`).join('')}</div>`
         +`<div id="cubeMatList" style="max-height:230px;overflow-y:auto;">`
         +(_shown.length?_shown.map(it=>{const sel=cubeSel.includes(it);const r=getRar(it.rarity);return `<div class="wp-item"><span style="color:${r.color};">${SLOTS[it.slot].ico} [${r.name}] T${it.tier} ${it.name}${it.enhance?' +'+it.enhance:''}・戰力${itemPowBase(it)}${(it.socketed||[]).length?'・鑲'+it.socketed.length+'顆':''}${it.crafted==='cube'?' 🔒方塊產出':''}</span><button type="button" class="btn-dark" data-cpick="${(profile.bag||[]).indexOf(it)}" style="${sel?'border-color:#69db7c;color:#b2f2bb;font-weight:900;':'border-color:#ffd43b;color:#ffe25c;'}">${sel?'✓已選・取下':'放入'}</button></div>`;}).join(''):`<div style="color:var(--dim);font-size:11px;">這個篩選下沒有可當材料的裝備。</div>`)
@@ -3904,6 +3926,8 @@
         +`<button type="button" class="btn-dark full" id="nCubePaid" style="margin-top:8px;${profile.gold>=_pr&&profile.souls>=2?'border-color:#74c0fc;color:#a5d8ff;font-weight:900;':'opacity:.55'}">🔷 選項2・金幣＋靈魂石合成（${_pr} 金＋2 靈魂石・隨章節階級）</button>`
         +`<div style="color:var(--dim);font-size:11px;">持有 ${profile.gold.toLocaleString()} 金幣・${profile.souls} 靈魂石。點哪個選項就用哪種材料，不會自動扣另一種；產出不自動列入材料。</div>`;
       nb.querySelector('#nCubeJunk').onclick = () => doCubeSynth('junk');
+      nb.querySelector('#nCubeBatch').onclick = () => doCubeSynth('junkBatch');
+      nb.querySelector('#nCubeQuick').onclick = () => cubeQuickSelect30();
       nb.querySelector('#nCubeClear').onclick = () => { cubeSel=[]; renderTri(); };
       nb.querySelector('#nCubePaid').onclick = () => doCubeSynth('paid');
       nb.querySelectorAll('[data-cslot]').forEach(b=>b.onclick=()=>{const i=+b.dataset.cslot;if(cubeSel[i]){cubeSel.splice(i,1);renderTri();}});
@@ -6580,7 +6604,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.01-imprint-3';
+  const GAME_VERSION='2027.01.01-cubebatch-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6967,6 +6991,30 @@
       const afterPaid={gold:profile.gold,souls:profile.souls,price:shopTierPrice(300),crafted:profile.bag.filter(x=>x.crafted==='cube').length,purpleLeft:profile.bag.filter(x=>x.rarity==='purple').length,selAfterPaid:cubeSel.length};
       document.body.dataset.cubeChoiceTest=`btnJunk=${btnJunk} btnPaid=${btnPaid} pickBtns=${pickBtns} counts=${counts.yellow}/${counts.purple} craftedCount=${counts.crafted} noSelNoConsume=${noSelNoConsume} mixedBlocked=${mixedBlocked} selBefore=${selBefore} bag=${bag0}->${afterJunk.bag} yellowLeft=${afterJunk.yellow} purpleLeft=${afterJunk.purpleLeft} craftedPurpleAlive=${afterJunk.craftedPurpleAlive} whiteAlive=${afterJunk.white} orangeAlive=${afterJunk.orange} goldAlive=${afterJunk.goldItem} gemBack=${afterJunk.gemBack} selCleared=${afterJunk.selCleared} outNotSelected=${afterJunk.outNotSelected} junkNoGoldSoul=${afterJunk.gold===gold0&&afterJunk.souls===souls0} outputNotAutoEaten=${outputNotAutoEaten} craftedManualSelectable=${craftedManualSelectable} paidDeduct=${gold1-afterPaid.gold}/${souls1-afterPaid.souls} price=${afterPaid.price} craftedAfterPaid=${afterPaid.crafted} selAfterPaid=${afterPaid.selAfterPaid}`;
       console.log(document.body.dataset.cubeChoiceTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='cubebatch'){ profile.clearedDiffs=['normal']; profile.diff='normal'; profile.gold=100000; profile.souls=10;
+      const mkB=(slot,rar)=>{const it=makeItem(slot,3,3);it.rarity=rar;it.enhance=0;it.socketed=[];return it;};
+      const slotsB=Object.keys(SLOTS);
+      const purples=[]; for(let i=0;i<35;i++)purples.push(mkB(slotsB[i%slotsB.length],'purple'));
+      const craftedP=mkB('amulet','purple'); craftedP.crafted='cube';
+      const enhP=mkB('weapon','purple'); enhP.enhance=5;
+      const yellows=[]; for(let i=0;i<5;i++)yellows.push(mkB(slotsB[i%slotsB.length],'yellow'));
+      purples.forEach(it=>{it.sockets=1;it.socketed=[makeGem('attr',2,1,'str','blue')];});
+      profile.bag=[...purples,craftedP,enhP,...yellows]; cubeSel=[]; cubeMatFilter='purple'; npcTab='cube'; renderTri(); document.getElementById('triModal').classList.remove('hidden'); applyTriTab('npc');
+      const bag0=profile.bag.length, gold0=profile.gold, souls0=profile.souls;
+      const btnBatch=!!document.getElementById('nCubeBatch'), btnQuick=!!document.getElementById('nCubeQuick');
+      document.getElementById('nCubeBatch').click(); const noSelNoConsume=profile.bag.length===bag0&&cubeSel.length===0;
+      document.getElementById('nCubeQuick').click();
+      const quickSel=cubeSel.length, quickExcludesCrafted=!cubeSel.includes(craftedP), quickExcludesEnhanced=!cubeSel.includes(enhP), quickAllPurple=cubeSel.every(x=>x.rarity==='purple');
+      cubePickToggle(yellows[0]); const mixedBlocked=cubeSel.length===30&&!cubeSel.includes(yellows[0]);
+      document.getElementById('nCubeBatch').click();
+      const outs=profile.bag.filter(x=>x.crafted==='cube'&&x!==craftedP);
+      const after={bag:profile.bag.length,outs:outs.length,selCleared:cubeSel.length===0,outsNotSelected:outs.every(x=>!cubeSel.includes(x)),craftedAlive:profile.bag.includes(craftedP),enhAlive:profile.bag.includes(enhP),yellowLeft:profile.bag.filter(x=>x.rarity==='yellow').length,purpleLeft:profile.bag.filter(x=>x.rarity==='purple').length,gemBack:profile.bag.some(x=>x.kind==='gem'),gold:profile.gold,souls:profile.souls};
+      const bagBeforeAuto=profile.bag.length; cubeBatchLockUntil=0; document.getElementById('nCubeBatch').click();
+      const outsNotAutoEaten=profile.bag.length===bagBeforeAuto&&outs.every(x=>profile.bag.includes(x));
+      const manualOut=outs.find(x=>x.rarity==='purple')||outs[0];
+      let craftedManualSelectable=false; if(manualOut&&(manualOut.rarity==='purple'||manualOut.rarity==='yellow')){ cubePickToggle(manualOut); craftedManualSelectable=cubeSel.includes(manualOut); cubeSel=[]; renderTri(); }
+      document.body.dataset.cubeBatchTest=`btnBatch=${btnBatch} btnQuick=${btnQuick} bag=${bag0}->${after.bag} noSelNoConsume=${noSelNoConsume} quickSel=${quickSel} quickExcludesCrafted=${quickExcludesCrafted} quickExcludesEnhanced=${quickExcludesEnhanced} quickAllPurple=${quickAllPurple} mixedBlocked=${mixedBlocked} outs=${after.outs} selCleared=${after.selCleared} outsNotSelected=${after.outsNotSelected} craftedAlive=${after.craftedAlive} enhAlive=${after.enhAlive} yellowLeft=${after.yellowLeft} purpleLeft=${after.purpleLeft} gemBack=${after.gemBack} noGoldSoul=${after.gold===gold0&&after.souls===souls0} outsNotAutoEaten=${outsNotAutoEaten} craftedManualSelectable=${craftedManualSelectable}`;
+      console.log(document.body.dataset.cubeBatchTest); }
     if(new URLSearchParams(location.search).get('autotest')==='bag'){ profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.slice(0,40).map(t=>makeGem(t.cat,2,2,t.id))]); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'); renderTri(); document.getElementById('triModal').classList.remove('hidden'); }
     if(new URLSearchParams(location.search).get('autotest')==='skillevo'){ ensureSkillEvo(); profile.skillEvo[profile.classId].main.uses=85; profile.skillEvo[profile.classId].ult.uses=30; profile.evo.adapt[CLASSES[profile.classId].element]=3; profile.evo.counts[CLASSES[profile.classId].element]=60; renderGem(); document.getElementById('gemModal').classList.remove('hidden'); document.body.dataset.skillEvoTest=`mainLv=${skillEvoFx('main').lv} stage=${skillEvoFx('main').stage} mult=${skillEvoFx('main').mult.toFixed(2)} densityRow=${!!document.getElementById('densityRow')}`; }
     if(new URLSearchParams(location.search).get('autotest')==='audit'){ profile.stage=20; profile.gold=1000000; profile.souls=100; const g0=profile.gold,s0=profile.souls;
