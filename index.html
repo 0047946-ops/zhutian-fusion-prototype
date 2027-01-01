@@ -875,17 +875,27 @@
     background:linear-gradient(180deg,#ffe394,#c9a24d); box-shadow:0 6px 18px rgba(0,0,0,.6); }
   #swEnter:active{ transform:scale(.95); filter:brightness(1.15); }
   .sw-hint{ margin-top:10px; color:#8a7a5c; font-size:calc(11px*var(--fs)); }
-  .sw-caps{ display:flex; gap:6px; margin-top:10px; padding:2px 2px 4px; overflow-x:auto; overflow-y:hidden;
-    touch-action:pan-x; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
-  .sw-cap{ flex:none; padding:8px 13px; border-radius:999px; cursor:pointer; white-space:nowrap;
+  /* 底列膠囊拖曳滑動（2027-01-01 Zhang：下面快捷鍵不好滑動）：
+     膠囊不再 pointerdown 即觸發（手指一碰就開功能、根本拖不動），改由 JS 拖曳捲動＋慣性，
+     touch-action:none 讓拖曳全權由 JS 處理，輕點（位移<9px）才觸發，拖過不誤觸。 */
+  .sw-caps{ display:flex; gap:6px; margin-top:10px; padding:4px 2px 8px; overflow-x:auto; overflow-y:hidden;
+    touch-action:none; overscroll-behavior-x:contain; cursor:grab; scrollbar-width:thin;
+    scrollbar-color:#8a6d3b rgba(0,0,0,.35); user-select:none; -webkit-user-select:none; }
+  .sw-caps::-webkit-scrollbar{ height:6px; }
+  .sw-caps::-webkit-scrollbar-thumb{ background:#8a6d3b; border-radius:3px; }
+  .sw-caps::-webkit-scrollbar-track{ background:rgba(0,0,0,.35); border-radius:3px; }
+  .sw-caps.dragging{ cursor:grabbing; }
+  .sw-cap{ flex:none; min-height:38px; padding:9px 14px; border-radius:999px; cursor:pointer; white-space:nowrap;
     border:1px solid #6b5636; color:var(--gold-bright); font-weight:800; font-size:calc(12.5px*var(--fs));
-    background:rgba(34,28,25,.95); touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+    background:rgba(34,28,25,.95); touch-action:none; -webkit-tap-highlight-color:transparent;
+    user-select:none; -webkit-user-select:none; -webkit-user-drag:none; }
   .sw-cap:active{ transform:scale(.94); filter:brightness(1.4); }
+  .sw-caps.dragging .sw-cap:active{ transform:none; filter:none; }
   @media (orientation:landscape) and (max-height:600px){
     .sw-stage{ --wheel:min(64dvh,50vw,320px); }
     .sw-node{ width:50px; height:50px; } #swCenter{ width:64px; height:64px; font-size:19px; }
     .sw-info .sw-info-ico{ font-size:30px; } .sw-info h3{ font-size:calc(17px*var(--fs)); }
-    #swEnter{ padding:9px 22px; } .sw-cap{ padding:6px 11px; } .sw-caps{ margin-top:6px; }
+    #swEnter{ padding:9px 22px; } .sw-cap{ min-height:36px; padding:7px 12px; } .sw-caps{ margin-top:6px; padding-bottom:6px; }
     .sw-head{ padding-bottom:2px; }
   }
   @media (max-width:640px){
@@ -985,7 +995,7 @@
   <!-- 船舵輪盤主選單（中心=關閉不回城；節點/膠囊由JS生成，轉觸發bcBar原按鈕） -->
   <div id="shipWheel" role="dialog" aria-label="船舵選單">
     <div class="sw-panel">
-      <div class="sw-head">⚓ 船舵選單<span>拖曳轉舵・點節點直接進入・中心舵心＝關閉</span><button type="button" id="swCloseX" title="關閉選單">✕</button></div>
+      <div class="sw-head">⚓ 船舵選單<span>拖曳轉舵・點節點直接進入・中心舵心＝關閉・底列快捷可左右拖曳滑動</span><button type="button" id="swCloseX" title="關閉選單">✕</button></div>
       <div class="sw-main">
         <div class="sw-stage" id="swStage">
           <div class="sw-pointer">▼</div>
@@ -4286,14 +4296,52 @@
       b.style.left=(50+50*Math.sin(a))+'%'; b.style.top=(50-50*Math.cos(a))+'%';
       b.innerHTML=`<span class="sw-ico">${n.ico}</span><span class="sw-lbl">${n.lbl}</span>`;
       rotor.appendChild(b); return b; });
-    const capEls=SW_CAPS.map(([id,keep,label])=>{
+    const capActivate=SW_CAPS.map(([id,keep])=>()=>{ if(id[0]==='@'){ closeMenu(); const f=SW_FN[id.slice(1)]; if(f)f(); return; }
+        const t=document.getElementById(id); if(!t)return;
+        if(keep)window.__swKeepOpen=true; t.click(); refreshCaps(); });
+    const capEls=SW_CAPS.map(([id,keep,label],k)=>{
       const b=document.createElement('button'); b.type='button'; b.className='sw-cap'; b.dataset.btn=id;
       if(label)b.textContent=label;
       capsBox.appendChild(b);
-      press(b,()=>{ if(id[0]==='@'){ closeMenu(); const f=SW_FN[id.slice(1)]; if(f)f(); return; }
-        const t=document.getElementById(id); if(!t)return;
-        if(keep)window.__swKeepOpen=true; t.click(); refreshCaps(); });
+      // 鍵盤 Enter/Space 的 click（detail=0）照常觸發；滑鼠/觸控 click 由下方拖曳邏輯在 pointerup 判定輕點後觸發，這裡擋掉避免重複
+      b.addEventListener('click',e=>{ if(e.detail===0)capActivate[k](); else e.preventDefault(); });
       return b; });
+    // 底列膠囊拖曳滑動（2027-01-01 Zhang：下面快捷鍵不好滑動）：
+    // 舊版膠囊 pointerdown 即觸發，手指一碰就開功能、滑不動。改拖曳捲動＋放開慣性，
+    // 位移<9px 的輕點才觸發膠囊，拖曳經過不誤觸；滑鼠滾輪直向也轉橫向捲動。
+    { let capDrag=null, capInertia=0;
+      const stopInertia=()=>{ if(capInertia)cancelAnimationFrame(capInertia); capInertia=0; };
+      capsBox.addEventListener('pointerdown',e=>{ if(e.button!==undefined&&e.button>0)return;
+        stopInertia();
+        capDrag={id:e.pointerId,x0:e.clientX,sl0:capsBox.scrollLeft,moved:0,
+                 lastX:e.clientX,lastT:performance.now(),vel:0,
+                 cap:e.target.closest('.sw-cap')};
+        try{capsBox.setPointerCapture(e.pointerId);}catch(err){} });
+      capsBox.addEventListener('pointermove',e=>{ if(!capDrag||e.pointerId!==capDrag.id)return;
+        const dx=e.clientX-capDrag.x0;
+        capDrag.moved=Math.max(capDrag.moved,Math.abs(dx));
+        if(capDrag.moved>6)capsBox.classList.add('dragging');
+        capsBox.scrollLeft=capDrag.sl0-dx;
+        const now=performance.now(), dt=Math.max(1,now-capDrag.lastT);
+        capDrag.vel=capDrag.vel*0.65+((capDrag.lastX-e.clientX)/dt)*0.35;
+        capDrag.lastX=e.clientX; capDrag.lastT=now; });
+      const capDragEnd=e=>{ if(!capDrag||e.pointerId!==capDrag.id)return;
+        const d=capDrag; capDrag=null; capsBox.classList.remove('dragging');
+        if(e.type==='pointerup'&&d.moved<9){ // 輕點：觸發膠囊（手指微移不取消）
+          if(d.cap){ const k=capEls.indexOf(d.cap); if(k>=0)capActivate[k](); }
+          return; }
+        // 拖曳放開：慣性滑動，撞邊或太慢就停
+        let vel=d.vel;
+        if(Math.abs(vel)>0.05){ const step=()=>{ const before=capsBox.scrollLeft;
+            capsBox.scrollLeft=before+vel*16; vel*=0.94;
+            if(Math.abs(vel)>0.02&&capsBox.scrollLeft!==before)capInertia=requestAnimationFrame(step);
+            else capInertia=0; };
+          capInertia=requestAnimationFrame(step); } };
+      capsBox.addEventListener('pointerup',capDragEnd);
+      capsBox.addEventListener('pointercancel',capDragEnd);
+      capsBox.addEventListener('wheel',e=>{ if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){
+        capsBox.scrollLeft+=e.deltaY; e.preventDefault(); } },{passive:false});
+    }
     function refreshCaps(){ capEls.forEach((b,k)=>{ if(SW_CAPS[k][0][0]==='@'){b.style.display='';return;}
       const t=document.getElementById(SW_CAPS[k][0]);
       if(!t){b.style.display='none';return;}
@@ -6236,7 +6284,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.01-samesub-1';
+  const GAME_VERSION='2027.01.01-shipwheel-3';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6356,7 +6404,25 @@
       const petCap=[...document.querySelectorAll('.sw-cap')].find(b=>b.dataset.btn==='@pet');
       petCap.click(); const petOpen=!document.getElementById('iconModal').classList.contains('hidden'),
             menuClosedAfterPet=!document.body.classList.contains('menu-open');
-      document.body.dataset.shipWheelTest=`nodes=${nodes} caps=${caps} center=${centerTxt} wheel=${wheelShown} bcBar=${bcShown} closedByCenter=${closedByCenter} mapBefore=${mapBefore} mapAfterCenter=${mapAfterCenter} selInfo=${infoName} bagOpen=${bagOpen} menuClosedAfterEnter=${menuClosedAfterEnter} autoOn=${autoOn} menuKeptOpen=${menuKeptOpen} autoCap=${autoCapTxt} iconHidden=${iconHidden} menuSvg=${menuSvg} petOpen=${petOpen} menuClosedAfterPet=${menuClosedAfterPet}`;
+      // 底列膠囊拖曳滑動：拖曳要捲動且不誤觸膠囊，輕點才觸發（2027-01-01 Zhang：不好滑動）
+      document.getElementById('iconModal').classList.add('hidden');
+      document.body.classList.add('menu-open'); document.getElementById('bcBar').classList.add('open'); sw.refresh();
+      const capsBox=document.getElementById('swCaps'); capsBox.scrollLeft=0;
+      const capsScrollable=capsBox.scrollWidth>capsBox.clientWidth;
+      const ptr=(type,x)=>{ let ev; try{ ev=new PointerEvent(type,{bubbles:true,clientX:x,clientY:0,pointerId:7,button:0}); }
+        catch(err){ ev=new MouseEvent(type,{bubbles:true,clientX:x,clientY:0,button:0}); ev.pointerId=7; } return ev; };
+      const autoBeforeDrag=profile.auto;
+      autoCap.dispatchEvent(ptr('pointerdown',600));
+      autoCap.dispatchEvent(ptr('pointermove',520));
+      autoCap.dispatchEvent(ptr('pointermove',440));
+      autoCap.dispatchEvent(ptr('pointerup',440));
+      const capsDragScroll=Math.round(capsBox.scrollLeft),
+            capsDragNoToggle=profile.auto===autoBeforeDrag,
+            menuOpenAfterDrag=document.body.classList.contains('menu-open');
+      autoCap.dispatchEvent(ptr('pointerdown',600));
+      autoCap.dispatchEvent(ptr('pointerup',603)); // 輕點（微移3px）觸發
+      const capsTapToggle=profile.auto!==autoBeforeDrag;
+      document.body.dataset.shipWheelTest=`nodes=${nodes} caps=${caps} center=${centerTxt} wheel=${wheelShown} bcBar=${bcShown} closedByCenter=${closedByCenter} mapBefore=${mapBefore} mapAfterCenter=${mapAfterCenter} selInfo=${infoName} bagOpen=${bagOpen} menuClosedAfterEnter=${menuClosedAfterEnter} autoOn=${autoOn} menuKeptOpen=${menuKeptOpen} autoCap=${autoCapTxt} iconHidden=${iconHidden} menuSvg=${menuSvg} petOpen=${petOpen} menuClosedAfterPet=${menuClosedAfterPet} capsScrollable=${capsScrollable} capsDragScroll=${capsDragScroll} capsDragNoToggle=${capsDragNoToggle} menuOpenAfterDrag=${menuOpenAfterDrag} capsTapToggle=${capsTapToggle}`;
       console.log(document.body.dataset.shipWheelTest); }
     if((new URLSearchParams(location.search).get('autotest')||'')==='walkmini'){ profile.classId='archer'; profile.auto=true; enterMap('crypt'); state='playing'; player.moving=true; player.walk=1.2; player.right=true; setMiniZoom(1.8);
       document.body.dataset.walkMiniTest=`archerB=${!!sprites.archer_walk_b} mageB=${!!sprites.mage_walk_b} priestB=${!!sprites.priest_walk_b} shieldB=${!!sprites.knight_shield_walk_b} zoom=${miniZoom} radius=${getComputedStyle(mCanvas).borderRadius} canvas=${mCanvas.width}x${mCanvas.height} plus=${!!document.getElementById('btnMiniPlus')} minus=${!!document.getElementById('btnMiniMinus')}`; }
