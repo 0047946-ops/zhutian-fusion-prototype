@@ -1783,13 +1783,13 @@
     brute:    { label:'大怪', hp:2.2,  dmg:1.35, xp:1.6,  sz:124, col:'#ffaa5c' },
     mage:     { label:'增益法師', hp:1.4, dmg:1.1, xp:1.6, sz:112, col:'#c97aff' },
     elite:    { label:'精英王', hp:6.0, dmg:1.9, xp:3.0, sz:136, col:'#ffe25c' },
-    miniBoss: { label:'小王', hp:14.0,  dmg:2.6,  xp:5.0,  sz:162, col:'#ff8844' },
-    zoneBoss: { label:'區王', hp:24.0, dmg:2.8,  xp:8.0, sz:196, col:'#ff4d4d' },
-    majorBoss:{ label:'大王', hp:52.0, dmg:4.6,  xp:12.0, sz:224, col:'#ff2ec4' },
+    miniBoss: { label:'小王', hp:13.0,  dmg:2.4,  xp:5.0,  sz:162, col:'#ff8844' },
+    zoneBoss: { label:'區王', hp:22.0, dmg:2.8,  xp:8.0, sz:196, col:'#ff4d4d' },
+    majorBoss:{ label:'大王', hp:40.0, dmg:3.9,  xp:12.0, sz:224, col:'#ff2ec4' },
     dayBoss:  { label:'日王', hp:32.0, dmg:3.6,  xp:10.0, sz:210, col:'#ffd042' },
-    weekBoss: { label:'週王', hp:42.0, dmg:4.0,  xp:14.0, sz:228, col:'#ffa94d' },
-    monthBoss:{ label:'月王', hp:56.0, dmg:4.5,  xp:20.0, sz:248, col:'#b197fc' },
-    yearBoss: { label:'年王', hp:80.0, dmg:5.2,  xp:32.0, sz:272, col:'#ff2ec4' }
+    weekBoss: { label:'週王', hp:40.0, dmg:4.0,  xp:14.0, sz:228, col:'#ffa94d' },
+    monthBoss:{ label:'月王', hp:48.0, dmg:4.3,  xp:20.0, sz:248, col:'#b197fc' },
+    yearBoss: { label:'年王', hp:64.0, dmg:4.8,  xp:32.0, sz:272, col:'#ff2ec4' }
   };
   const BOSS_RANKS=['elite','miniBoss','zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'];
   const LADDER_RANKS=['dayBoss','weekBoss','monthBoss','yearBoss'];
@@ -1818,7 +1818,7 @@
   const CAUSAL_WEIGHT={dayBoss:1,weekBoss:3,monthBoss:10,yearBoss:15};
   function causalBasePct(rank,lv){ const _ye=rank==='yearBoss'&&(isYearEnd(new Date())||(profile.causal&&profile.causal.yearPending)); if(lv<(CAUSAL_UNLOCK[rank]||1)&&!_ye)return 0; const _idx=_ye?Math.max(2,xpStageIdx(lv)):xpStageIdx(lv); return (CAUSAL_BASE[rank]||[0,0,0,0])[_idx]*(getDiff(profile.diff).xpM||1); } // 因果王同吃難度經驗倍率；年末年王無論等級可挑戰，經驗至少以51級階段計
   function causalStrength(pool){ const y=Math.max(0,pool?.yang||0),n=Math.max(0,pool?.yin||0);
-    return 1+Math.max(-0.50,Math.min(1.50,(Math.sqrt(y)-Math.sqrt(n))*0.05)); }
+    return 1+Math.max(-0.30,Math.min(0.80,(Math.sqrt(y)-Math.sqrt(n))*0.05)); } // 血量疊加排查(2027-01-01)：因果池強度原0.5-2.5倍再疊遇強同步過頭，收斂0.7-1.8
   function causalXpMult(pool){ const y=Math.max(0,pool?.yang||0),n=Math.max(0,pool?.yin||0);
     return Math.min(3,1+Math.sqrt(y+n*0.4)/10); } // 經驗倍率封頂×3，不無限成長
   function dateKey(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
@@ -2302,14 +2302,14 @@
     const _late = Math.max(0, mapMidLv - 50); // 後期非線性：裝備T階×顏色×強化指數成長，怪物線性血傷50級後跟不上（91級混亂最高圖小怪0.1秒死）；50級以下不動
     // 全程校準基礎血傷（2026-12-31）：ratio正規化後hpF不再封頂4.2，基礎血傷依階級×進程補回，區王典型單吃吃力、強裝仍快、弱裝遇弱降壓
     const _isB = BOSS_RANKS.includes(rank), _isE = rank==='elite';
-    const _hpScale = (_isB?6.0:_isE?4.5:2.4) * (0.75 + mapMidLv/90) / Math.pow(d.hpM,0.75); // 難度hpM已放大基礎血，校準倍率依難度遞減避免混亂疊乘過頭（混亂區王TTK162秒修正）
-    const _dmgScale = (_isB?2.6:_isE?2.2:1.5) * (0.80 + mapMidLv/120) / Math.pow(d.dmgM,0.70);
+    const _hpScale = (_isE?4.5:_isB?6.0:4.6) * (0.75 + mapMidLv/90) / Math.pow(d.hpM,0.75); // 血量疊加排查(2027-01-01)：精英在BOSS_RANKS內，舊寫法_isB先判使精英4.5永遠不到、被當完整王疊；小怪錨定約2下普攻；難度hpM遞減避免混亂疊乘
+    const _dmgScale = (_isE?2.2:_isB?2.6:1.5) * (0.80 + mapMidLv/120) / Math.pow(d.dmgM,0.70);
     const baseHp = (220 + mapMidLv * 24) * d.hpM * (1 + Math.pow(_late,1.35)/180) * _hpScale;
     const baseDmg = (18 + mapMidLv * 2.2) * d.dmgM * (1 + Math.pow(_late,1.20)/140) * _dmgScale;
     const baseXp = LADDER_RANKS.includes(rank) ? causalBasePct(rank,profile.level||1) : regularXpPct(rank,profile.level||1,mapMidLv);
     // 王階等級縮放（Zhang 2026-12-29 抓包13級攻400打區王太容易：舊區王Lv15血9577約7秒死、打人125約5%血）
     // 精英以上非因果王血傷隨怪等級成長，後期王不被玩家攻速(0.34秒一擊)DPS碾過；因果王已有階梯倍率不疊
-    const bossLvScale = (BOSS_RANKS.includes(rank) && !LADDER_RANKS.includes(rank)) ? { hp:1+mapMidLv*0.018, dmg:1+mapMidLv*0.010 } : { hp:1, dmg:1 }; // 實打校準：四職業自動單吃區王全滅，血傷下修至吃力可過（2026-12-29）
+    const _blv={elite:0.010,miniBoss:0.012,zoneBoss:0.014,majorBoss:0.016}[rank]||0; const bossLvScale = _blv ? { hp:1+mapMidLv*_blv, dmg:1+mapMidLv*0.010 } : { hp:1, dmg:1 }; // 血量疊加排查：精英/小王不再跟大王同吃1+Lv*0.018 // 實打校準：四職業自動單吃區王全滅，血傷下修至吃力可過（2026-12-29）
     // 轉生前好練、一轉開始全部加強（2026-12-31 定案）：0轉怪物血×0.75傷×0.82獎勵×1.15好練；一轉起全地圖/練功塔/四王/五難度怪物血傷獎勵依轉數加強（血+50%/轉、傷+32%/轉、獎勵+28%/轉，10轉封頂），與遇強遇弱同步疊加
     const _rb = Math.min(10, (profile.sys && profile.sys.rebirth) || 0);
     const _rebHp = _rb===0 ? 0.75 : 1 + _rb*0.50;
@@ -2741,16 +2741,17 @@
     const defBase = {minion:.02,brute:.08,mage:.03,elite:.10,miniBoss:.14,zoneBoss:.18,majorBoss:.22,dayBoss:.20,weekBoss:.23,monthBoss:.26,yearBoss:.30}[rank]||.02;
     const _rbMap = (profile.inTower||LADDER_RANKS.includes(rank))?rebirthCount():mapRebirthCount(); // 轉生全面上調（練功地圖只在轉生地圖模式，0轉/一般地圖不套用）：所有大小怪/大小王/四王/練功塔三防三減/變異/行為/移速同步加強（村莊不刷怪）
     const _rbDefMul = 1+_rbMap*0.06;
-    const physDef = Math.min(.65, defBase*sc.factor*(rank==='mage'?0.6:1.15)*_rbDefMul);
-    const magicDef = Math.min(.65, defBase*sc.factor*(rank==='mage'?1.3:0.85)*_rbDefMul);
+    const _defF=1+Math.max(0,sc.factor-1)*0.30; // 血量疊加排查：防禦原直接乘hpF，血已同步放大又被防禦再放大一次(大王魔防50%+魔減19%=有效血再×2.5)，改三成跟隨
+    const physDef = Math.min(.55, defBase*_defF*(rank==='mage'?0.6:1.15)*_rbDefMul);
+    const magicDef = Math.min(.55, defBase*_defF*(rank==='mage'?1.3:0.85)*_rbDefMul);
     const element = MON_ELEMENTS[(mapNo()+monLv+(rank==='mage'?2:0))%MON_ELEMENTS.length];
-    const elemResist = Math.min(.60, (defBase*0.8*sc.factor + adaptLevel(element)*0.03)*_rbDefMul);
+    const elemResist = Math.min(.50, (defBase*0.8*_defF + adaptLevel(element)*0.03)*_rbDefMul);
     // 物理/魔法/屬性減傷：與三防分開的第二層減傷，依階級與彈性浮動，乘算疊加
     const redBase = {minion:.01,brute:.04,mage:.02,elite:.05,miniBoss:.07,zoneBoss:.09,majorBoss:.11,dayBoss:.10,weekBoss:.12,monthBoss:.14,yearBoss:.16}[rank]||.01;
     const _pf=pressureFx();
-    const physRed = Math.min(.65, (redBase*sc.factor*(rank==='mage'?0.6:1.15)+_pf.red*.5)*_rbDefMul);
-    const magicRed = Math.min(.65, (redBase*sc.factor*(rank==='mage'?1.3:0.85)+_pf.red*.5)*_rbDefMul);
-    const elemRed = Math.min(.60, (redBase*0.8*sc.factor+_pf.red*.4)*_rbDefMul); // 反演化壓力減傷最高+25%分攤三減
+    const physRed = Math.min(.45, (redBase*_defF*(rank==='mage'?0.6:1.15)+_pf.red*.5)*_rbDefMul);
+    const magicRed = Math.min(.45, (redBase*_defF*(rank==='mage'?1.3:0.85)+_pf.red*.5)*_rbDefMul);
+    const elemRed = Math.min(.45, (redBase*0.8*_defF+_pf.red*.4)*_rbDefMul); // 反演化壓力減傷最高+25%分攤三減
     const dmgType = rank==='mage' ? 'magic' : (BOSS_RANKS.includes(rank) ? 'mixed' : 'phys');
     const adaptTypes=rollAdaptTypes(rank,sc.factor);
     // 世界線生態+反演化壓力+變異+行為反演化（分裂/衝鋒/遠程）
@@ -2758,11 +2759,11 @@
     const variant=!opts.splitChild&&['minion','brute','mage','elite'].includes(rank)&&Math.random()<Math.min(.6,eco.variantRate+_rbMap*.03); // 轉生變異率+3%/轉
     const behavior=opts.behavior||(['minion','brute','mage','elite'].includes(rank)&&Math.random()<Math.min(.6,.30+_rbMap*.03)?['split','charge','ranged'][Math.floor(Math.random()*3)]:null); // 轉生行為怪率+3%/轉
     const dmgPlus1=['minion','brute','mage','elite'].includes(rank)?(18+(monLv+1)*2.2)/(18+monLv*2.2):1; // 怪物傷害+1級，王怪不套用
-    const ecoHp=eco.hp*pf.hp*(variant?1.35:1)*(opts.splitChild?.32:1), ecoDmg=eco.dmg*dmgPlus1*(variant?1.25:1)*(opts.splitChild?.75:1);
+    const ecoHp=Math.min(BOSS_RANKS.includes(rank)?1.85:2.20,eco.hp*pf.hp*(variant?1.35:1))*(opts.splitChild?.32:1), ecoDmg=Math.min(1.60,eco.dmg*dmgPlus1*(variant?1.25:1))*(opts.splitChild?.75:1); // 血量疊加排查：世界線×反演化壓力×變異原可疊2.9倍，封頂
     let _hpMul=1,_dmgMul=1,_spdMul=1,_atkCdMul=1,_pDef=physDef,_mDef=magicDef;
     adaptTypes.forEach(a=>{ const k=a.light?0.5:1;
-      if(a.id==='thick')_hpMul*=1+0.45*k; if(a.id==='highDmg')_dmgMul*=1+0.30*k;
-      if(a.id==='highDef'){_pDef=Math.min(.65,_pDef+0.12*k);_mDef=Math.min(.65,_mDef+0.12*k);}
+      if(a.id==='thick')_hpMul*=1+(BOSS_RANKS.includes(rank)?0.30:0.45)*k; if(a.id==='highDmg')_dmgMul*=1+0.30*k;
+      if(a.id==='highDef'){const _hd=(BOSS_RANKS.includes(rank)?0.08:0.12)*k;_pDef=Math.min(.55,_pDef+_hd);_mDef=Math.min(.55,_mDef+_hd);}
       if(a.id==='slow'){_spdMul*=1-0.35*k;_atkCdMul*=1+0.45*k;_dmgMul*=1-0.25*k;} });
     enemies.push({
       rank, name: nm, buffName: m.m.mageBuff, x: Math.max(BOUNDS.x1, Math.min(BOUNDS.x2, x)), y: Math.max(BOUNDS.y1, Math.min(BOUNDS.y2, y)),
@@ -6604,7 +6605,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.01-cubebatch-1';
+  const GAME_VERSION='2027.01.01-hpaudit-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -7185,6 +7186,69 @@
       const btns=[...document.querySelectorAll('#densityRow button')].map(b=>b.textContent+(b.classList.contains('act')?'✓':'')).join('/');
       rows.push(`選單按鈕=${btns} HUD密度=${getDensity().name}`);
       document.body.dataset.densityTest=rows.join(' | '); console.log(document.body.dataset.densityTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='hpaudit'){
+      // 血量同步疊加全面排查（2027-01-01）：大小怪/精英/小王/區王/大王/四王，祭司51-55大王實打
+      const buildAt=(lv,cid,sub,strong,diff)=>{
+        profile.level=lv; profile.classId=cid; profile.subClass=lv>=35?sub:null; profile.diff=diff||'normal';
+        profile.stage=Math.max(1,Math.min(20,Math.ceil(lv/5))); profile.stageLv=Math.min(100,profile.stage*5-2); profile.inTower=false;
+        profile.sys=profile.sys||{}; profile.sys.rebirth=0; profile.mapMode='normal'; profile.monPressure=0;
+        profile.sys.world6={corrupt:0,purify:0,element:0,adapt:0,prosper:0,chaos:0}; profile.worldline={};
+        profile.heal={on:true,pct:50,potUses:lv*2,healUses:lv,emergency:0}; profile.mpHeal={on:true,pct:35,uses:0}; profile.hpPot=100; profile.mpPot=100;
+        profile.talents=TALENT_NODES.slice(0,Math.min(92,lv)).map(n=>n.id); profile.talentPts=99;
+        const alloc=blankAttrs(); const mainA=cid==='priest'?'spi':cid==='archer'?'agi':cid==='mage'?'int':'str';
+        alloc[mainA]=Math.floor((lv-1)*1.2); alloc.vit=Math.floor((lv-1)*0.8); profile.attrsAlloc=alloc;
+        const grow=blankAttrs(); const gTot=Math.round(lv*(strong?2.2:1.2));
+        ATTR_IDS.forEach(id=>{ grow[id]=Math.round(gTot*(id===mainA?0.34:id==='vit'?0.22:0.11)); });
+        profile.attrGrow=grow; const beh=blankAttrs(); ATTR_IDS.forEach(id=>{ beh[id]=Math.round((100+grow[id]*18)*0.5); }); profile.behavior=beh;
+        const tier=Math.min(6,Math.ceil(profile.stage/4)+(diff==='chaos'?1:0));
+        const rarIdx=strong?(lv<10?3:lv<30?4:5):(lv<10?2:lv<25?3:lv<55?4:5);
+        const enh=Math.min(20,Math.round(lv/(strong?4:6)));
+        const gemTier=Math.max(1,Math.min(6,Math.ceil(lv/18))), gemColor=lv<15?'green':lv<35?'blue':lv<60?'purple':'orange';
+        Object.keys(SLOTS).forEach(sl=>{ const it=makeItem(sl,rarIdx,tier,999); const R=itemStatRange(it);
+          it.dmg=Math.round((R.dmg[0]+R.dmg[1])/2); it.hp=Math.round((R.hp[0]+R.hp[1])/2); it.shield=Math.round((R.shield[0]+R.shield[1])/2);
+          it.enhance=enh; it.req={}; it.sockets=socketCap(sl);
+          it.socketed=Array.from({length:it.sockets},(_,i)=>makeGem(i%3===0?'attr':i%3===1?'support':'ability',gemTier,1,i%3===0?'atk':i%3===1?'sDmg':'abAll',gemColor));
+          profile.equipped[sl]=it; });
+        return getStats();
+      };
+      const rows=[];
+      for(const lv of [51,53,55]) for(const strong of [false,true]){
+        const st=buildAt(lv,'priest','archer',strong);
+        const dps=st.rawDmg/Math.max(.12,.34/st.atkSpd*(1-st.cdr))*(1+st.critC*(st.critMult-1));
+        rows.push(`祭司Lv${lv}${strong?'強':'常'} pow${st.power} raw${st.rawDmg} hp${st.maxHp} sh${st.maxShield} dps~${Math.round(dps)} 圖${profile.stage}(${mapBaseLv()}-${mapTopLv()})`);
+        for(const rk of ['minion','brute','mage','elite','miniBoss','zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss']){
+          const monLv=LADDER_RANKS.includes(rk)?lv:mapTopLv();
+          const sc=calcElastic(rk,monLv);
+          enemies=[]; spawnEnemy(rk,player.x+300,player.y,{force:true});
+          const e=enemies[enemies.length-1];
+          const defF=e?(1-e.magicDef)*(1-e.magicRed):1;
+          rows.push(`${rk}:calcHp${sc.hp}/dmg${sc.dmg}/hpF${sc.factor.toFixed(2)}/ratio${sc.ratio.toFixed(2)}/rw${sc.rewardMult.toFixed(2)} spawnHp${e?e.maxHp:'-'}/dmg${e?e.dmg:'-'} 魔防${e?Math.round(e.magicDef*100):'-'}%魔減${e?Math.round(e.magicRed*100):'-'}% adapt${e?e.adaptTypes.map(a=>a.id).join(',')||'無':'-'} TTK~${e?(e.maxHp/(dps*defF)).toFixed(1):'-'}s hit${e?(e.dmg/st.maxHp*100).toFixed(1):'-'}%`);
+        }
+      }
+      // 極端疊加：反演化壓力100＋世界線腐敗/混沌100
+      buildAt(53,'priest','archer',false);
+      profile.monPressure=100; profile.sys.world6={corrupt:100,purify:0,element:0,adapt:0,prosper:0,chaos:100};
+      rows.push(`極端疊加 ecoHp${worldEco().hp.toFixed(2)} ecoDmg${worldEco().dmg.toFixed(2)} pressureHp${pressureFx().hp.toFixed(2)} pressureRed${pressureFx().red.toFixed(2)}`);
+      for(let i=0;i<4;i++){ enemies=[]; spawnEnemy('majorBoss',player.x+300,player.y,{force:true}); const e=enemies[0];
+        rows.push(`極端大王#${i} hp${e.maxHp} dmg${e.dmg} adapt${e.adaptTypes.map(a=>a.id).join(',')||'無'} 魔防${Math.round(e.magicDef*100)}%魔減${Math.round(e.magicRed*100)}%`); }
+      profile.monPressure=0; profile.sys.world6={corrupt:0,purify:0,element:0,adapt:0,prosper:0,chaos:0};
+      // 祭司51-55大王實打：自動練功單挑大王（真update迴圈）
+      for(const lv of [51,53,55]) for(const strong of [false,true]){
+        const st=buildAt(lv,'priest','archer',strong);
+        profile.auto=true; document.getElementById('deadModal').classList.add('hidden'); doEnterStage(profile.stage); state='playing'; spawnT=9999;
+        enemies=[]; loots=[]; player.hp=st.maxHp; player.sh=st.maxShield; player.mp=st.maxMp; player.inv=0;
+        player.hpPot=100; player.mpPot=100;
+        spawnEnemy('majorBoss',player.x+260,player.y,{force:true,aggro:true});
+        const boss=enemies[enemies.length-1]; boss.aggro=true;
+        const bossHp0=boss.maxHp; let minPct=100, t=0, dead=false;
+        for(let k=0;k<180*30;k++){ update(1/30); t+=1/30;
+          minPct=Math.min(minPct,player.hp/st.maxHp*100);
+          if(boss.hp<=0)break; if(player.hp<=0||state==='dead'){dead=true;break;} }
+        rows.push(`實打祭司Lv${lv}${strong?'強':'常'}大王 hp${bossHp0} ${boss.hp<=0?'擊殺':dead?'玩家死':'逾時'} ${t.toFixed(1)}s 最低血${minPct.toFixed(0)}% 紅水剩${player.hpPot} 藍水剩${player.mpPot} 王剩血${Math.max(0,Math.round(boss.hp/bossHp0*100))}%`);
+      }
+      profile.auto=false;
+      document.body.dataset.hpauditTest=rows.join(' | ');
+      console.log(document.body.dataset.hpauditTest); }
     if(new URLSearchParams(location.search).get('autotest')==='fullcal'){
       // 全程校準模擬：Lv1-100典型成長（裝備T階/顏色/強化/寶石/天賦/自由點/行為成長/智慧補血開）遇強遇弱比值與擊殺時間
       const buildAt=(lv,cid,sub,strong,diff)=>{
