@@ -2816,7 +2816,7 @@
     if (!e || e.hp<=0) return;
     const adaptRed = e.adaptEl===CLASSES[profile.classId].element ? 1-(e.adaptLv||0)*0.04 : 1;
     const _pType=(opts&&opts.type)?opts.type:((profile.classId==='mage'||profile.classId==='priest')?'magic':'phys');
-    const typedRed = (1-(_pType==='magic'?(e.magicDef||0):(e.physDef||0))) * (1-(_pType==='magic'?(e.magicRed||0):(e.physRed||0))); // 物理/魔法防禦＋物理/魔法減傷兩層
+    const _typedRaw = (1-(_pType==='magic'?(e.magicDef||0):(e.physDef||0))) * (1-(_pType==='magic'?(e.magicRed||0):(e.physRed||0))); const _hitPen=Math.min(.5,(getStats().hit||0)/100); const typedRed=1-(1-_typedRaw)*(1-_hitPen); // 物理/魔法防禦＋減傷兩層；🔯鬥志命中每點削弱怪物防禦減傷1%
     const elemFactor = CLASSES[profile.classId].element===e.element ? (1-(e.elemResist||0))*(1-(e.elemRed||0)) : (1-(e.elemResist||0)*0.35)*(1-(e.elemRed||0)*0.35); // 屬性防禦＋屬性減傷兩層
     const buffRed = (e.buffs&&e.buffs.def>0)?0.82:1; const shieldRed=(e.buffs&&e.buffs.shield>0)?0.75:1;
     const aElemDown=player.aDebuff&&player.aDebuff.t>0?1-player.aDebuff.elem:1; // A案降屬性傷害
@@ -3805,7 +3805,7 @@
       <div class="stat-row"><span>攻擊力</span><b>${s.rawDmg.toLocaleString()}</b></div>
       <div class="stat-row"><span>最大生命</span><b>${s.maxHp.toLocaleString()}</b></div>
       <div class="stat-row"><span>護盾值</span><b>${s.maxShield.toLocaleString()}</b></div>
-      <div class="stat-row"><span>暴擊率</span><b>${s.critPct}%</b></div>
+      <div class="stat-row"><span>暴擊率</span><b>${s.critPct}%</b></div><div class="stat-row"><span>命中</span><b>${Math.round((s.hit||0)*10)/10}</b></div>
       <div class="stat-row"><span>生命吸取</span><b>${s.leech.toFixed(1)}%</b></div>
       <div class="stat-row"><span>物理防禦/魔法防禦</span><b>${Math.round(s.physDef*100)}% / ${Math.round(s.magicDef*100)}%</b></div><div class="stat-row"><span>全減傷/屬性抗性</span><b>${Math.round(s.dmgRed*100)}% / ${Math.round(s.resist)}</b></div><div class="stat-row"><span>☯因果王輪迴</span><b>${LADDER_RANKS.map(r=>{const st=ladderState(r),pool=causalState().pools[r];return RANK_CFG[r].label+st.win+'勝'+st.loss+'敗・陽'+(+pool.yang).toFixed(1)+'/陰'+(+pool.yin).toFixed(1)+'・強度×'+causalStrength(pool).toFixed(2)+'・經驗×'+causalXpMult(pool).toFixed(2);}).join('<br>')}</b></div><div class="stat-row"><span>經驗</span><b>${fmtXpPct(profile.xpPoints)}% / 100%（底層 ${Math.floor(profile.xpPoints||0).toLocaleString()} / 1,000,000 點）</b></div><div class="stat-row"><span>經驗/掉寶率疊加</span><b>${(()=>{const xb=xpBonusBreakdown(s),mf=mfBreakdown(s);return `經驗 裝備寶石天賦+${xb.gear}%・組隊+${xb.party}%・藥水+${xb.potion}%・總+${xb.total}%（封頂80%）<br>掉寶率 玩家${mf.player}・難度${mf.difficulty}・組隊${mf.party}・彈性${mf.elastic}・有效${mf.total}（封頂300，不破顏色閘門）`;})()}</b></div><div class="stat-row"><span>六維</span><b>力${Math.floor(s.attrs.str)} 體${Math.floor(s.attrs.vit)} 敏${Math.floor(s.attrs.agi)} 智${Math.floor(s.attrs.int)} 精${Math.floor(s.attrs.spi)} 魅${Math.floor(s.attrs.cha)}</b></div>`;
 
@@ -4691,14 +4691,14 @@
     else { s.dolls[id][tier-1]++; toast(`💔 合成失敗（成功率${Math.round(rate*100)}%）：消失2隻，保留1隻${DOLL_TYPES[id].name}${tier}階，不全滅`,'#ffa94d'); }
     dollEnsure(); saveNow(); updateHud(); return roll<rate; }
 
-  // ---- 🔯 靈魂刻印（2027-01-01 規格修正）：靈魂彈／鬥志／守護三線各十階，每階點3次（每點耗1結晶）；
+  // ---- 🔯 靈魂刻印（2027-01-01 規格修正）：靈魂彈／鬥志／守護三線各十階，每階點3次（消耗逐階增加：升N階每點N結晶）；
   //      分解結晶：黃1／紫3／橘10（白綠藍0、金30；方塊/商店產物不給，防循環刷）；
   //      結晶與進度存本機共用檔，四個人物共用同一份增幅；發光分五階段（微光→光環→法陣→符文→滿階神光）----
   const IMPRINT_KEY='dusk_abyss_soul_imprint_v1', IMPRINT_MAX=10, IMPRINT_CLICKS=3;
   const IMPRINT_LINES={
     soul:{ico:'🔮',name:'靈魂彈刻印',col:'#da77f2',desc:'靈魂彈傷害+2%/階・施速+1%/階',fx:{dmg:.004,atk:.004}},
-    war:{ico:'🔥',name:'鬥志刻印',col:'#ff6b6b',desc:'傷害+1.2%/階・暴擊+0.4%/階',fx:{dmg:.012,crit:.4}},
-    guard:{ico:'🛡️',name:'守護刻印',col:'#4dabf7',desc:'生命+1.5%/階・護盾+2%/階・減傷+0.4%/階',fx:{hp:.015,shield:.02,red:.004}}};
+    war:{ico:'🔥',name:'鬥志刻印',col:'#ff6b6b',desc:'攻擊+1%/階・命中+1/階（命中削弱怪物防禦減傷）',fx:{dmg:.01,hit:1}},
+    guard:{ico:'🛡️',name:'守護刻印',col:'#4dabf7',desc:'生命+1%/階・防禦+1%/階（物防/魔防）・藥水效果+2%/階',fx:{hp:.01,physDef:.01,magicDef:.01,potion:2}}};
   function imprintLoad(){ if(window.__imprint)return window.__imprint;
     let d=null; try{d=JSON.parse(localStorage.getItem(IMPRINT_KEY)||'null');}catch(e){}
     d=(d&&typeof d==='object')?d:{}; d.crystals=Math.max(0,Math.floor(+d.crystals||0)); d.lines=d.lines||{}; d.prog=d.prog||{};
@@ -4717,11 +4717,12 @@
     Object.entries(IMPRINT_LINES).forEach(([k,t])=>{ const lv=(d.prog[k]||0)/IMPRINT_CLICKS; if(lv>0)Object.entries(t.fx).forEach(([fk,v])=>out[fk]=(out[fk]||0)+v*lv); });
     return out; }
   function imprintSoulLv(){ return (imprintLoad().prog.soul||0)/IMPRINT_CLICKS; }
-  function imprintCost(){ return 1; } // 每點1結晶，每階3點，單線滿階30、三線全滿90
+  function imprintCost(k){ const d=imprintLoad(); return Math.min(IMPRINT_MAX,Math.floor((d.prog[k]||0)/IMPRINT_CLICKS)+1); } // 消耗逐階增加：升1階每點1結晶、升2階每點2…升10階每點10；每階3點，單線滿階165、三線全滿495
   function imprintUpgrade(k){ const d=imprintLoad(),t=IMPRINT_LINES[k]; if(!t)return false;
     if(d.prog[k]>=IMPRINT_MAX*IMPRINT_CLICKS){toast(`🔯 ${t.name}已滿十階`,'#ffd43b');return false;}
-    if(d.crystals<1){toast(`🔯 刻印結晶不足（每點需1・持有${d.crystals}，分解黃裝1/紫裝3/橘裝10取得）`,'#ff8787');return false;}
-    d.crystals-=1; d.prog[k]++; d.lines[k]=Math.floor(d.prog[k]/IMPRINT_CLICKS); imprintSave();
+    const cost=imprintCost(k);
+    if(d.crystals<cost){toast(`🔯 刻印結晶不足（升${Math.floor(d.prog[k]/IMPRINT_CLICKS)+1}階每點需${cost}・持有${d.crystals}，分解黃裝1/紫裝3/橘裝10取得）`,'#ff8787');return false;}
+    d.crystals-=cost; d.prog[k]++; d.lines[k]=Math.floor(d.prog[k]/IMPRINT_CLICKS); imprintSave();
     const inTier=d.prog[k]%IMPRINT_CLICKS, lv=d.lines[k];
     toast(inTier===0?`🔯 ${t.ico}${t.name} 升到 ${lv} 階！${t.desc}（總階${imprintTotal()}/30・發光${IMPRINT_GLOW_NAMES[imprintGlowStage()]}）`
       :`🔯 ${t.ico}${t.name} 刻印 ${lv}階進度 ${inTier}/3（再點${IMPRINT_CLICKS-inTier}次升${lv+1}階）`,'#e599f7');
@@ -4891,7 +4892,7 @@
     st.atkSpd=+(st.atkSpd*(1+(fx.atk||0))).toFixed(3);
     st.critPct=Math.min(95,st.critPct+(fx.crit||0)+link.crit); st.critC=st.critPct/100;
     st.evade=Math.min(.6,(st.evade||0)+(fx.evade||0)); st.cdr=Math.min(.6,(st.cdr||0)+(fx.cdr||0)+link.cdr);
-    st.dmgRed=Math.min(.75,(st.dmgRed||0)+(fx.red||0)); st.resist=(st.resist||0)+(fx.resist||0);
+    st.dmgRed=Math.min(.75,(st.dmgRed||0)+(fx.red||0)); st.resist=(st.resist||0)+(fx.resist||0); st.hit=(st.hit||0)+(fx.hit||0); st.physDef=Math.min(.75,(st.physDef||0)+(fx.physDef||0)); st.magicDef=Math.min(.75,(st.magicDef||0)+(fx.magicDef||0));
     st.killHeal=(st.killHeal||0)+(fx.killHeal||0); st.potion=(st.potion||0)+(fx.potion||0); st.potionCd=(st.potionCd||0)+(fx.potionCd||0); st.pickup=(st.pickup||0)+(fx.pickup||0); st.mf=(st.mf||0)+(fx.mf||0)+set.mf+Math.min(10,(house.garden||0)*2);
     st.xpGain=(st.xpGain||0)+(fx.xp||0)+Math.min(10,(house.shrine||0)*2);
     st.power=Math.round(_pow0*(0.68*(st.rawDmg/Math.max(1,_raw0))+0.32*(st.maxHp/Math.max(1,_hp0)))); // 偵測戰力同步重算：轉生/進化樹/套裝/詞綴/小屋加成全計入（舊版只算fx.dmg+set，轉生後偵測低估）
@@ -5411,11 +5412,12 @@
           return row(`${t.ico} <b>${t.name}</b><br><span style="color:var(--dim)">${t.desc}</span>`,(tiers||'<span style="color:var(--dim)">未持有</span>')+(fuses?' '+fuses:''));}).join('')
         +row(`🐸 <b>旅行青蛙</b><br><span style="color:var(--dim)">${frogStatusText()}・去諸天萬界搜當地特產帶回背包，材料可合成裝備寶石</span>`,`<button type="button" class="btn-dark" id="petFrog" style="border-color:#69db7c;color:#b2f2bb;font-weight:900;">🐸 青蛙小屋</button>`);
     } else if(kind==='imprint'){ title='🔯 靈魂刻印'; const d=imprintLoad();
-      html=row(`🔯 <b>刻印結晶 ×${d.crystals}</b>・總階 ${imprintTotal()}/30・發光 ${IMPRINT_GLOW_NAMES[imprintGlowStage()]}<br><span style="color:var(--dim)">分解裝備取得結晶：<b>黃裝1／紫裝3／橘裝10</b>（白綠藍0、金30；方塊/商店產物不給防循環刷）；靈魂彈／鬥志／守護三線各十階，<b>每階點3次、每點耗1結晶</b>，<b>四個人物共用同一份增幅</b>，換人物不重置；增幅計入偵測戰力。發光階段：一階微光→二階光環→三階法陣→四階符文→五階滿階神光。</span>`,'')
+      html=row(`🔯 <b>刻印結晶 ×${d.crystals}</b>・總階 ${imprintTotal()}/30・發光 ${IMPRINT_GLOW_NAMES[imprintGlowStage()]}<br><span style="color:var(--dim)">分解裝備取得結晶：<b>黃裝1／紫裝3／橘裝10</b>（白綠藍0、金30；方塊/商店產物不給防循環刷）；靈魂彈／鬥志／守護三線各十階，<b>每階點3次、消耗逐階增加</b>（升1階每點1結晶、升2階每點2…升10階每點10，單線滿階165結晶），<b>四個人物共用同一份增幅</b>，換人物不重置；增幅計入偵測戰力。發光階段：一階微光→二階光環→三階法陣→四階符文→五階滿階神光。</span>`,'')
         +Object.entries(IMPRINT_LINES).map(([k,t])=>{const prog=d.prog[k]||0,lv=Math.floor(prog/IMPRINT_CLICKS),inTier=prog%IMPRINT_CLICKS,full=prog>=IMPRINT_MAX*IMPRINT_CLICKS;
           const pips='◆'.repeat(lv)+(full?'':'◐'.repeat(inTier>0?1:0))+'◇'.repeat(Math.max(0,IMPRINT_MAX-lv-(inTier>0?1:0)));
+          const cost=imprintCost(k);
           return row(`<span style="color:${t.col}">${t.ico} <b>${t.name}</b> ${lv}階${full?'（滿）':`・進度${inTier}/3`}</span><br><span style="color:${t.col};letter-spacing:2px">${pips}</span><br><span style="color:var(--dim)">${t.desc}（目前累計×${(prog/IMPRINT_CLICKS).toFixed(1)}階）</span>`,
-            `<button type="button" class="btn-dark" data-imprint="${k}" ${full||d.crystals<1?'disabled style="opacity:.45"':''} style="border-color:${t.col}">${full?'滿十階':`刻印 ${inTier+1}/3・1結晶`}</button>`);}).join('');
+            `<button type="button" class="btn-dark" data-imprint="${k}" ${full||d.crystals<cost?'disabled style="opacity:.45"':''} style="border-color:${t.col}">${full?'滿十階':`刻印 ${inTier+1}/3・${cost}結晶`}</button>`);}).join('');
     } else if(kind==='wing'){ title='🪽 翅膀'; wingEnsure();
       const lv=s.wing||0,cur=WING_TYPES[s.wingType],upCost=40+lv*20;
       html=row(`${cur.ico} <b>${cur.name} ${lv} 階</b><br><span style="color:var(--dim)">${cur.desc}（滿階${WING_MAX}・外觀隨階變大・藍鑽升階不課金）</span>`,
@@ -6578,7 +6580,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.01-imprint-2';
+  const GAME_VERSION='2027.01.01-imprint-3';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6721,19 +6723,19 @@
       const dismantleGain=rar=>{ profile.bag.unshift({kind:'equip',slot:'weapon',rarity:rar,tier:5,name:'測試'+rar,enhance:0,socketed:[]}); const before=d.crystals; smithDismantle(0); return d.crystals-before; };
       const yGain=dismantleGain('yellow'), pGain=dismantleGain('purple'), oGain=dismantleGain('orange');
       const dmg0=getStats().rawDmg,hp0=getStats().maxHp,pow0=getStats().power;
-      d.crystals=200; let clicks=0; for(let i=0;i<30;i++)if(imprintUpgrade('war'))clicks++;
+      d.crystals=999; const costSeq=[imprintCost('war')]; let clicks=0; for(let i=0;i<30;i++){if(imprintUpgrade('war'))clicks++; if(i===2||i===5||i===29)costSeq.push(imprintCost('war'));} const hitFull=getStats().hit;
       const warLv=d.lines.war, warProg=d.prog.war, cryAfterWar=d.crystals, dmg1=getStats().rawDmg, pow1=getStats().power;
       const overMax=imprintUpgrade('war');
       imprintUpgrade('guard'); imprintUpgrade('guard'); const guardProg2=d.prog.guard, guardLv2=d.lines.guard;
       imprintUpgrade('guard'); const guardLv3=d.lines.guard;
       for(let i=0;i<30;i++)imprintUpgrade('soul'); for(let i=0;i<27;i++)imprintUpgrade('guard');
-      const hp1=getStats().maxHp,total=imprintTotal(),clickTotal=imprintClicks(),stage=imprintGlowStage(),soulLv=imprintSoulLv();
+      const _stFull=getStats(); const hp1=_stFull.maxHp,total=imprintTotal(),clickTotal=imprintClicks(),stage=imprintGlowStage(),soulLv=imprintSoulLv();
       const stored=JSON.parse(localStorage.getItem(IMPRINT_KEY)||'{}');
       window.__imprint=null; const reloaded=imprintLoad();
       openIconPanel('imprint'); const btns=document.querySelectorAll('[data-imprint]').length;
       const panelTxt=document.getElementById('iconBody').textContent;
       const title=document.getElementById('iconTitle').textContent;
-      document.body.dataset.imprintTest=`mig=${migTxt} gains=${gains} crafted=${craftedGain} dismantle=y${yGain}/p${pGain}/o${oGain} bagBack=${profile.bag.length===bag0} clicks30=${clicks} war=${warLv}階/${warProg}點 cryAfterWar=${cryAfterWar} overMax=${overMax} guard2點=${guardLv2}階${guardProg2}點 guard3點=${guardLv3}階 dmg=${dmg0}->${dmg1} hp=${hp0}->${hp1} pow=${pow0}->${pow1} total=${total}/30 clicks=${clickTotal}/90 stage=${stage} soulLv=${soulLv} storedProg=${stored.prog&&stored.prog.war} reloadClicks=${Object.values(reloaded.prog).reduce((a,b)=>a+b,0)} btns=${btns} title=${title} names=${Object.values(IMPRINT_LINES).map(t=>t.name).join('/')} panelHas=${/黃裝1／紫裝3／橘裝10/.test(panelTxt)&&/每階點3次/.test(panelTxt)&&/滿階神光/.test(panelTxt)}`;
+      document.body.dataset.imprintTest=`mig=${migTxt} gains=${gains} crafted=${craftedGain} dismantle=y${yGain}/p${pGain}/o${oGain} bagBack=${profile.bag.length===bag0} clicks30=${clicks} war=${warLv}階/${warProg}點 cryAfterWar=${cryAfterWar} overMax=${overMax} guard2點=${guardLv2}階${guardProg2}點 guard3點=${guardLv3}階 dmg=${dmg0}->${dmg1} hp=${hp0}->${hp1} pow=${pow0}->${pow1} total=${total}/30 clicks=${clickTotal}/90 stage=${stage} soulLv=${soulLv} storedProg=${stored.prog&&stored.prog.war} reloadClicks=${Object.values(reloaded.prog).reduce((a,b)=>a+b,0)} btns=${btns} title=${title} names=${Object.values(IMPRINT_LINES).map(t=>t.name).join('/')} costSeq=${costSeq.join('/')} hit=${hitFull} physDef=${_stFull.physDef.toFixed(3)} magicDef=${_stFull.magicDef.toFixed(3)} potionFx=${_stFull.potion} cryLeft=${d.crystals} panelHas=${/黃裝1／紫裝3／橘裝10/.test(panelTxt)&&/每階點3次/.test(panelTxt)&&/消耗逐階增加/.test(panelTxt)&&/攻擊\+1%/.test(panelTxt)&&/生命\+1%/.test(panelTxt)&&/藥水效果\+2%/.test(panelTxt)&&/滿階神光/.test(panelTxt)}`;
       document.getElementById('iconModal').classList.add('hidden');
       console.log(document.body.dataset.imprintTest); }
     if(new URLSearchParams(location.search).get('autotest')==='samesub'){ const out=[];
