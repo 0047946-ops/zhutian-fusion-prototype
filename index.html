@@ -2752,10 +2752,10 @@
     return b;
   }
 
-  function dmgEnemy(e, amt, crit) {
+  function dmgEnemy(e, amt, crit, opts) {
     if (!e || e.hp<=0) return;
     const adaptRed = e.adaptEl===CLASSES[profile.classId].element ? 1-(e.adaptLv||0)*0.04 : 1;
-    const _pType=(profile.classId==='mage'||profile.classId==='priest')?'magic':'phys';
+    const _pType=(opts&&opts.type)?opts.type:((profile.classId==='mage'||profile.classId==='priest')?'magic':'phys'); // 靈魂彈強制物理，不吃職業魔法類型
     const typedRed = (1-(_pType==='magic'?(e.magicDef||0):(e.physDef||0))) * (1-(_pType==='magic'?(e.magicRed||0):(e.physRed||0))); // 物理/魔法防禦＋物理/魔法減傷兩層
     const elemFactor = CLASSES[profile.classId].element===e.element ? (1-(e.elemResist||0))*(1-(e.elemRed||0)) : (1-(e.elemResist||0)*0.35)*(1-(e.elemRed||0)*0.35); // 屬性防禦＋屬性減傷兩層
     const buffRed = (e.buffs&&e.buffs.def>0)?0.82:1; const shieldRed=(e.buffs&&e.buffs.shield>0)?0.75:1;
@@ -3239,8 +3239,11 @@
     }
 
     for (let i=arrows.length-1; i>=0; i--) {
-      const a = arrows[i]; a.x+=a.vx*dt; a.y+=a.vy*dt; a.life-=dt;
-      for (const e of enemies) { const _rr=e.r+18; if (!a.hit.has(e) && dist2(a.x,a.y,e.x,e.y-32)<_rr*_rr) { a.hit.add(e); a.p--; dmgEnemy(e, a.dmg, a.crit); if(a.poison&&e.hp>0){ const _pr=hasAdapt(e,'purifyResist')?0.5:1; e.poisonT=3*_pr; e.poisonDps=Math.max(e.poisonDps||0,a.dmg*0.18*_pr); } if (a.p<=0) a.life=0; } }
+      const a = arrows[i];
+      if(a.soul&&a.target&&a.target.hp>0){ const _ta=Math.atan2((a.target.y-32)-a.y,a.target.x-a.x),_sp=860;
+        a.vx+=(Math.cos(_ta)*_sp-a.vx)*Math.min(1,dt*7); a.vy+=(Math.sin(_ta)*_sp-a.vy)*Math.min(1,dt*7); a.a=Math.atan2(a.vy,a.vx); } // 靈魂彈追蹤轉向
+      a.x+=a.vx*dt; a.y+=a.vy*dt; a.life-=dt;
+      for (const e of enemies) { const _rr=e.r+18; if (!a.hit.has(e) && dist2(a.x,a.y,e.x,e.y-32)<_rr*_rr) { a.hit.add(e); a.p--; dmgEnemy(e, a.dmg, a.crit, a.soul?{type:'phys'}:null); if(a.soul)soulBlessHit(a.subF); if(a.poison&&e.hp>0){ const _pr=hasAdapt(e,'purifyResist')?0.5:1; e.poisonT=3*_pr; e.poisonDps=Math.max(e.poisonDps||0,a.dmg*0.18*_pr); } if (a.p<=0) a.life=0; } }
       if (a.life<=0) arrows.splice(i,1);
     }
     for (let i=loots.length-1; i>=0; i--) {
@@ -3865,8 +3868,8 @@
     let subBox = document.getElementById('subClassBox');
     if (!subBox) { subBox = document.createElement('div'); subBox.id='subClassBox'; subBox.style.cssText='margin-top:10px;border-top:1px solid #3f3428;padding-top:8px;'; (document.getElementById('gemInvBox')||gb).after(subBox); }
     ensureProfile();
-    if (profile.level < 35) subBox.innerHTML = `<b>主副職業</b><div style="font-size:11px;color:var(--dim)">Lv.35 開放副職業（目前 Lv.${profile.level}），16 組合：異職=副職8招75%威力；同職=專精深化（主技能+15%・冷卻-10%・被動半效，不複製技能列）。</div>`;
-    else subBox.innerHTML = `<b>主副職業：${CLASSES[profile.classId].name}${profile.subClass?' / '+CLASSES[profile.subClass].name+'（'+SUB_COMBOS[profile.classId][profile.subClass]+'）':''}</b><div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">` + Object.keys(CLASSES).map(c=>`<button type="button" class="btn-dark" data-sub="${c}" style="${profile.subClass===c?'border-color:#ffd43b;color:#ffe394;font-weight:900;':''}">${c===profile.classId?'⭐同職專精・副':'副'}${CLASSES[c].name}・${SUB_COMBOS[profile.classId][c]}</button>`).join('') + `</div><div style="font-size:10.5px;color:var(--dim);margin-top:4px">⭐主副同職業（主副騎士/弓手/法師/祭司）走專精：主技能威力+15%、冷卻-10%、副職被動半效、普攻每5次專精共鳴約40%；不另開重複技能列，冷卻共用不繞過。異職副職8招75%威力、冷卻+15%不變。</div>`;
+    if (profile.level < 35) subBox.innerHTML = `<b>主副職業</b><div style="font-size:11px;color:var(--dim)">Lv.35 開放副職業（目前 Lv.${profile.level}），16 組合：異職=副職9招75%威力；同職=專精深化（主技能+15%・冷卻-10%・被動半效，不複製技能列）。</div>`;
+    else subBox.innerHTML = `<b>主副職業：${CLASSES[profile.classId].name}${profile.subClass?' / '+CLASSES[profile.subClass].name+'（'+SUB_COMBOS[profile.classId][profile.subClass]+'）':''}</b><div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">` + Object.keys(CLASSES).map(c=>`<button type="button" class="btn-dark" data-sub="${c}" style="${profile.subClass===c?'border-color:#ffd43b;color:#ffe394;font-weight:900;':''}">${c===profile.classId?'⭐同職專精・副':'副'}${CLASSES[c].name}・${SUB_COMBOS[profile.classId][c]}</button>`).join('') + `</div><div style="font-size:10.5px;color:var(--dim);margin-top:4px">⭐主副同職業（主副騎士/弓手/法師/祭司）走專精：主技能威力+15%、冷卻-10%、副職被動半效、普攻每5次專精共鳴約40%；不另開重複技能列，冷卻共用不繞過。異職副職9招75%威力、冷卻+15%不變。</div>`;
     subBox.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{ profile.subClass=b.dataset.sub; saveNow(); renderGem(); updateHud(); toast('副職業：'+CLASSES[profile.subClass].name+'（'+SUB_COMBOS[profile.classId][profile.subClass]+'）'); });
     normalizeTalents();
     document.getElementById('uiTalentPts').textContent = `可用點數: ${profile.talentPts}`;
@@ -4243,7 +4246,7 @@
     else if(p.type==='chest'){const g=120+profile.stageLv*8;profile.gold+=g;toast(`🎁 ${who}寶箱 +${g}金幣`,'#ffd042');}
     else if(p.type==='barrel'){player.hpPot=Math.min(potionCap(getStats()),player.hpPot+1);toast(`🛢️ ${who}酒桶：紅水+1（${player.hpPot}/${potionCap(getStats())}）`,'#ff8787');}
     updateHud(); saveNow(); return true; }
-  setInterval(()=>{ if(state!=='playing'||isPanelOpen()||!player.x)return; player.buffT=Math.max(0,(player.buffT||0)-0.25);
+  setInterval(()=>{ if(state!=='playing'||isPanelOpen()||!player.x)return; player.buffT=Math.max(0,(player.buffT||0)-0.25); player.soulBlessT=Math.max(0,(player.soulBlessT||0)-0.25); if(player.soulBlessT<=0)player.soulBless=0;
     procProps.forEach(p=>{ if(p.used||getMap(profile.map).isSafe)return; if(Math.hypot(p.x-player.x,p.y-player.y)<62)triggerProp(p,false); });
     if(profile.inTower && enemies.length===0){ profile.towerWave++; if(profile.towerWave>10){profile.towerWave=1;profile.towerStage++; toast(`練功塔進 ${profile.towerStage}-1`,'#ffe25c');}
       const n=4+profile.towerWave; for(let i=0;i<n;i++){const a=i/n*Math.PI*2; spawnEnemy(i===n-1&&profile.towerWave===10?'zoneBoss':i%5===4?'elite':'minion',player.x+Math.cos(a)*420,player.y+Math.sin(a)*320);}
@@ -4574,7 +4577,10 @@
     if(idx>0&&!s.evoTree.nodes[t.nodes[idx-1].id]){toast('需先解鎖前一階節點','#ff8787');return false;}
     const cost=(idx+1)*30; if(s.evoTree[trunk]<cost){toast(`${t.name}點數不足（需${cost}，靠${t.how}）`,'#ff8787');return false;}
     s.evoTree[trunk]-=cost; s.evoTree.nodes[n.id]=1; toast(`🌳 進化樹【${n.name}】${n.desc}`,'#69db7c'); saveNow(); return true; }
-  // ---- 3. 每職業6基本技能（兩打法各3）+核心被動 ----
+  // ---- 3. 每職業9基本技能（兩打法各3+擴充2+靈魂彈・魔靈祝福）+核心被動 ----
+  // 🔮 靈魂彈物理魔靈祝福版規格（2027-01-01）：全職業第9招，選6上快捷；傷害強制物理（吃物防/物減，不吃魔防），
+  // 基礎值換算物理倍率（法師/祭司不拿魔法倍率灌物理彈）；追蹤彈命中疊魔靈祝福（最高5層、6秒刷新）：每層增傷+3%，
+  // 命中護盾+4%上限、回魔8；副職版75%威力、祝福層數與護盾同規格。祝福增傷計入getStats，遇強同步跟著算。
   const BASIC_SKILLS={
     knight:{passive:'核心被動・壁壘：格擋/受擊累積壁壘，釋放增傷',skills:[
       {id:'k1',ico:'🗡️',name:'裂地斬',cd:4,mult:1.8,aoe:150,desc:'前方範圍180%物理'},
@@ -4584,7 +4590,8 @@
       {id:'k5',ico:'⚔️',name:'破甲重擊',cd:8,mult:2.6,aoe:90,desc:'單體260%破防'},
       {id:'k6',ico:'🏰',name:'壁壘怒吼',cd:14,mult:0,aoe:0,buff:1,desc:'護盾+30%・增傷20% 8秒'},
       {id:'k7',ico:'🌋',name:'崩山擊',cd:9,mult:2.4,aoe:200,desc:'大範圍240%震地'},
-      {id:'k8',ico:'🩸',name:'嗜血斬',cd:6,mult:1.9,aoe:120,heal:.03,desc:'190%+回血3%'}]},
+      {id:'k8',ico:'🩸',name:'嗜血斬',cd:6,mult:1.9,aoe:120,heal:.03,desc:'190%+回血3%'},
+      {id:'k9',ico:'🔮',name:'靈魂彈・魔靈祝福',cd:7,mult:2.1,aoe:0,soulBullet:1,desc:'物理追蹤彈210%（吃物理防禦/減傷）・命中疊魔靈祝福：每層增傷3%・護盾+4%・回魔，最高5層6秒'}]},
     archer:{passive:'核心被動・獵手節奏：移動射擊累積攻速暴擊',skills:[
       {id:'a1',ico:'🏹',name:'分裂箭',cd:4,mult:.9,aoe:0,split:4,desc:'4支箭各90%'},
       {id:'a2',ico:'☠️',name:'毒箭雨',cd:8,mult:1.1,aoe:220,poison:1,desc:'範圍110%+中毒'},
@@ -4593,7 +4600,8 @@
       {id:'a5',ico:'🌀',name:'翻滾蓄力',cd:6,mult:1.4,aoe:0,dash:1,desc:'後翻+蓄力箭140%'},
       {id:'a6',ico:'🌪️',name:'箭雨風暴',cd:14,mult:1.5,aoe:300,desc:'大範圍150%'},
       {id:'a7',ico:'🦅',name:'鷹眼狙擊',cd:8,mult:3.2,aoe:0,desc:'單體狙擊320%'},
-      {id:'a8',ico:'🧊',name:'寒冰箭',cd:6,mult:1.6,aoe:170,slow:1,desc:'範圍160%+緩速'}]},
+      {id:'a8',ico:'🧊',name:'寒冰箭',cd:6,mult:1.6,aoe:170,slow:1,desc:'範圍160%+緩速'},
+      {id:'a9',ico:'🔮',name:'靈魂彈・魔靈祝福',cd:7,mult:2.1,aoe:0,soulBullet:1,desc:'物理追蹤彈210%（吃物理防禦/減傷）・命中疊魔靈祝福：每層增傷3%・護盾+4%・回魔，最高5層6秒'}]},
     mage:{passive:'核心被動・元素記憶：同元素連放增傷，怪物演化抗性',skills:[
       {id:'m1',ico:'⚡',name:'連鎖閃電',cd:4,mult:1.3,aoe:0,chain:4,desc:'連鎖4目標130%'},
       {id:'m2',ico:'🔥',name:'火牆',cd:8,mult:1.4,aoe:200,desc:'火牆範圍140%燃燒'},
@@ -4602,7 +4610,8 @@
       {id:'m5',ico:'🌀',name:'奧術衝擊',cd:3,mult:1.5,aoe:120,desc:'近身衝擊150%擊退'},
       {id:'m6',ico:'🌩️',name:'雷暴領域',cd:14,mult:1.8,aoe:320,desc:'領域180%'},
       {id:'m7',ico:'🌌',name:'虛空裂隙',cd:11,mult:2.6,aoe:240,desc:'裂隙範圍260%'},
-      {id:'m8',ico:'💧',name:'生命虹吸',cd:7,mult:1.7,aoe:150,heal:.03,desc:'虹吸170%+回血3%'}]},
+      {id:'m8',ico:'💧',name:'生命虹吸',cd:7,mult:1.7,aoe:150,heal:.03,desc:'虹吸170%+回血3%'},
+      {id:'m9',ico:'🔮',name:'靈魂彈・魔靈祝福',cd:7,mult:2.1,aoe:0,soulBullet:1,desc:'物理追蹤彈210%（吃物理防禦/減傷）・命中疊魔靈祝福：每層增傷3%・護盾+4%・回魔，最高5層6秒'}]},
     priest:{passive:'核心被動・生命回響：傷害累積轉治療，溢出變護盾',skills:[
       {id:'p1',ico:'✨',name:'神聖新星',cd:5,mult:1.4,aoe:190,heal:.02,desc:'範圍140%+回血2%'},
       {id:'p2',ico:'💚',name:'治療波',cd:12,mult:0,aoe:0,heal:.10,desc:'回復10%生命'},
@@ -4611,7 +4620,8 @@
       {id:'p5',ico:'🔨',name:'懲戒重錘',cd:4,mult:2.2,aoe:110,desc:'近戰220%聖痕'},
       {id:'p6',ico:'👼',name:'聖泉結界',cd:16,mult:0,aoe:0,heal:.07,buff:1,desc:'回血7%+護盾結界'},
       {id:'p7',ico:'☀️',name:'日曜審判',cd:10,mult:2.9,aoe:230,desc:'日曜範圍290%聖光'},
-      {id:'p8',ico:'🕯️',name:'守護之燭',cd:12,mult:.9,aoe:200,heal:.05,cleanse:1,desc:'範圍90%+回血5%+淨化'}]}};
+      {id:'p8',ico:'🕯️',name:'守護之燭',cd:12,mult:.9,aoe:200,heal:.05,cleanse:1,desc:'範圍90%+回血5%+淨化'},
+      {id:'p9',ico:'🔮',name:'靈魂彈・魔靈祝福',cd:7,mult:2.1,aoe:0,soulBullet:1,desc:'物理追蹤彈210%（吃物理防禦/減傷）・命中疊魔靈祝福：每層增傷3%・護盾+4%・回魔，最高5層6秒'}]}};
   function skillEnabled(sk){ const s=sysEnsure(); return s.skillOn[sk.id]!==false; }
   // 冷卻自癒：skillCd 存 performance.now() 絕對時間，存檔跨重載後 now 歸零，舊時間戳變數百秒假冷卻（實測582秒）。
   // 合法剩餘冷卻不可能超過技能本身 cd，超過即視為過期清除，舊存檔自動恢復。
@@ -4621,7 +4631,7 @@
   function skillOrderList(){ const s=sysEnsure(),cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight;
     const ids=cls.skills.map(sk=>sk.id);
     let ord=Array.isArray(s.skillOrder)?[...new Set(s.skillOrder.filter(id=>ids.includes(id)))]:[];
-    ids.forEach(id=>{ if(ord.length<6&&!ord.includes(id))ord.push(id); }); // 8技能選6上快捷，其餘在書本池待換
+    ids.forEach(id=>{ if(ord.length<6&&!ord.includes(id))ord.push(id); }); // 9技能選6上快捷，其餘在書本池待換
     s.skillOrder=ord.slice(0,6);
     return s.skillOrder.map(id=>cls.skills.find(sk=>sk.id===id)); }
   function setSkillSlot(slot,skillId){ const s=sysEnsure(); skillOrderList();
@@ -4632,6 +4642,16 @@
   function castBasicSlot(slot,source){ const sk=skillOrderList()[slot]; if(!sk)return false;
     const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight;
     return castBasic(cls.skills.indexOf(sk),source); }
+  function fireSoulBullet(st,mult,subF){ const t=nearest(player.x,player.y,720);
+    const physBase=st.dmgType==='phys'?st.rawDmg:Math.round(st.rawDmg*(st.physMult||1)/Math.max(.01,st.magicMult||1)); // 物理版：換算物理倍率
+    const a=t?Math.atan2((t.y-32)-(player.y-40),t.x-player.x):(player.angle||0);
+    arrows.push({x:player.x,y:player.y-40,vx:Math.cos(a)*860,vy:Math.sin(a)*860,a,dmg:Math.round(physBase*mult),crit:Math.random()<st.critC,p:1,hit:new Set(),life:1.4,col:'#c77dff',soul:1,target:t||null,subF:subF||1});
+    novas.push({x:player.x,y:player.y-30,r:14,maxR:86,life:.3,max:.3,col:'#c77dff'}); return true; }
+  function soulBlessHit(subF){ const st=getStats();
+    player.soulBless=Math.min(5,(player.soulBless||0)+1); player.soulBlessT=6;
+    player.sh=Math.min(st.maxShield*1.3,(player.sh||0)+Math.round(st.maxShield*.04));
+    player.mp=Math.min(st.maxMp,(player.mp||0)+8);
+    addText({x:player.x,y:player.y-96,vy:-40,txt:`🔮魔靈祝福×${player.soulBless}`,col:'#e0aaff',sz:14,life:.9,max:.9}); }
   function castBasic(idx,source){ const s=sysEnsure(),cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight,sk=cls.skills[idx]; if(!sk||state!=='playing')return false;
     if(!skillEnabled(sk)){ if(source!=='auto')toast(`☐ ${sk.name} 未勾選，不能釋放（點下面📖書本打勾）`,'#ff8787'); return false; }
     const now=performance.now()/1000; if(skillCdLeft(sk)>0)return false;
@@ -4642,7 +4662,8 @@
     if(sk.heal){ const amt=Math.round(st.maxHp*sk.heal*(st.skillMult||1)); player.hp=Math.min(st.maxHp,player.hp+amt); addText({x:player.x,y:player.y-80,vy:-44,txt:`💚+${amt}`,col:'#69db7c',sz:15,life:.9,max:.9}); evoGain('spi',2); }
     if(sk.cleanse&&player.debuffs)Object.keys(player.debuffs).forEach(k=>player.debuffs[k]=0);
     if(sk.buff){ player.buffT=Math.max(player.buffT||0,8); player.sh=Math.min(st.maxShield*1.3,(player.sh||0)+st.maxShield*.3); }
-    if(sk.mult>0){ const targets=sk.aoe?enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<sk.aoe+link.area)
+    if(sk.soulBullet){ fireSoulBullet(st,mult,1); }
+    else if(sk.mult>0){ const targets=sk.aoe?enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<sk.aoe+link.area)
       :[nearest(player.x,player.y,600)].filter(Boolean);
       const reps=sk.split||1; for(let r=0;r<reps;r++)targets.slice(0,sk.chain||99).forEach(e=>{ dmgEnemy(e,Math.round(st.rawDmg*mult*(sk.split?.62:1)),Math.random()<st.critC);
         if(sk.poison){const _pr=hasAdapt(e,'purifyResist')?0.5:1;e.poisonT=3*_pr;e.poisonDps=st.rawDmg*.25*_pr;} if(sk.slow)e.slowT=2.5*(hasAdapt(e,'purifyResist')?0.5:1); });
@@ -4696,7 +4717,7 @@
   getStats=function(){ const st=_getStatsOrig(); const _raw0=st.rawDmg,_hp0=st.maxHp,_pow0=st.power; const s=sysEnsure(),fx=evoFx(),set=setResonance(),link=gemLinkFx(),wfx=wingFx(); Object.entries(wfx).forEach(([k,v])=>fx[k]=(fx[k]||0)+v); Object.entries(dollFx()).forEach(([k,v])=>fx[k]=(fx[k]||0)+v); // 魔偶絕活疊加
     const affPow=Object.values(profile.equipped||{}).reduce((a,it)=>a+(it?.affixPow||0),0);
     const house=s.house,houseDmg=Math.min(.05,(house.forge||0)*.01),houseHp=Math.min(.05,(house.bed||0)*.01);
-    st.rawDmg=Math.round(st.rawDmg*(1+(fx.dmg||0)+set.dmg+affPow*.01+houseDmg+(s.rebirth||0)*.05));
+    st.rawDmg=Math.round(st.rawDmg*(1+(fx.dmg||0)+set.dmg+affPow*.01+houseDmg+(s.rebirth||0)*.05+((player.soulBlessT||0)>0?Math.min(5,player.soulBless||0)*.03:0))); // 魔靈祝福每層增傷3%
     st.maxHp=Math.round(st.maxHp*(1+(fx.hp||0)+set.hp+houseHp+(s.rebirth||0)*.05));
     st.maxShield=Math.round(st.maxShield*(1+(fx.shield||0)));
     st.spd=Math.round(st.spd*(1+(fx.spd||0))); st.leech=(st.leech||0)+(fx.leech||0); st.regen=(st.regen||0)+(fx.regen||0); st.goldFind=Math.min(80,(st.goldFind||0)+(fx.gold||0));
@@ -4709,14 +4730,14 @@
     st.power=Math.round(_pow0*(0.68*(st.rawDmg/Math.max(1,_raw0))+0.32*(st.maxHp/Math.max(1,_hp0)))); // 偵測戰力同步重算：轉生/進化樹/套裝/詞綴/小屋加成全計入（舊版只算fx.dmg+set，轉生後偵測低估）
     return st; };
   const _dmgEnemyOrig=dmgEnemy;
-  dmgEnemy=function(e,amt,crit){ if(e&&e.hp>0){ const fx=evoFx(); let m=1;
+  dmgEnemy=function(e,amt,crit,opts){ if(e&&e.hp>0){ const fx=evoFx(); let m=1;
       if(BOSS_RANKS.includes(e.rank))m+=fx.elite||0;
       const eq=Object.values(profile.equipped||{});
       if(eq.some(it=>it?.ruleFx&&it.ruleFx.startsWith('處決'))&&e.hp<e.maxHp*.3)m+=.3;
       if(eq.some(it=>it?.ruleFx&&it.ruleFx.startsWith('狂怒')))m+=Math.max(0,.3-(player.hp/Math.max(1,getStats().maxHp))*.3);
       if(eq.some(it=>it?.skillMod&&it.skillMod.includes('連鎖'))&&Math.random()<.25){const t=nearest(e.x,e.y,300); if(t&&t!==e)setTimeout(()=>_dmgEnemyOrig(t,Math.round(amt*.5),false),60);}
       amt=Math.round(amt*m); }
-    _dmgEnemyOrig(e,amt,crit); };
+    _dmgEnemyOrig(e,amt,crit,opts); };
   const _onKillOrig=onKill;
   onKill=function(e){ const s=sysEnsure(); evoGain('eco',BOSS_RANKS.includes(e.rank)?6:1); evoGain('beh',.6);
     if(BOSS_RANKS.includes(e.rank))evoGain('spi',5);
@@ -4787,7 +4808,7 @@
       📣 群體增幅：${MONSYS.groupAmp?MONSYS.groupAmp.name+' 剩'+Math.ceil(MONSYS.groupAmp.t)+'秒':'無（精英/小王/大王施放，同一時間一種）'}<br>
       <span style="color:var(--dim);font-size:11px">全怪物：A案降攻/降三防/降屬性/破盾/半血回血・傷害+1級(王除外)・反擊爆擊・分裂/衝鋒/遠程行為・精神淨化</span></div>`;
     return `<h3>🌳 進化樹三主幹（各8階）</h3>${tree}<h3>💎 寶石 1主動+4輔助真連結</h3>${linkHtml}
-      <h3>⚔️ 八基本技能設定（選6招上快捷）（勾選才能釋放・📖書本拖曳快捷順序・按鍵1-6或點技能列）</h3>${skills}<div style="margin:4px 0"><button type="button" class="btn-dark" id="sysBook">📖 開技能快捷鍵（拖曳排序）</button></div><h3>👕 七色套裝/詞綴</h3>${setHtml}
+      <h3>⚔️ 九基本技能設定（選6招上快捷）（勾選才能釋放・📖書本拖曳快捷順序・按鍵1-6或點技能列）</h3>${skills}<div style="margin:4px 0"><button type="button" class="btn-dark" id="sysBook">📖 開技能快捷鍵（拖曳排序）</button></div><h3>👕 七色套裝/詞綴</h3>${setHtml}
       <h3>🗼 練功塔五模式×三密度</h3>${tower}<h3>🌐 世界線六線</h3>${wl}<div id="sysExtra"></div>`; }
   function openSysPanel(){ sysEnsure(); let m=document.getElementById('sysModal');
     if(!m){ m=document.createElement('div'); m.id='sysModal'; m.className='modal-bg hidden';
@@ -4844,7 +4865,7 @@
       <div class="bc-desc">CD ${sk.cd}秒・${sk.desc}・用${s.skillLv[sk.id]||0}次<br>${on?'☑ 打勾才能釋放':'☐ 沒打勾手動/自動都不能釋放'}</div></div>`;}).join('');
     document.getElementById('bookBody').innerHTML=
       `<div>${cls.passive}</div>
-       <div style="color:var(--dim);font-size:12px">把技能<b>拖曳</b>到快捷槽 1-6（或點選技能、再點槽位）；下面中六技能列與按鍵 1-6 照這個順序，自動練功也照順序輪替。每職業8招選6招上快捷，換位/換招都不會消失。</div>
+       <div style="color:var(--dim);font-size:12px">把技能<b>拖曳</b>到快捷槽 1-6（或點選技能、再點槽位）；下面中六技能列與按鍵 1-6 照這個順序，自動練功也照順序輪替。每職業9招選6招上快捷，換位/換招都不會消失。</div>
        <div class="book-slots">${slots}</div>
        <div class="book-pool">${pool}</div>
        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
@@ -5862,11 +5883,11 @@
     st.elem=elemGemFx(); st.power=Math.round(st.power*(1+(tf.dmg||0)*.6+(sf.dmg||0)*.5));
     return st; };
   const _dmgEnemyOrigAll=dmgEnemy;
-  dmgEnemy=function(e,amt,crit){ if(e&&e.hp>0&&amt>0){ const el=elemGemFx();
+  dmgEnemy=function(e,amt,crit,opts){ if(e&&e.hp>0&&amt>0){ const el=elemGemFx();
       if(el.pct>0){ const weak=el.element&&e.element&&el.element!==e.element;
         const bonus=Math.round(amt*el.pct*(weak?1.25:0.7)); amt+=bonus;
         if(bonus>0&&Math.random()<.16)addText({x:e.x+26,y:e.y-e.sz*.62,vy:-44,txt:`${el.ico}${el.element}屬+${bonus}`,col:el.col,sz:11,life:.6,max:.6}); } }
-    return _dmgEnemyOrigAll(e,amt,crit); };
+    return _dmgEnemyOrigAll(e,amt,crit,opts); };
   // ---- 特殊怪 + 王專屬模型標記（spawn 後裝飾）----
   const SPECIAL_TYPES=[
     {id:'goblin',ico:'💰',name:'寶藏哥布林',hp:.55,dmg:.5,spd:1.75,col:'#ffd43b'},
@@ -5969,7 +5990,7 @@
     else if(kind==='charge'){ e.chargeT=0.45; e.chargeHit=true; }
     else if(kind==='shield'){ e.monShield=(e.monShield||0)+Math.round(e.maxHp*0.08); }
     else if(kind==='summon'){ for(let k=0;k<2;k++)spawnEnemy('minion',e.x+(k?120:-120),e.y+90,{grace:0.8,aggro:true}); } }
-  // ---- 副職完整技能：35級異職副職8招全可用（75%威力・冷卻+15%・勾選型）；同職專精不開重複技能列，改主技能+15%/冷卻-10% ----
+  // ---- 副職完整技能：35級異職副職9招全可用（75%威力・冷卻+15%・勾選型）；同職專精不開重複技能列，改主技能+15%/冷卻-10% ----
   function castSubBasic(idx,source){ const s=extraEnsure();
     if(profile.level<35||!profile.subClass||profile.subClass===profile.classId||state!=='playing')return false;
     const cls=BASIC_SKILLS[profile.subClass]; if(!cls)return false;
@@ -5984,7 +6005,8 @@
       addText({x:player.x,y:player.y-80,vy:-44,txt:`💚副職+${amt}`,col:'#69db7c',sz:14,life:.9,max:.9}); }
     if(sk.cleanse&&player.debuffs)Object.keys(player.debuffs).forEach(k=>player.debuffs[k]=0);
     if(sk.buff){ player.buffT=Math.max(player.buffT||0,6); player.sh=Math.min(st.maxShield*1.3,(player.sh||0)+st.maxShield*.22); }
-    if(sk.mult>0){ const targets=sk.aoe?enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<sk.aoe)
+    if(sk.soulBullet){ fireSoulBullet(st,mult,0.75); }
+    else if(sk.mult>0){ const targets=sk.aoe?enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<sk.aoe)
       :[nearest(player.x,player.y,600)].filter(Boolean);
       const reps=sk.split||1;
       for(let r=0;r<reps;r++)targets.slice(0,sk.chain||99).forEach(e=>{ dmgEnemy(e,Math.round(st.rawDmg*mult*(sk.split?.62:1)),Math.random()<st.critC);
@@ -6260,9 +6282,9 @@
     const subHtml=sameSubSpec()
       ? `<div>⭐同職專精【主副${CLASSES[profile.classId].name}・${SUB_COMBOS[profile.classId][profile.subClass]}】：主技能威力+15%・冷卻-10%（共用冷卻不重複放）・副職被動半效・普攻每5次專精共鳴約40%。不另開重複技能列，避免同招雙冷卻繞過平衡。</div>`
       : (profile.level>=35&&profile.subClass&&BASIC_SKILLS[profile.subClass])
-      ? `<div>副職【${CLASSES[profile.subClass].name}】完整8招（75%威力・冷卻+15%・HUD副職列點放・自動練功輪替）：<br>`
+      ? `<div>副職【${CLASSES[profile.subClass].name}】完整9招（75%威力・冷卻+15%・HUD副職列點放・自動練功輪替）：<br>`
         +BASIC_SKILLS[profile.subClass].skills.map((sk,i)=>`<label style="display:inline-flex;align-items:center;gap:4px;margin:2px;padding:4px 6px;border:1px solid ${skillEnabled(sk)?'#4dabf7':'#555'};border-radius:7px"><input type="checkbox" data-skill-on="${sk.id}" ${skillEnabled(sk)?'checked':''}>${sk.ico}${sk.name}</label>`).join('')+'</div>'
-      : '<div style="color:var(--dim)">Lv.35 選副職業後，副職完整8招開放（HUD副職列）。</div>';
+      : '<div style="color:var(--dim)">Lv.35 選副職業後，副職完整9招開放（HUD副職列）。</div>';
     const titles=TITLE_DEFS.map(td=>{ const got=s.titles[td.id]||(td.id==='shop'&&profile.shopOwned&&profile.shopOwned.titleShop);
       return `<button type="button" class="btn-dark" data-title="${td.id}" ${got?'':'disabled style="opacity:.45"'} style="margin:2px;${t&&t.id===td.id?'border-color:#ffd43b;color:#ffe25c':''}">${got?td.ico:'🔒'}${td.name}（${td.desc}）</button>`; }).join('');
     const board=[{name:profile.name||'我',points:season.points,me:1},
@@ -6372,7 +6394,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.01-cubemanual-1';
+  const GAME_VERSION='2027.01.01-soulbullet-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6452,6 +6474,21 @@
       document.body.dataset.expandTest=`wingTypes=${Object.keys(WING_TYPES).length} wingMax=${WING_MAX} spdLight=${spdLight} dmgFlame=${dmgFlame}>${dmgLight} mfVoid=${mfVoid} evo=${evoCounts} ecoBuy5=${!!s.evoTree.nodes.eco5} ecoCost=${ecoBefore-s.evoTree.eco} talents=${talentN} skills=${skillN} ord0=${ord0} ord1=${ord1} wingBtns=${wingBtns}`;
       console.log(document.body.dataset.expandTest); }
 
+    if(new URLSearchParams(location.search).get('autotest')==='soulbullet'){
+      const skillN=Object.values(BASIC_SKILLS).map(c=>c.skills.length).join('/');
+      const hasSoul=Object.values(BASIC_SKILLS).every(c=>c.skills.some(sk=>sk.soulBullet));
+      profile.classId='mage'; profile.subClass='knight'; enemies=[]; arrows=[];
+      spawnEnemy('minion',player.x+300,player.y); const tgt=enemies[0];
+      tgt.maxHp=tgt.hp=1000000; tgt.physDef=0; tgt.physRed=0; tgt.magicDef=0.65; tgt.magicRed=0.65; tgt.elemResist=0; tgt.elemRed=0; tgt.monLv=profile.level; tgt.halfHealed=true; tgt.monShield=0; tgt.buffs={}; tgt.buffTimer=0; tgt.adaptLv=0; tgt.adaptEl=null; player.aDebuff=null; player.buffT=0;
+      const st0=getStats(), dmgBefore=st0.rawDmg, shBefore=player.sh||0;
+      const casted=castBasic(8,'test'); const arrow=arrows.find(a=>a.soul);
+      const arrowDmg=arrow?arrow.dmg:0, physBase=Math.round(st0.rawDmg*(st0.physMult||1)/Math.max(.01,st0.magicMult||1));
+      for(let k=0;k<90&&tgt.hp>=1000000;k++)update(1/30);
+      const dealt=1000000-tgt.hp, bless=player.soulBless||0, blessT=player.soulBlessT||0;
+      const dmgBlessed=getStats().rawDmg;
+      const subCasted=castSubBasic(8,'test'); const subArrow=arrows.filter(a=>a.soul).pop();
+      document.body.dataset.soulTest=`skills=${skillN} hasSoul=${hasSoul} casted=${casted} arrowDmg=${arrowDmg} expect~${Math.round(physBase*2.1)} dealt=${dealt} physNotMagic=${dealt>arrowDmg*0.7} bless=${bless} blessT=${blessT.toFixed(1)} dmg ${dmgBefore}->${dmgBlessed} shieldUp=${(player.sh||0)>shBefore} subCasted=${subCasted} subArrowDmg=${subArrow?subArrow.dmg:0}`;
+      console.log(document.body.dataset.soulTest); }
     if(new URLSearchParams(location.search).get('autotest')==='doll'){ const s=dollEnsure();
       profile.blueDiamonds=100; const hid=dollHatch(); const afterHatch=profile.blueDiamonds;
       s.dolls.sword=[3,0,0]; const fuseOk=dollFuse('sword',1,0.01); const swordAfterOk=s.dolls.sword.join('/');
