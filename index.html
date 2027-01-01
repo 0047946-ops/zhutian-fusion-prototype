@@ -1050,7 +1050,7 @@
 
   <!-- Bottom-Right Circular Skill Controls -->
   <div class="br-skills">
-    <button type="button" class="sk-btn pot soulshot on" id="btnSoulShot" title="靈魂彈消耗品開關：物理/魔靈分開・祝福上位；智慧自動只打精英/王（普攻耗1・技能耗3），小怪不消耗">🔮<span class="lbl" id="uiSoulShotLbl">物靈彈開</span><span class="cnt" id="uiSoulShot">100+0祝</span></button>
+    <button type="button" class="sk-btn pot soulshot on" id="btnSoulShot" title="靈魂彈消耗品開關：物理/魔靈分開・祝福上位；智慧自動只打精英/王（普攻/技能一下耗1顆・多段多目標只扣1），小怪不消耗">🔮<span class="lbl" id="uiSoulShotLbl">物靈彈開</span><span class="cnt" id="uiSoulShot">100+0祝</span></button>
     <button type="button" class="sk-btn pot" id="btnHpPot">🧪<span class="cnt" id="uiHpPot">5</span></button>
     <button type="button" class="sk-btn pot mp-pot" id="btnMpPot">💧<span class="cnt" id="uiMpPot">5</span></button>
     <button type="button" class="sk-btn sub" id="btnDash">💨<span class="lbl">閃避</span><div class="cd-ov hidden" id="cdDash"></div></button>
@@ -2905,7 +2905,7 @@
     if (state !== 'playing' || player.atkCd > 0) return;
     const s = getStats(), cid = profile.classId;
     const _ssT = nearest(player.x, player.y, 580);
-    const _ss = soulShotTry(_ssT); // 🔮開關開且目標精英/王才消耗
+    const _ss = soulShotTry(enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<580)); // 🔮普攻一下扣1：多目標（連鎖/範圍/分裂）只扣1，命中範圍內有精英/王才消耗，小怪不消耗
     player.atkCd = Math.max(0.12, 0.34 / s.atkSpd * (1-s.cdr) / (_ss?_ss.cast:1)); // 施速一般+20%/祝福+40%
     player.atkAnim = 0.26; player.atkMax = 0.26; player.swingDir = -(player.swingDir || 1);
     const evo=skillEvoFx('main'), dmgBase=s.rawDmg*(_ss?_ss.dmg:1)*evo.mult*(debuffOn('atkDown')?0.68:1)*(player.aDebuff&&player.aDebuff.t>0?1-player.aDebuff.atk:1); // 怪物降攻+A案降攻生效 player.atkCd*=evo.cdMult; player.mp = Math.max(0, player.mp - Math.round(8 * s.manaMult)); recordElementUse(); gainSkillUse('main'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',.55); if(cid==='priest')gainBehavior('cha',.12);
@@ -2955,7 +2955,7 @@
     if (state !== 'playing' || player.ultCd > 0) return;
     const s = getStats(), cid = profile.classId, cost = Math.round(26 * s.manaMult);
     if (player.mp < cost) { toast('法力不足！', '#ff8787'); return; }
-    const _ss=soulShotTry(enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<720),3); const evo=skillEvoFx('ult'), dmgBase=s.rawDmg*(_ss?_ss.dmg:1)*evo.mult; // 技能耗3顆 player.mp -= cost; gainSkillUse('ult'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',2.4); if(cid==='priest')gainBehavior('cha',.5);
+    const _ss=soulShotTry(enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<720),1); const evo=skillEvoFx('ult'), dmgBase=s.rawDmg*(_ss?_ss.dmg:1)*evo.mult; // 技能一下耗1顆 player.mp -= cost; gainSkillUse('ult'); gainBehavior(cid==='mage'?'int':cid==='priest'?'spi':cid==='archer'?'agi':'str',2.4); if(cid==='priest')gainBehavior('cha',.5);
     if (cid === 'archer') {
       player.ultCd = 2.6;
       const n = 12 + s.split * 2;
@@ -2990,7 +2990,7 @@
   function potionCapLabel(s){ const c=potionCap(s); return c>1000?`${c}（1000+${c-1000}攜帶）`:'1000'; }
   // 🔮 靈魂彈消耗品（2027-01-01 規格修正：不是技能）：物理/魔靈分開、祝福上位，鐵匠製作，武器發光。
   // 一般彈（物理靈魂彈/魔靈彈）：傷害+30%・施速+20%・補血/祝福+20%；祝福彈（祝福物理/祝福魔靈）：傷害+50%・施速+40%・補血/祝福+20%。
-  // 智慧自動：開關開才生效，只打精英/王（小怪不消耗）；精英用一般彈省祝福彈，王優先祝福彈；普攻耗1、技能耗3。
+  // 智慧自動：開關開才生效，只打精英/王（小怪不消耗）；精英用一般彈省祝福彈，王優先祝福彈；普攻/技能一下耗1顆（多段多目標只扣1）。
   // 製作（鐵匠）：1靈魂碎片→20顆一般彈（物理/魔靈自選）；1祝福碎片→10顆祝福彈（物理/魔靈自選）；每種上限1000。
   // 碎片來源：靈魂碎片精英/王掉；祝福碎片只王掉（小王25%/區王50%/大王1/四王2）。
   const SOULSHOT_CAP=1000, SOULSHOT_PER_SHARD=20, SOULSHOT_BLESS_PER_SHARD=10;
@@ -3000,7 +3000,7 @@
   function soulShotCountsTxt(){ const so=soulShotEnsure(),k=soulKindForClass(profile.classId);
     return `${SOULSHOT_CFG[k].short} ${so[k]}+${so[k+'Bless']}祝`; }
   function soulShotToggle(){ const so=soulShotEnsure(); profile.soulShotOn=!profile.soulShotOn; saveNow(); updateHud(true);
-    toast(profile.soulShotOn?`🔮 靈魂彈開（智慧）：只打精英/王自動消耗（普攻1・技能3），精英用一般彈、王優先祝福彈・${soulShotCountsTxt()}，小怪不消耗`:'🔮 靈魂彈關：不消耗',profile.soulShotOn?'#e0aaff':'#adb5bd'); return profile.soulShotOn; }
+    toast(profile.soulShotOn?`🔮 靈魂彈開（智慧）：只打精英/王自動消耗（普攻/技能一下1顆・多段多目標只扣1），精英用一般彈、王優先祝福彈・${soulShotCountsTxt()}，小怪不消耗`:'🔮 靈魂彈關：不消耗',profile.soulShotOn?'#e0aaff':'#adb5bd'); return profile.soulShotOn; }
   function soulShotCraft(kind,blessed,shardsWanted){ const so=soulShotEnsure(); kind=SOULSHOT_CFG[kind]?kind:soulKindForClass(profile.classId); blessed=!!blessed;
     const key=kind+(blessed?'Bless':''), per=blessed?SOULSHOT_BLESS_PER_SHARD:SOULSHOT_PER_SHARD;
     const room=SOULSHOT_CAP-so[key];
@@ -3014,7 +3014,7 @@
     toast(`🔨 鐵匠製作${soulShotLabel(kind,blessed)} +${gain}（消耗${blessed?'祝福碎片':'靈魂碎片'}×${use}・持有 ${so[key]}/${SOULSHOT_CAP}）`,'#e0aaff');
     return gain; }
   function soulShotTargetOk(t){ return !!(t&&t.hp>0&&BOSS_RANKS.includes(t.rank)); } // BOSS_RANKS含精英+小王/區王/大王/四王
-  function soulShotTry(targets,cost,kind){ const so=soulShotEnsure(); cost=Math.max(1,Math.floor(cost||1)); kind=SOULSHOT_CFG[kind]?kind:soulKindForClass(profile.classId);
+  function soulShotTry(targets,cost,kind){ const so=soulShotEnsure(); cost=1; kind=SOULSHOT_CFG[kind]?kind:soulKindForClass(profile.classId); // 🔮一下只扣1顆：普攻/技能/終極/副職都一樣，多段多目標只扣1（忽略傳入cost，防舊呼叫耗3）
     if(!profile.soulShotOn)return false;
     const list=(Array.isArray(targets)?targets:[targets]).filter(soulShotTargetOk);
     if(!list.length)return false; // 智慧自動精英/王：小怪不消耗
@@ -3760,7 +3760,7 @@
     ensureProfile(); const _el=dominantElement(); setText(elById('uiEvoChip'),`演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:''));
     setText(elById('uiHpPot'),`${player.hpPot}/${potionCap(s)}`); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCapLabel(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
     setText(elById('uiMpPot'),`${player.mpPot}/${potionCap(s)}`); const _mpB=elById('btnMpPot'); if(_mpB)_mpB.title=`藍水 ${player.mpPot}/${potionCapLabel(s)}・冷卻 ${(player.mpPotCd||0).toFixed(1)}s・智慧補魔門檻 ${player.mpThreshold||mpCfg().pct}%・${player.mpState||'待命'}`; const _mchip=elById('uiMpHealChip'); if(_mchip){const _mc=mpCfg(); _mchip.textContent=_mc.on?`💧智慧補魔 ${_mc.pct}%→${player.mpThreshold||_mc.pct}%・${player.mpState||'監測中'}`:'💧智慧補魔 關';} const _mb=elById('btnMpHeal'); if(_mb){const _mc2=mpCfg(); const _ml=_mc2.on?`💧 智慧補魔：${_mc2.pct}%→${player.mpThreshold||_mc2.pct}%・${player.mpState||'待命'}`:'💧 智慧補魔：關'; if(_mb.textContent!==_ml)_mb.textContent=_ml;}
-    { const _ssb=elById('btnSoulShot'); if(_ssb){ const _so=soulShotEnsure(),_k=soulKindForClass(profile.classId); setText(elById('uiSoulShot'),`${_so[_k]}+${_so[_k+'Bless']}祝`); setText(elById('uiSoulShotLbl'),SOULSHOT_CFG[_k].short+(profile.soulShotOn?'開':'關')); _ssb.classList.toggle('on',!!profile.soulShotOn); _ssb.classList.toggle('off',!profile.soulShotOn); _ssb.title=`🔮 ${soulShotLabel(_k,false)} ${_so[_k]}・${soulShotLabel(_k,true)} ${_so[_k+'Bless']}（物理/魔靈分開・祝福上位）・靈魂碎片 ${profile.shards}・祝福碎片 ${_so.blessedShards}（鐵匠製作）・智慧${profile.soulShotOn?'開':'關'}：只打精英/王自動消耗，普攻耗1技能耗3，精英用一般彈、王優先祝福彈，小怪不消耗；一般傷害+30%施速+20%補血祝福+20%，祝福傷害+50%施速+40%補血祝福+20%，增幅全計入遇強同步`; } }
+    { const _ssb=elById('btnSoulShot'); if(_ssb){ const _so=soulShotEnsure(),_k=soulKindForClass(profile.classId); setText(elById('uiSoulShot'),`${_so[_k]}+${_so[_k+'Bless']}祝`); setText(elById('uiSoulShotLbl'),SOULSHOT_CFG[_k].short+(profile.soulShotOn?'開':'關')); _ssb.classList.toggle('on',!!profile.soulShotOn); _ssb.classList.toggle('off',!profile.soulShotOn); _ssb.title=`🔮 ${soulShotLabel(_k,false)} ${_so[_k]}・${soulShotLabel(_k,true)} ${_so[_k+'Bless']}（物理/魔靈分開・祝福上位）・靈魂碎片 ${profile.shards}・祝福碎片 ${_so.blessedShards}（鐵匠製作）・智慧${profile.soulShotOn?'開':'關'}：只打精英/王自動消耗，普攻/技能一下耗1顆、多段多目標只扣1，精英用一般彈、王優先祝福彈，小怪不消耗；一般傷害+30%施速+20%補血祝福+20%，祝福傷害+50%施速+40%補血祝福+20%，增幅全計入遇強同步`; } }
     setText(elById('atkIco'),cm.pIco); setText(elById('atkLbl'),cm.pLbl);
     setText(elById('ultIco'),cm.uIco); setText(elById('ultLbl'),cm.uLbl);
     const sw = elById('btnSwapStance');
@@ -3878,7 +3878,7 @@
     const nb = document.getElementById('npcBody'); nb.innerHTML = '';
     if (npcTab==='shop') {
       ensureXpState(); const _pcap=potionCap(getStats()), _pmiss=Math.max(0,_pcap-player.hpPot)+Math.max(0,_pcap-player.mpPot), _pcost=_pmiss*4; const _buyP=shopTierPrice(220); const _so=soulShotEnsure();
-      nb.innerHTML = `<div style="color:#e0aaff;font-weight:900;">🔮 靈魂彈（消耗品・不是技能）物理 ${_so.phys}+${_so.physBless}祝・魔靈 ${_so.magic}+${_so.magicBless}祝・智慧${profile.soulShotOn?'開':'關'}</div><div style="color:var(--dim);font-size:11px;">物理/魔靈分開、祝福上位；智慧自動只打精英/王（普攻耗1・技能耗3），精英用一般彈、王優先祝福彈，小怪不消耗。製作在🔨鐵匠：靈魂碎片 🧩${profile.shards}／祝福碎片 ✨${_so.blessedShards}。</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0;"><button type="button" class="btn-dark" id="nSoulToggle">${profile.soulShotOn?'🔮 靈魂彈智慧：開':'🔮 靈魂彈智慧：關'}</button></div><button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（各上限 ${potionCapLabel(getStats())} 瓶，缺 ${_pmiss} 瓶・${_pcost} 金幣）</button><button type="button" class="btn-dark full" id="nXpPot">✨ 經驗藥水 +30%／30分鐘（500 金幣，持有 ${profile.xpPotions}）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（${_buyP} 金幣・隨章節階級）</button><div style="color:var(--dim);font-size:12px">經驗加成相加封頂 +80%：裝備/寶石/天賦最高 +50%、組隊最高 +15%、經驗藥水 +30%（重喝只刷新時間，不疊百分比）。</div>`;
+      nb.innerHTML = `<div style="color:#e0aaff;font-weight:900;">🔮 靈魂彈（消耗品・不是技能）物理 ${_so.phys}+${_so.physBless}祝・魔靈 ${_so.magic}+${_so.magicBless}祝・智慧${profile.soulShotOn?'開':'關'}</div><div style="color:var(--dim);font-size:11px;">物理/魔靈分開、祝福上位；智慧自動只打精英/王（普攻/技能一下耗1顆・多段多目標只扣1），精英用一般彈、王優先祝福彈，小怪不消耗。製作在🔨鐵匠：靈魂碎片 🧩${profile.shards}／祝福碎片 ✨${_so.blessedShards}。</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0;"><button type="button" class="btn-dark" id="nSoulToggle">${profile.soulShotOn?'🔮 靈魂彈智慧：開':'🔮 靈魂彈智慧：關'}</button></div><button type="button" class="btn-dark full" id="nPot">🧪 補滿紅/藍藥水（各上限 ${potionCapLabel(getStats())} 瓶，缺 ${_pmiss} 瓶・${_pcost} 金幣）</button><button type="button" class="btn-dark full" id="nXpPot">✨ 經驗藥水 +30%／30分鐘（500 金幣，持有 ${profile.xpPotions}）</button><button type="button" class="btn-dark full" id="nBuyW">⚔️ 購買隨機裝備（${_buyP} 金幣・隨章節階級）</button><div style="color:var(--dim);font-size:12px">經驗加成相加封頂 +80%：裝備/寶石/天賦最高 +50%、組隊最高 +15%、經驗藥水 +30%（重喝只刷新時間，不疊百分比）。</div>`;
       nb.querySelector('#nSoulToggle').onclick=()=>{soulShotToggle();renderTri();};
       nb.querySelector('#nPot').onclick = () => { if (_pmiss<=0) return toast('藥水已滿（各 '+_pcap+' 瓶）'); if (profile.gold<_pcost) return toast('金幣不足'); profile.gold-=_pcost; const _cap=potionCap(getStats()); player.hpPot=_cap; player.mpPot=_cap; Snd.loot(); saveNow(); renderTri(); toast('藥水已補滿（紅/藍各 '+_cap+' 瓶）！'); };
       nb.querySelector('#nXpPot').onclick = () => { if (profile.gold<500) return toast('金幣不足'); profile.gold-=500; profile.xpPotions++; Snd.loot(); saveNow(); renderTri(); toast(`✨ 經驗藥水 +1（持有 ${profile.xpPotions}，選單使用）`); }; nb.querySelector('#nBuyW').onclick = () => { const pr=shopTierPrice(220); if (profile.gold<pr||profile.bag.length>=BAG_CAP) return toast('金幣不足或背包已滿'); profile.gold-=pr; const _bi=makeItem(null,1); _bi.crafted='shop'; profile.bag.push(_bi); Snd.loot(); saveNow(); renderTri(); };
@@ -4696,7 +4696,7 @@
     const cost=(idx+1)*30; if(s.evoTree[trunk]<cost){toast(`${t.name}點數不足（需${cost}，靠${t.how}）`,'#ff8787');return false;}
     s.evoTree[trunk]-=cost; s.evoTree.nodes[n.id]=1; toast(`🌳 進化樹【${n.name}】${n.desc}`,'#69db7c'); saveNow(); return true; }
   // ---- 3. 每職業8基本技能（兩打法各3+擴充2）+核心被動 ----
-  // 🔮 靈魂彈是消耗品不是技能（2027-01-01 規格修正）：物理/魔靈分開、祝福上位、技能耗3、鐵匠製作、武器光，規格見 soulShotTry。
+  // 🔮 靈魂彈是消耗品不是技能（2027-01-01 規格修正）：物理/魔靈分開、祝福上位、技能一下耗1顆、鐵匠製作、武器光，規格見 soulShotTry。
   const BASIC_SKILLS={
     knight:{passive:'核心被動・壁壘：格擋/受擊累積壁壘，釋放增傷',skills:[
       {id:'k1',ico:'🗡️',name:'裂地斬',cd:4,mult:1.8,aoe:150,desc:'前方範圍180%物理'},
@@ -4759,7 +4759,7 @@
     const now=performance.now()/1000; if(skillCdLeft(sk)>0)return false;
     const st=getStats();
     const _ssTargets=sk.mult>0?(sk.aoe?enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<sk.aoe+gemLinkFx().area):[nearest(player.x,player.y,600)].filter(Boolean)):[soulShotEliteNear(720)].filter(Boolean);
-    const _ss=soulShotTry(_ssTargets,3); // 🔮技能耗3顆，精英/王自動消耗，小怪不消耗；補血/祝福招附近有精英/王才消耗
+    const _ss=soulShotTry(_ssTargets,1); // 🔮技能一下耗1顆（多段多目標只扣1），精英/王自動消耗，小怪不消耗；補血/祝福招附近有精英/王才消耗
     s.skillCd[sk.id]=now+sk.cd*(st.skillCdMult||1)*(1-Math.min(.5,st.cdr||0))/(_ss?_ss.cast:1); // 施速一般+20%/祝福+40%；同職專精冷卻-10%（共用同一冷卻，不重複放）
     s.skillLv[sk.id]=(s.skillLv[sk.id]||0)+1; evoGain('beh',1.2);
     const link=gemLinkFx(); const mult=sk.mult*(_ss?_ss.dmg:1)*(st.skillMult||1)*(1+Math.min(.5,(s.skillLv[sk.id]-1)*.002))*link.mult; // 同職專精主技能威力+15%
@@ -6104,7 +6104,7 @@
     if(left>sk.cd+1||left<0)delete s.subCd[sk.id]; else if(left>0)return false;
     const st=getStats();
     const _ssTargets=sk.mult>0?(sk.aoe?enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<sk.aoe):[nearest(player.x,player.y,600)].filter(Boolean)):[soulShotEliteNear(720)].filter(Boolean);
-    const _ss=soulShotTry(_ssTargets,3,soulKindForClass(profile.subClass)); // 副職技能耗3，依副職物理/魔靈分開
+    const _ss=soulShotTry(_ssTargets,1,soulKindForClass(profile.subClass)); // 副職技能一下耗1顆（多段多目標只扣1），依副職物理/魔靈分開
     s.subCd[sk.id]=now+sk.cd*1.15*(1-Math.min(.5,st.cdr||0))/(_ss?_ss.cast:1); // 施速一般+20%/祝福+40%
     const mult=sk.mult*0.75*(_ss?_ss.dmg:1);
     if(sk.dash){ const t=nearest(player.x,player.y,520); if(t){player.x+=(t.x-player.x)*.45;player.y+=(t.y-player.y)*.45;} }
@@ -6253,7 +6253,7 @@
     const bagEq=profile.bag.map((it,i)=>({it,i})).filter(x=>x.it.kind!=='gem'&&x.it.kind!=='mat'&&SLOTS[x.it.slot]).slice(0,14);
     const _so=soulShotEnsure();
     const _soulHtml=`<div style="margin:6px 0;padding:6px;border:1px solid #5f3dc4;border-radius:8px"><div style="color:#e0aaff;font-weight:900">🔮 靈魂彈製作（鐵匠・物理/魔靈分開・祝福上位）</div>`
-      +`<div style="color:var(--dim);font-size:11px">持有：物理靈魂彈 ${_so.phys}・祝福物理 ${_so.physBless}・魔靈彈 ${_so.magic}・祝福魔靈 ${_so.magicBless}（每種上限${SOULSHOT_CAP}）<br>一般彈傷害+30%・施速+20%・補血/祝福+20%；祝福彈傷害+50%・施速+40%・補血/祝福+20%。智慧自動只打精英/王：普攻耗1、技能耗3，精英用一般彈省祝福彈，王優先祝福彈，小怪不消耗；武器發光（物理橙/魔靈紫/祝福金），增幅全計入遇強同步。</div>`
+      +`<div style="color:var(--dim);font-size:11px">持有：物理靈魂彈 ${_so.phys}・祝福物理 ${_so.physBless}・魔靈彈 ${_so.magic}・祝福魔靈 ${_so.magicBless}（每種上限${SOULSHOT_CAP}）<br>一般彈傷害+30%・施速+20%・補血/祝福+20%；祝福彈傷害+50%・施速+40%・補血/祝福+20%。智慧自動只打精英/王：普攻/技能一下耗1顆（多段多目標只扣1），精英用一般彈省祝福彈，王優先祝福彈，小怪不消耗；武器發光（物理橙/魔靈紫/祝福金），增幅全計入遇強同步。</div>`
       +`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn-dark" data-soulcraft="phys:0:1">🧩1碎片→物理彈${SOULSHOT_PER_SHARD}顆</button><button type="button" class="btn-dark" data-soulcraft="magic:0:1">🧩1碎片→魔靈彈${SOULSHOT_PER_SHARD}顆</button><button type="button" class="btn-dark" data-soulcraft="phys:0:10">🧩10碎片→物理彈${SOULSHOT_PER_SHARD*10}顆</button><button type="button" class="btn-dark" data-soulcraft="magic:0:10">🧩10碎片→魔靈彈${SOULSHOT_PER_SHARD*10}顆</button></div>`
       +`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn-dark" data-soulcraft="phys:1:1" style="border-color:#ffe394;color:#ffe394">✨1祝福碎片→祝福物理${SOULSHOT_BLESS_PER_SHARD}顆</button><button type="button" class="btn-dark" data-soulcraft="magic:1:1" style="border-color:#ffe394;color:#ffe394">✨1祝福碎片→祝福魔靈${SOULSHOT_BLESS_PER_SHARD}顆</button><button type="button" class="btn-dark" data-soulcraft="phys:1:10" style="border-color:#ffe394;color:#ffe394">✨10祝福碎片→祝福物理${SOULSHOT_BLESS_PER_SHARD*10}顆</button><button type="button" class="btn-dark" data-soulcraft="magic:1:10" style="border-color:#ffe394;color:#ffe394">✨10祝福碎片→祝福魔靈${SOULSHOT_BLESS_PER_SHARD*10}顆</button></div>`
       +`<div style="color:var(--dim);font-size:11px;margin-top:3px">材料：靈魂碎片 🧩${profile.shards}（精英/王掉）・祝福碎片 ✨${_so.blessedShards}（只王掉：小王25%/區王50%/大王1/四王2）</div></div>`;
@@ -6507,7 +6507,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.01-entrytitle-1';
+  const GAME_VERSION='2027.01.01-soulshot1-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -6615,6 +6615,11 @@
       sysEnsure().skillCd={}; const healCast=castBasic(1,'test'); const healAmt=player.hp-hp0, magicAfterHeal=profile.soul.magic;
       profile.classId='knight'; profile.soul.phys=50; profile.soul.physBless=10; tgt=mkTgt('zoneBoss'); tgt.x=player.x+100; sysEnsure().skillCd={}; const skillCast=castBasic(0,'test');
       const cdLeft=skillCdLeft(BASIC_SKILLS.knight.skills[0]), blessAfterSkill=profile.soul.physBless, physAfterSkill=profile.soul.phys;
+      // 多段多目標只扣1：3隻區王同時在場，終極一下只扣1、範圍技能一下只扣1、普攻多目標只扣1
+      const mkMulti=()=>{ enemies=[]; arrows=[]; const arr=[]; [[110,0],[150,50],[180,-50]].forEach(([dx,dy])=>{ spawnEnemy('zoneBoss',player.x+dx,player.y+dy); const t=enemies[enemies.length-1]; t.maxHp=t.hp=1000000; t.physDef=0;t.physRed=0;t.magicDef=0;t.magicRed=0;t.elemResist=0;t.elemRed=0;t.monLv=profile.level;t.halfHealed=true;t.monShield=0;t.buffs={};t.buffTimer=0;t.adaptLv=0;t.adaptEl=null; arr.push(t); }); return arr; };
+      profile.soul.phys=50; profile.soul.physBless=10; mkMulti(); player.mp=99999; player.ultCd=0; castUlt(); const blessAfterUltMulti=profile.soul.physBless;
+      profile.soul.physBless=10; mkMulti(); sysEnsure().skillCd={}; const aoeIdx=BASIC_SKILLS.knight.skills.findIndex(sk=>sk.aoe>=190&&sk.mult>0); const aoeCast=castBasic(aoeIdx,'test'); const blessAfterAoeMulti=profile.soul.physBless;
+      profile.soul.physBless=10; mkMulti(); player.atkCd=0; castAtk(); const blessAfterAtkMulti=profile.soul.physBless;
       profile.soulShotOn=true; profile.soul.phys=50; profile.soul.physBless=10;
       const elEliteOn=elasticFor(20000,35,'normal',0,'elite'), elKingOn=elasticFor(20000,35,'normal',0,'dayBoss'), elMinionOn=elasticFor(20000,35,'normal',0,'minion');
       profile.soulShotOn=false; const elEliteOff=elasticFor(20000,35,'normal',0,'elite');
@@ -6622,7 +6627,7 @@
       profile.soul.phys=48; profile.soul.physBless=10;
       npcTab='smith'; renderTri(); const smithCraftBtns=document.querySelectorAll('[data-soulcraft]').length;
       updateHud(true); const btn=document.getElementById('btnSoulShot');
-      document.body.dataset.soulTest=`skills=${skillN} hasSoulSkill=${hasSoulSkill} minion=${afterMinion.phys}/${afterMinion.physBless} elite=${afterElite.phys}/${afterElite.physBless} eliteDealt=${eliteDealt} raw=${raw0} ratio=${(eliteDealt/raw0).toFixed(2)} atkCd=${atkCdElite.toFixed(3)} glow=${glowElite} boss=${afterBoss.phys}/${afterBoss.physBless} bossRatio=${(bossDealt/raw0).toFixed(2)} glowBoss=${glowBoss} off=${offState} offPhys=${afterOff.phys} craft=${craftPhys}/${craftMagicBless} afterCraft=phys${afterCraft.phys},magicBless${afterCraft.magicBless},shards${afterCraft.shards},blessShards${afterCraft.blessedShards} cap=${afterCap.phys}/${afterCap.shards} healCast=${healCast} healAmt=${healAmt} healExpect~${Math.round(stP.maxHp*0.12)} magicAfterHeal=${magicAfterHeal} skillCast=${skillCast} skillCostBless=10->${blessAfterSkill} physAfterSkill=${physAfterSkill} cdLeft=${cdLeft.toFixed(2)} smithBtns=${smithCraftBtns} btn=${btn?btn.textContent.replace(/\s+/g,''):''} btnOn=${btn?btn.classList.contains('on'):false} syncElite=${elEliteOn.soulShotSync}x${elEliteOn.soulShotMult.toFixed(3)}/${elEliteOn.effPower}/rw${elEliteOn.rewardMult.toFixed(2)} syncKing=${elKingOn.soulShotSync}x${elKingOn.soulShotMult.toFixed(3)}/${elKingOn.effPower}/rw${elKingOn.rewardMult.toFixed(2)} syncMinion=${elMinionOn.soulShotSync}/${elMinionOn.effPower} syncOff=${elEliteOff.soulShotSync} syncEliteOnlyBless=${elEliteEmpty.soulShotSync}`;
+      document.body.dataset.soulTest=`skills=${skillN} hasSoulSkill=${hasSoulSkill} minion=${afterMinion.phys}/${afterMinion.physBless} elite=${afterElite.phys}/${afterElite.physBless} eliteDealt=${eliteDealt} raw=${raw0} ratio=${(eliteDealt/raw0).toFixed(2)} atkCd=${atkCdElite.toFixed(3)} glow=${glowElite} boss=${afterBoss.phys}/${afterBoss.physBless} bossRatio=${(bossDealt/raw0).toFixed(2)} glowBoss=${glowBoss} off=${offState} offPhys=${afterOff.phys} craft=${craftPhys}/${craftMagicBless} afterCraft=phys${afterCraft.phys},magicBless${afterCraft.magicBless},shards${afterCraft.shards},blessShards${afterCraft.blessedShards} cap=${afterCap.phys}/${afterCap.shards} healCast=${healCast} healAmt=${healAmt} healExpect~${Math.round(stP.maxHp*0.12)} magicAfterHeal=${magicAfterHeal} skillCast=${skillCast} skillCostBless=10->${blessAfterSkill} ultMultiBless=10->${blessAfterUltMulti} aoeIdx=${aoeIdx} aoeCast=${aoeCast} aoeMultiBless=10->${blessAfterAoeMulti} atkMultiBless=10->${blessAfterAtkMulti} physAfterSkill=${physAfterSkill} cdLeft=${cdLeft.toFixed(2)} smithBtns=${smithCraftBtns} btn=${btn?btn.textContent.replace(/\s+/g,''):''} btnOn=${btn?btn.classList.contains('on'):false} syncElite=${elEliteOn.soulShotSync}x${elEliteOn.soulShotMult.toFixed(3)}/${elEliteOn.effPower}/rw${elEliteOn.rewardMult.toFixed(2)} syncKing=${elKingOn.soulShotSync}x${elKingOn.soulShotMult.toFixed(3)}/${elKingOn.effPower}/rw${elKingOn.rewardMult.toFixed(2)} syncMinion=${elMinionOn.soulShotSync}/${elMinionOn.effPower} syncOff=${elEliteOff.soulShotSync} syncEliteOnlyBless=${elEliteEmpty.soulShotSync}`;
       console.log(document.body.dataset.soulTest); }
     if(new URLSearchParams(location.search).get('autotest')==='doll'){ const s=dollEnsure();
       profile.blueDiamonds=100; const hid=dollHatch(); const afterHatch=profile.blueDiamonds;
