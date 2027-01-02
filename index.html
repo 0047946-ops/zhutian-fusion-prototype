@@ -973,6 +973,7 @@
       <span class="chip" id="uiEvoChip">演化：未適應</span>
       <span class="chip" id="uiCausalChip" style="border-color:#9775fa;color:#d0bfff">☯ 因果王：—</span>
       <span class="chip" id="uiXpChip" style="border-color:#4dabf7;color:#a5d8ff">經驗 0%</span>
+      <span class="chip" id="uiMapModChip" style="display:none;border-color:#e599f7;color:#f3d9fa;background:rgba(60,10,70,.72)">🗺️地圖修正：無</span>
       <span class="chip" id="uiDebuffChip" style="display:none;border-color:#ff6b6b;color:#ffb3b3;background:rgba(90,10,10,.72)">降益：無</span>
     </div>
   </div>
@@ -1025,6 +1026,7 @@
     <button type="button" class="menu-btn" id="btnOpenSkillEvo">🧬 技能演化</button>
     <button type="button" class="menu-btn" id="btnOpenSubClass">🎭 主副職業</button>
     <button type="button" class="menu-btn" id="btnOpenEnchant" style="border-color:#b197fc;color:#d0bfff">🔮 附魔師</button>
+    <button type="button" class="menu-btn" id="btnOpenPreset" style="border-color:#63e6be;color:#c3fae8">🎛️ 配置預設</button>
     <button type="button" class="menu-btn" id="btnOpenMap">🌀 地圖/難度</button>
     <button type="button" class="menu-btn" id="btnOpenSlots" style="border-color:#69db7c;color:#b2f2bb;font-weight:900">🔄 回人物選擇</button>
     <button type="button" class="menu-btn" id="btnOpenShop" style="border-color:#339af0;color:#a5d8ff">🛒 商城 🔷</button>
@@ -1157,7 +1159,9 @@
     <div class="modal-box" style="max-width:640px;">
       <div class="modal-head"><h2>💎 技能寶石連結</h2><button type="button" class="btn-dark" id="btnGemClose">關閉</button></div>
       <div class="col-title"><span>輔助寶石連結</span><span id="uiManaMult">魔耗 1.0x</span></div>
-      <div id="gemBox" style="display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:72vh;touch-action:pan-y;-webkit-overflow-scrolling:touch;"></div>
+      <div id="gemBox" style="display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:46vh;touch-action:pan-y;-webkit-overflow-scrolling:touch;"></div>
+      <div class="col-title" style="margin-top:8px"><span>⚡ 觸發型輔助連結（打王構築・最多連結2種）</span></div>
+      <div id="trigBox" style="display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:34vh;touch-action:pan-y;-webkit-overflow-scrolling:touch;"></div>
     </div>
   </div>
 
@@ -1199,6 +1203,14 @@
     <div class="modal-box" style="max-width:640px;">
       <div class="modal-head"><h2>🔮 附魔師</h2><button type="button" class="btn-dark" id="btnEnchantClose">關閉</button></div>
       <div id="enchantHost" style="overflow-y:auto;max-height:78vh;touch-action:pan-y;-webkit-overflow-scrolling:touch;"></div>
+    </div>
+  </div>
+
+  <!-- 配置預設獨立入口獨立面板（2027-01-02）：打王/刷圖兩套一鍵切換，不塞分頁 -->
+  <div class="modal-bg hidden" id="presetModal">
+    <div class="modal-box" style="max-width:640px;">
+      <div class="modal-head"><h2>🎛️ 配置預設</h2><button type="button" class="btn-dark" id="btnPresetClose">關閉</button></div>
+      <div id="presetHost" style="overflow-y:auto;max-height:78vh;touch-action:pan-y;-webkit-overflow-scrolling:touch;"></div>
     </div>
   </div>
 
@@ -1421,6 +1433,7 @@
       +DIFFS.map(d=>{ const l=diffDropLayer(d.id), on=d.id===profile.diff;
       return `<div style="${on?'color:#ffe394;font-weight:900;':'color:var(--dim);'}">${diffUnlocked(d.id)?'':'🔒'}${d.name}：經驗×${d.xpM}・掉寶+${d.mf}・最高${d.id==='normal'?'紫':'橘'}・材料 ×${l.shard}／×${l.bless}／×${l.blue}／×${l.causal}</div>`;}).join('');
     return `<div style="border:1px solid #6b5322;border-radius:8px;padding:7px 9px;background:rgba(20,16,10,.72);">`
+      +`<div style="margin-bottom:4px"><b>🗺️ 地圖修正詞綴</b>：每局進練功地圖隨機1-2條，怪物增益與獎勵加成成對出現、計入遇強則強偵測，不用門票不收費；不喜歡就回村重進刷新（玩家自己判斷）。四王房與練功塔不套用。${mapModsText()?`<br>目前修正：<b style="color:#f3d9fa">${mapModsText()}</b>`:''}</div>`
       +`<b>🚪 難度守門員</b><div>${gateTxt}</div>`
       +`<div style="margin-top:4px;"><b>🎁 掉落分層（目前【${cur.name}】）</b>：稀有材料倍率 🧩×${lay.shard}・✨×${lay.bless}・🔷×${lay.blue}・☯×${lay.causal}（機率進位，期望值照倍率）。🔯刻印結晶靠分解裝備（黃1/紫3/橘10），高難度掉更高顏色自然更多；金神話永不直掉、只能融合，掉寶率不破顏色閘門。</div>`
       +`<div style="margin-top:4px;">${table}</div></div>`; }
@@ -1495,6 +1508,131 @@
     host.querySelectorAll('[data-ench]').forEach(b=>b.onclick=()=>{ enchantSel=list[+b.dataset.ench].it; renderEnchant(); });
     const up=host.querySelector('#enchUp'); if(up)up.onclick=()=>doEnchant('upgrade');
     const re=host.querySelector('#enchReroll'); if(re)re.onclick=()=>doEnchant('reroll'); }
+
+  // ===== 惡月十三三機制・演化版（2027-01-02）：觸發型輔助連結／地圖修正詞綴／配置預設 =====
+  // 原則：原本設定不變動只額外增加；玩家手動設定；增幅全計入遇強則強偵測；不用門票、不收費、不課金。數字第一版可調。
+  const TRIG_DEFS=[
+    {id:'echo',ico:'🌀',name:'迴響連結',cond:'命中精英/王時 25% 觸發',desc:'追加一發迴響斬（80%主攻傷害），冷卻3秒',cd:3},
+    {id:'execute',ico:'🪓',name:'破勢連結',cond:'命中血量低於35%的精英/王時觸發',desc:'處決脈衝（150%主攻傷害），冷卻8秒',cd:8},
+    {id:'chain',ico:'⚡',name:'連鎖連結',cond:'暴擊精英/王時觸發',desc:'閃電跳向附近另一隻怪（60%主攻傷害），冷卻2秒',cd:2},
+    {id:'burst',ico:'💥',name:'深淵連結',cond:'命中精英/王累積5次觸發',desc:'目標周圍深淵爆發（範圍內120%主攻傷害）',cd:0},
+    {id:'aegis',ico:'🛡️',name:'聖盾連結',cond:'擊殺精英/王時觸發',desc:'回復5%生命並補12%護盾',cd:0}];
+  const TRIG_MAX=2;
+  function trigEnsure(){ const s=sysEnsure(); if(!Array.isArray(s.trigLinks))s.trigLinks=[];
+    s.trigLinks=[...new Set(s.trigLinks.filter(id=>TRIG_DEFS.some(d=>d.id===id)))].slice(0,TRIG_MAX); return s.trigLinks; }
+  function trigOn(id){ return trigEnsure().includes(id); }
+  function trigSyncMult(rank){ // 觸發增幅計入偵測：只對精英/王（與靈魂彈智慧偵測同邏輯，小怪不觸發也不計入）
+    if(!rank||typeof BOSS_RANKS==='undefined'||!BOSS_RANKS.includes(rank))return 1;
+    return 1+0.06*trigEnsure().length; }
+  let _trigCd={}, _trigHits=0, _trigGuard=false;
+  function trigFloat(e,txt,col){ addText({x:e.x,y:e.y-e.sz-34,vy:-46,txt,col:col||'#e599f7',sz:15,life:1.1,max:1.1}); }
+  function trigReady(id,cd){ const now=(typeof gTime!=='undefined'?gTime:0); if(now<(_trigCd[id]||0))return false; _trigCd[id]=now+cd; return true; }
+  function trigOnHit(e,amt,crit){ if(_trigGuard||!e||e.hp<=0||typeof BOSS_RANKS==='undefined'||!BOSS_RANKS.includes(e.rank))return;
+    const sel=trigEnsure(); if(!sel.length)return; const raw=getStats().rawDmg; _trigGuard=true;
+    try{
+      if(sel.includes('echo')&&Math.random()<.25&&trigReady('echo',3)){ trigFloat(e,'🌀迴響連結觸發！'); dmgEnemy(e,Math.round(raw*.8),false,{trig:true}); }
+      if(e.hp>0&&sel.includes('execute')&&e.hp<e.maxHp*.35&&trigReady('execute',8)){ trigFloat(e,'🪓破勢連結觸發！','#ffa94d'); dmgEnemy(e,Math.round(raw*1.5),false,{trig:true}); }
+      if(e.hp>0&&crit&&sel.includes('chain')&&trigReady('chain',2)){ const t=nearest(e.x,e.y,340,new Set([e]));
+        if(t){ trigFloat(e,'⚡連鎖連結觸發！','#ffe25c'); bolts.push({x1:e.x,y1:e.y-36,x2:t.x,y2:t.y-36,col:'#ffe25c',life:.22,max:.22}); dmgEnemy(t,Math.round(raw*.6),false,{trig:true}); } }
+      if(e.hp>0&&sel.includes('burst')){ _trigHits++; trigFloat(e,`💥深淵連結 ${_trigHits}/5`,'#d0bfff');
+        if(_trigHits>=5){ _trigHits=0; trigFloat(e,'💥深淵連結爆發！','#e599f7');
+          enemies.filter(x=>x.hp>0&&Math.hypot(x.x-e.x,x.y-e.y)<190).forEach(x=>dmgEnemy(x,Math.round(raw*1.2),false,{trig:true})); } }
+    } finally { _trigGuard=false; } }
+  function trigOnKill(e){ if(!e||typeof BOSS_RANKS==='undefined'||!BOSS_RANKS.includes(e.rank))return;
+    if(trigOn('aegis')){ const st=getStats(); const heal=Math.round(st.maxHp*.05);
+      player.hp=Math.min(st.maxHp,player.hp+heal); player.sh=Math.min(st.maxShield*1.3,(player.sh||0)+st.maxShield*.12);
+      addText({x:player.x,y:player.y-104,vy:-46,txt:`🛡️聖盾連結觸發！生命+${heal}・護盾+12%`,col:'#63e6be',sz:15,life:1.1,max:1.1}); } }
+  const _dmgEnemyTrig=dmgEnemy;
+  dmgEnemy=function(e,amt,crit,opts){ const wasAlive=e&&e.hp>0; _dmgEnemyTrig(e,amt,crit,opts);
+    if(wasAlive&&e.hp>0&&!(opts&&opts.trig))trigOnHit(e,amt,crit); };
+  const _onKillTrig=onKill;
+  onKill=function(e){ _onKillTrig(e); trigOnKill(e); };
+  function renderTrig(){ const host=document.getElementById('trigBox'); if(!host)return; const sel=trigEnsure();
+    host.innerHTML=`<div style="font-size:11px;color:var(--dim);line-height:1.55">輔助改變技能行為，不只是加數值。觸發條件只綁精英與王（與靈魂彈智慧偵測同邏輯），平常打小怪不觸發、不浪費。手動點選連結，最多同時 ${TRIG_MAX} 種（目前 ${sel.length}/${TRIG_MAX}）；每連結一種，精英/王的偵測戰力 +6%，怪物與獎勵同步跟著走。數字第一版可調。</div>`
+      +TRIG_DEFS.map(d=>{ const on=sel.includes(d.id);
+        return `<div class="gem-row" style="${on?'border-color:#e599f7;':''}"><div><b>${d.ico} ${d.name}</b>${on?' <span style="color:#e599f7;font-weight:900">已連結</span>':''}<div style="font-size:10px;color:var(--dim)">${d.cond}：${d.desc}</div></div><button type="button" class="btn-dark" data-trig="${d.id}" style="${on?'border-color:#e599f7;color:#f3d9fa;font-weight:900;':''}">${on?'解除連結':'連結'}</button></div>`; }).join('');
+    host.querySelectorAll('[data-trig]').forEach(b=>b.onclick=()=>{ const s=sysEnsure(), id=b.dataset.trig, cur=trigEnsure();
+      if(cur.includes(id))s.trigLinks=cur.filter(x=>x!==id);
+      else if(cur.length>=TRIG_MAX)return toast(`⚡ 觸發連結最多同時 ${TRIG_MAX} 種，先解除一種再連結（玩家自己取捨）`,'#ffd43b');
+      else s.trigLinks=[...cur,id];
+      saveNow(); renderTrig(); updateHud(true);
+      toast(s.trigLinks.includes(id)?`⚡ 已連結【${TRIG_DEFS.find(d=>d.id===id).name}】：只在精英/王觸發，偵測戰力同步計入`:'⚡ 已解除觸發連結','#e599f7'); }); }
+
+  // ---- 地圖修正詞綴：每局進練功地圖隨機1-2條，怪物增益與獎勵加成成對，風險跟獎勵走 ----
+  const MAP_MODS=[
+    {id:'bloodtide',ico:'🩸',name:'血潮',desc:'怪物生命+25%',hp:1.25,dmg:1,reward:1.18},
+    {id:'fury',ico:'🔥',name:'狂怒',desc:'怪物傷害+20%',hp:1,dmg:1.20,reward:1.18},
+    {id:'gale',ico:'🌪️',name:'疾風',desc:'怪物移速+25%',hp:1,dmg:1,spd:1.25,reward:1.12},
+    {id:'bulwark',ico:'🧱',name:'堅壁',desc:'怪物物/魔防+6%',hp:1,dmg:1,def:.06,reward:1.15},
+    {id:'bounty',ico:'💰',name:'豐饒',desc:'怪物生命/傷害+10%',hp:1.10,dmg:1.10,reward:1.30},
+    {id:'bloodlust',ico:'🦇',name:'嗜血',desc:'怪物生命/傷害+12%',hp:1.12,dmg:1.12,reward:1.20},
+    {id:'turmoil',ico:'🌀',name:'元素亂流',desc:'怪物屬性抗性提升',hp:1,dmg:1.08,elem:.10,reward:1.15},
+    {id:'pressure',ico:'⛰️',name:'重壓',desc:'怪物生命+35%・傷害+10%',hp:1.35,dmg:1.10,reward:1.28}];
+  function mapModDef(id){ return MAP_MODS.find(m=>m.id===id)||null; }
+  function rollMapMods(stage){ const s=sysEnsure(); const pool=[...MAP_MODS]; const n=Math.random()<.45?2:1; const ids=[];
+    for(let i=0;i<n;i++)ids.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0].id);
+    s.mapMods={stage,ids,active:true}; _trigHits=0; return ids; }
+  function currentMapMods(){ const s=sysEnsure(), mm=s.mapMods;
+    if(!mm||!mm.active||profile.inTower||!profile.stage||mm.stage!==profile.stage)return [];
+    if(typeof getMap==='function'&&getMap(profile.map).isSafe)return [];
+    return (mm.ids||[]).map(mapModDef).filter(Boolean); }
+  function mapModFx(rank){ const out={hp:1,dmg:1,spd:1,def:0,elem:0,reward:1};
+    if(rank&&typeof LADDER_RANKS!=='undefined'&&LADDER_RANKS.includes(rank))return out; // 四王房不套用（日曆房間規則獨立）
+    currentMapMods().forEach(m=>{ out.hp*=m.hp||1; out.dmg*=m.dmg||1; out.spd*=m.spd||1; out.def+=m.def||0; out.elem+=m.elem||0; out.reward*=m.reward||1; });
+    return out; }
+  function mapModsText(){ const mods=currentMapMods(); if(!mods.length)return '';
+    const fx=mapModFx(); return mods.map(m=>`${m.ico}${m.name}（${m.desc}）`).join('・')+`｜獎勵×${fx.reward.toFixed(2)}`; }
+  function renderMapModChip(){ const c=document.getElementById('uiMapModChip'); if(!c)return; const txt=mapModsText();
+    c.textContent=txt?('🗺️地圖修正：'+currentMapMods().map(m=>m.ico+m.name).join('・')+'｜獎勵×'+mapModFx('elite').reward.toFixed(2)):''; c.style.display=txt?'':'none';
+    c.title=txt?'地圖修正詞綴：怪物增益與獎勵加成成對，計入遇強則強偵測；回村或重進地圖刷新，四王房與練功塔不套用':''; }
+  const _spawnEnemyMod=spawnEnemy;
+  spawnEnemy=function(rank,x,y,opts){ _spawnEnemyMod(rank,x,y,opts); const e=enemies[enemies.length-1]; if(!e)return;
+    const fx=mapModFx(rank); if(fx.spd!==1)e.spd=Math.round(e.spd*fx.spd);
+    if(fx.def){ e.physDef=Math.min(.55,(e.physDef||0)+fx.def); e.magicDef=Math.min(.55,(e.magicDef||0)+fx.def); }
+    if(fx.elem)e.elemResist=Math.min(.50,(e.elemResist||0)+fx.elem);
+    if(currentMapMods().length&&!(typeof LADDER_RANKS!=='undefined'&&LADDER_RANKS.includes(rank)))e.mapMod=true; };
+
+  // ---- 配置預設：打王/刷圖兩套，存技能快捷/勾選/輔助連結/觸發連結/靈魂彈/自動練功/打法 ----
+  const PRESET_DEFS=[{id:'boss',ico:'👑',name:'打王配置'},{id:'farm',ico:'🌾',name:'刷圖配置'}];
+  function presetEnsure(){ const s=sysEnsure(); if(!s.presets||typeof s.presets!=='object')s.presets={boss:null,farm:null};
+    PRESET_DEFS.forEach(d=>{ if(!(d.id in s.presets))s.presets[d.id]=null; }); return s.presets; }
+  function capturePreset(){ const s=sysEnsure(); skillOrderList();
+    return {classId:profile.classId,skillOrder:[...(s.skillOrder||[])],skillOn:{...(s.skillOn||{})},
+      gemLink:JSON.parse(JSON.stringify(s.gemLink||{active:'main',supports:[null,null,null,null]})),
+      trigLinks:[...trigEnsure()],soulShotOn:!!profile.soulShotOn,auto:!!profile.auto,stance:profile.stance||'2h',savedAt:Date.now()}; }
+  function presetSummary(p){ if(!p)return '尚未保存';
+    const cls=BASIC_SKILLS[p.classId]||BASIC_SKILLS.knight;
+    const skills=(p.skillOrder||[]).map(id=>{const sk=cls.skills.find(x=>x.id===id);return sk?sk.ico+sk.name.slice(0,2):id;}).join(' ');
+    const trig=(p.trigLinks||[]).map(id=>{const d=TRIG_DEFS.find(x=>x.id===id);return d?d.ico+d.name:'';}).filter(Boolean).join('、')||'無';
+    return `快捷：${skills||'—'}｜觸發連結：${trig}｜靈魂彈${p.soulShotOn?'開':'關'}｜自動練功${p.auto?'開':'關'}｜${p.stance==='1h'?'單手劍盾':'雙手'}${p.classId!==profile.classId?'｜⚠️存於'+(CLASSES[p.classId]?.name||p.classId)+'，切換只套用共通項':''}`; }
+  function savePreset(id){ const presets=presetEnsure(); presets[id]=capturePreset(); sysEnsure().activePreset=id;
+    saveNow(); renderPreset(); const d=PRESET_DEFS.find(x=>x.id===id);
+    toast(`🎛️ 已把目前配置保存到【${d.ico}${d.name}】（不消耗資源）`,'#63e6be'); return presets[id]; }
+  function applyPreset(id){ const presets=presetEnsure(), p=presets[id], d=PRESET_DEFS.find(x=>x.id===id);
+    if(!p)return toast(`🎛️ 【${d.name}】尚未保存，先調整好配置再按「保存目前配置」`,'#ffd43b');
+    const s=sysEnsure();
+    if(p.classId===profile.classId&&Array.isArray(p.skillOrder))s.skillOrder=[...p.skillOrder];
+    if(p.skillOn)s.skillOn={...p.skillOn};
+    if(p.gemLink)s.gemLink=JSON.parse(JSON.stringify(p.gemLink));
+    s.trigLinks=[...(p.trigLinks||[])].slice(0,TRIG_MAX);
+    profile.soulShotOn=!!p.soulShotOn; profile.auto=!!p.auto;
+    if(profile.classId==='knight'&&p.stance)profile.stance=p.stance;
+    s.activePreset=id; saveNow(); renderSkillBar(); renderPreset(); updateHud(true);
+    const ab=document.getElementById('btnAuto'); if(ab)ab.textContent='🤖 自動練功：'+(profile.auto?'開':'關');
+    toast(`🎛️ 已切換到【${d.ico}${d.name}】：技能快捷/勾選/輔助連結/觸發連結/靈魂彈/自動練功一次套用（不消耗資源）`,'#63e6be'); return true; }
+  function renderPreset(){ const host=document.getElementById('presetHost'); if(!host)return; const presets=presetEnsure(), act=sysEnsure().activePreset;
+    host.innerHTML=`<div style="font-size:11.5px;line-height:1.6"><div style="color:var(--dim)">打王一套、刷圖一套，手機上一鍵切換。保存目前的技能快捷欄、技能勾選、輔助寶石連結、觸發連結、靈魂彈開關、自動練功與打法；切換不消耗任何資源、不課金。玩家手動保存與切換，不會自動幫你換。</div>`
+      +PRESET_DEFS.map(d=>`<div style="border:1px solid ${act===d.id?'#63e6be':'#45382c'};border-radius:10px;padding:9px;margin:8px 0;">
+        <b style="font-size:15px">${d.ico} ${d.name}</b>${act===d.id?' <span style="color:#63e6be;font-weight:900">使用中</span>':''}
+        <div style="font-size:11px;color:var(--dim);margin:4px 0;line-height:1.55">${presetSummary(presets[d.id])}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button type="button" class="btn-dark" data-preset-save="${d.id}">💾 保存目前配置到${d.name}</button>
+          <button type="button" class="btn-dark" data-preset-apply="${d.id}" ${presets[d.id]?'':'disabled style="opacity:.45"'}>▶️ 切換到${d.name}</button>
+        </div></div>`).join('')
+      +`<div style="font-size:10.5px;color:var(--dim)">小提醒：打王配置建議開靈魂彈並連結觸發型輔助；刷圖配置可關靈魂彈省彈、開自動練功。切換後偵測戰力依新配置即時重算，怪物與獎勵同步。</div></div>`;
+    host.querySelectorAll('[data-preset-save]').forEach(b=>b.onclick=()=>savePreset(b.dataset.presetSave));
+    host.querySelectorAll('[data-preset-apply]').forEach(b=>b.onclick=()=>applyPreset(b.dataset.presetApply)); }
+
   const DENSITIES = [ {id:'low',name:'初密度',cap:7,spawn:3.4,xp:0.9,elite:0,batch:1}, {id:'mid',name:'中密度',cap:11,spawn:2.6,xp:1.0,elite:0.01,batch:1}, {id:'high',name:'高密度',cap:16,spawn:1.7,xp:1.18,elite:0.02,batch:1}, {id:'special',name:'🔥特級密度',cap:24,spawn:1.05,xp:1.35,elite:0.05,batch:2} ]; // 特級（2026-12-31 新增）：同屏上限24、刷怪1.05秒一波2隻、經驗×1.35、精英率+5%，怪海壓境獎勵同步上調
   function getDensity(){ return DENSITIES.find(d=>d.id===profile.density)||DENSITIES[1]; }
   // 六維：力量/體質/敏捷/智力/精神/魅力。行為成長為主、每級2自由點為輔（總綱定案）
@@ -2132,7 +2270,7 @@
     if(typeof closeMenu==='function')closeMenu();
     // 王房競技場：用玩家等級對應練功地圖主題，場上只留這隻王（經驗不被超圖歸零）
     const stage=Math.max(1,Math.min(20,Math.ceil((profile.level||1)/5)));
-    profile.stage=stage; profile.stageLv=mapBaseLv(stage)+2; profile.inTower=false;
+    profile.stage=stage; profile.stageLv=mapBaseLv(stage)+2; profile.inTower=false; if(profile.sys&&profile.sys.mapMods)profile.sys.mapMods.active=false; // 四王房不套地圖修正
     const theme=stage<=3?'graveyard':stage<=6?'crypt':stage<=9?'swamp':stage<=12?'lava':stage<=16?'frost':'abyss';
     enterMap(theme,0); state='playing'; enemies=[]; loots=[];
     spawnEnemy(rank,Math.min(BOUNDS.x2-80,player.x+520),Math.max(BOUNDS.y1+80,player.y-60),{force:true,grace:2,aggro:true}); // 王房登場看得到王，不貼臉
@@ -2428,7 +2566,7 @@
     const isBoss = !!(rank && typeof BOSS_RANKS!=='undefined' && BOSS_RANKS.includes(rank));
     const _ssMult = ssOverride!==undefined ? (typeof ssOverride==='number'?ssOverride:(ssOverride&&isBoss?SOULSHOT_SYNC_MULT:1)) : soulShotSyncMult(rank);
     const soulShotSync = _ssMult>1;
-    const effPower = Math.round((power||0) * _ssMult);
+    const effPower = Math.round((power||0) * _ssMult * (typeof trigSyncMult==='function'?trigSyncMult(rank):1)); // ⚡觸發連結增幅計入偵測（只精英/王）
     const ratio = Math.max(0.1, effPower / expectPow);
     // 全同步遇強則強/遇弱則弱（2026-12-31 定案）：所有練功地圖＋練功塔＋五大難度
     // 偵測挑戰者戰力（預期戰力含難度倍率），怪物同步強弱、獎勵同步：四王最強同步、精英/王次之、一般怪再次
@@ -2482,9 +2620,9 @@
     const _inRebMap = _rb>0 && !m.isSafe && (profile.inTower||LADDER_RANKS.includes(rank)||inRebirthMapMode()); // 轉生加強：練功塔/四王維持全套用，練功地圖只在轉生地圖模式套用（一般地圖不加強）
     const _rebMapHp = _inRebMap ? 1+_rb*0.25 : 1, _rebMapDmg = _inRebMap ? 1+_rb*0.15 : 1, _rebMapRw = _inRebMap ? 1+_rb*0.20 : 1;
     return {
-      factor: el.hpF, dmgFactor: el.dmgF, ratio: el.ratio, rewardMult: (el.rewardMult||1)*_rebRw*_rebMapRw, syncLabel: el.syncLabel||'', expectPow: el.expectPow, power: el.effPower, basePower: s.power, soulShotSync: !!el.soulShotSync, soulShotMult: el.soulShotMult||1, rebirth:_rb, rebMapHp:_rebMapHp, rebMapDmg:_rebMapDmg, rebMapRw:_rebMapRw, rebLvBonus:(profile.inTower||LADDER_RANKS.includes(rank))?rebirthLvBonus():mapRebirthLvBonus(),
-      hp: Math.round(baseHp * r.hp * el.hpF * bossLvScale.hp * _rebHp * _rebMapHp),
-      dmg: Math.round(baseDmg * r.dmg * el.dmgF * bossLvScale.dmg * _rebDmg * _rebMapDmg),
+      factor: el.hpF, dmgFactor: el.dmgF, ratio: el.ratio, rewardMult: (el.rewardMult||1)*_rebRw*_rebMapRw*(typeof mapModFx==='function'?mapModFx(rank).reward:1), // 🗺️地圖修正獎勵成對放大 syncLabel: el.syncLabel||'', expectPow: el.expectPow, power: el.effPower, basePower: s.power, soulShotSync: !!el.soulShotSync, soulShotMult: el.soulShotMult||1, rebirth:_rb, rebMapHp:_rebMapHp, rebMapDmg:_rebMapDmg, rebMapRw:_rebMapRw, rebLvBonus:(profile.inTower||LADDER_RANKS.includes(rank))?rebirthLvBonus():mapRebirthLvBonus(),
+      hp: Math.round(baseHp * r.hp * el.hpF * bossLvScale.hp * _rebHp * _rebMapHp * (typeof mapModFx==='function'?mapModFx(rank).hp:1)),
+      dmg: Math.round(baseDmg * r.dmg * el.dmgF * bossLvScale.dmg * _rebDmg * _rebMapDmg * (typeof mapModFx==='function'?mapModFx(rank).dmg:1)),
       xp: Math.round(baseXp*1000)/1000
     };
   }
@@ -3335,7 +3473,7 @@
     loots.forEach(l=>{ if(l._petCarry||lootBlocked(l,st))return; const d=Math.hypot(l.x-player.x,l.y-player.y);
       if(d>range)return; const score=d+lootPrio(l)*90; if(score<bd){bd=score;best=l;} }); return best; }
   const INTERACT_PILL=document.getElementById('interactPill');
-  const PANEL_ELS=['triModal','gemModal','talentModal','codexModal','skillEvoModal','subClassModal','enchantModal','mapModal','riftModal','slotsModal','charModal','shopModal','titleModal','deadModal','dialogModal'].map(id=>document.getElementById(id));
+  const PANEL_ELS=['triModal','gemModal','talentModal','codexModal','skillEvoModal','subClassModal','enchantModal','presetModal','mapModal','riftModal','slotsModal','charModal','shopModal','titleModal','deadModal','dialogModal'].map(id=>document.getElementById(id));
   function isPanelOpen(){ for(const el of PANEL_ELS) if(el&&!el.classList.contains('hidden'))return true; return false; } // DOM 參照快取，不每步 getElementById×10
   function update(dt) {
     player._px=player.x; player._py=player.y; for(const e of enemies){ e._px=e.x; e._py=e.y; } // 插值前位置（120Hz 螢幕平滑）
@@ -3948,7 +4086,7 @@
     setText(elById('uiMapTitle'),m.isSafe?m.name:(profile.inTower?`${rebirthCount()?'♻️'+rebirthCount()+'轉':''}練功塔 ${profile.towerStage}-${profile.towerWave}`:`${mapRebirthCount()?'♻️'+mapRebirthCount()+'轉':''}(${mapBaseLv()}-${mapTopLv()}) ${REGION_NAMES[mapNo()-1]||''}`)); // 地圖名短版不被擠成一字，腐敗看選單/世界線面板
     setText(elById('uiDiffTitle'),d.name + '・' + getDensity().name);
     ensureProfile(); const _el=dominantElement(); setText(elById('uiEvoChip'),`演化：抗${_el} Lv.${adaptLevel(_el)}・技能${CLASSES[profile.classId].pLbl} ${skillEvoFx('main').stage}Lv.${skillEvoFx('main').lv}` + (profile.subClass&&profile.level>=35?`・${SUB_COMBOS[profile.classId][profile.subClass]}`:'')+(s.specTier?`・🏅${s.specName}`:''));
-    setText(elById('uiHpPot'),`${player.hpPot}/${potionCap(s)}`); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCapLabel(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
+    setText(elById('uiHpPot'),`${player.hpPot}/${potionCap(s)}`); const _hchip=elById('uiHealChip'); if(_hchip){const _hc2=healCfg(); _hchip.textContent=_hc2.on?`💚智慧補血 ${_hc2.pct}%→${player.healThreshold||_hc2.pct}%・${player.healState||'監測中'}`:'💚智慧補血 關';} renderDebuffChip(); if(typeof renderMapModChip==='function')renderMapModChip(); const _hb=elById('btnHeal'); if(_hb){const _hc=healCfg(); const _lbl=_hc.on?`💚 智慧補血：${_hc.pct}%→${player.healThreshold||_hc.pct}%・${player.healState||'待命'}`:'💚 智慧補血：關'; if(_hb.textContent!==_lbl)_hb.textContent=_lbl;} const _hpB=elById('btnHpPot'); if(_hpB)_hpB.title=`紅水 ${player.hpPot}/${potionCapLabel(s)}・冷卻 ${Math.max(player.hpPotCd||0,player.manualPotCd||0).toFixed(1)}s・智慧門檻 ${player.healThreshold||healCfg().pct}%`;
     setText(elById('uiMpPot'),`${player.mpPot}/${potionCap(s)}`); const _mpB=elById('btnMpPot'); if(_mpB)_mpB.title=`藍水 ${player.mpPot}/${potionCapLabel(s)}・冷卻 ${(player.mpPotCd||0).toFixed(1)}s・智慧補魔門檻 ${player.mpThreshold||mpCfg().pct}%・${player.mpState||'待命'}`; const _mchip=elById('uiMpHealChip'); if(_mchip){const _mc=mpCfg(); _mchip.textContent=_mc.on?`💧智慧補魔 ${_mc.pct}%→${player.mpThreshold||_mc.pct}%・${player.mpState||'監測中'}`:'💧智慧補魔 關';} const _mb=elById('btnMpHeal'); if(_mb){const _mc2=mpCfg(); const _ml=_mc2.on?`💧 智慧補魔：${_mc2.pct}%→${player.mpThreshold||_mc2.pct}%・${player.mpState||'待命'}`:'💧 智慧補魔：關'; if(_mb.textContent!==_ml)_mb.textContent=_ml;}
     { const _ssb=elById('btnSoulShot'); if(_ssb){ const _so=soulShotEnsure(),_k=soulKindForClass(profile.classId); setText(elById('uiSoulShot'),`${_so[_k]}+${_so[_k+'Bless']}祝`); setText(elById('uiSoulShotLbl'),SOULSHOT_CFG[_k].short+(profile.soulShotOn?'開':'關')); _ssb.classList.toggle('on',!!profile.soulShotOn); _ssb.classList.toggle('off',!profile.soulShotOn); _ssb.title=`🔮 ${soulShotLabel(_k,false)} ${_so[_k]}・${soulShotLabel(_k,true)} ${_so[_k+'Bless']}（物理/魔靈分開・祝福上位）・靈魂碎片 ${profile.shards}・祝福碎片 ${_so.blessedShards}（鐵匠製作）・智慧${profile.soulShotOn?'開':'關'}：只打精英/王自動消耗，普攻/技能一下耗1顆、多段多目標只扣1，精英用一般彈、王優先祝福彈，小怪不消耗；一般傷害+30%施速+20%補血祝福+20%，祝福傷害+50%施速+40%補血祝福+20%，增幅全計入遇強同步`; } }
     setText(elById('atkIco'),cm.pIco); setText(elById('atkLbl'),cm.pLbl);
@@ -4394,8 +4532,8 @@
     toast(`售出 ${sold.length} 件，+${earned} 金幣${gemBack?'・'+gemBack+' 顆鑲嵌寶石已自動卸下回背包':''}`,'#ffe25c');
   };
   // 五系統獨立入口（2027-01-02）：開任一面板先關其他四個，不疊面板
-  const SPLIT_PANELS=['gemModal','talentModal','codexModal','skillEvoModal','subClassModal','enchantModal'];
-  function openSplitPanel(id){ Snd.init(); renderGem(); if(id==='enchantModal')renderEnchant(); SPLIT_PANELS.forEach(m=>document.getElementById(m).classList.toggle('hidden',m!==id)); }
+  const SPLIT_PANELS=['gemModal','talentModal','codexModal','skillEvoModal','subClassModal','enchantModal','presetModal'];
+  function openSplitPanel(id){ Snd.init(); renderGem(); if(id==='enchantModal')renderEnchant(); if(id==='gemModal')renderTrig(); if(id==='presetModal')renderPreset(); SPLIT_PANELS.forEach(m=>document.getElementById(m).classList.toggle('hidden',m!==id)); }
   document.getElementById('btnOpenGem').onclick = () => openSplitPanel('gemModal');
   document.getElementById('btnGemClose').onclick = () => document.getElementById('gemModal').classList.add('hidden');
   document.getElementById('btnOpenTalent').onclick = () => openSplitPanel('talentModal');
@@ -4408,6 +4546,8 @@
   document.getElementById('btnSubClassClose').onclick = () => document.getElementById('subClassModal').classList.add('hidden');
   document.getElementById('btnOpenEnchant').onclick = () => openSplitPanel('enchantModal'); // 🔮附魔師獨立入口
   document.getElementById('btnEnchantClose').onclick = () => document.getElementById('enchantModal').classList.add('hidden');
+  document.getElementById('btnOpenPreset').onclick = () => openSplitPanel('presetModal'); // 🎛️配置預設獨立入口
+  document.getElementById('btnPresetClose').onclick = () => document.getElementById('presetModal').classList.add('hidden');
   function resetTalents(useMemory){ normalizeTalents(); const rf=profile.talents.filter(id=>id!=='core').length; if(rf<=0)return toast('尚未學習天賦，無需重置');
     if(useMemory){ const stack=profile.bag.find(x=>x.kind==='gem'&&x.gemCat==='memory'); if(!stack)return toast('沒有記憶石（惡夢以上小王掉落）','#ff8787'); consumeGem('memory',stack.tier,1,stack.gemType); }
     else { if(profile.gold<300)return toast('金幣不足 300'); profile.gold-=300; }
@@ -4543,8 +4683,8 @@
   function doEnterStage(map){
     profile.stage=map; profile.stageLv=mapBaseLv(map)+2; profile.inTower=false;
     const theme=map<=3?'graveyard':map<=6?'crypt':map<=9?'swamp':map<=12?'lava':map<=16?'frost':'abyss';
-    document.getElementById('mapModal').classList.add('hidden'); enterMap(theme,0); state='playing';
-    toast(`${rebirthMapName()}(${mapBaseLv(map)}-${mapTopLv(map)}) ${REGION_NAMES[map-1]}・${mapSizeInfo(map).label}・怪Lv.${mapBaseLv(map)}-${mapTopLv(map)}混在同一圖${mapRebirthCount()?`・♻️轉生加強怪+${mapRebirthLvBonus()}級`:''}・T${Math.min(5,Math.ceil(map/4))}`+(profile.level>mapTopLv(map)?`・⚠️此圖最多升到Lv.${mapTopLv(map)+1}，你Lv.${profile.level}無經驗（掉落照常）${map<20?`，請去練功地圖(${mapTopLv(map)+1}-${mapTopLv(map)+5})`:''}`:''),'#ffe394'); }
+    rollMapMods(map); document.getElementById('mapModal').classList.add('hidden'); enterMap(theme,0); state='playing'; renderMapModChip();
+    toast(`🗺️地圖修正：${mapModsText()}（怪物增益與獎勵成對・計入遇強偵測・不用門票；不喜歡回村重進刷新）\n${rebirthMapName()}(${mapBaseLv(map)}-${mapTopLv(map)}) ${REGION_NAMES[map-1]}・${mapSizeInfo(map).label}・怪Lv.${mapBaseLv(map)}-${mapTopLv(map)}混在同一圖${mapRebirthCount()?`・♻️轉生加強怪+${mapRebirthLvBonus()}級`:''}・T${Math.min(5,Math.ceil(map/4))}`+(profile.level>mapTopLv(map)?`・⚠️此圖最多升到Lv.${mapTopLv(map)+1}，你Lv.${profile.level}無經驗（掉落照常）${map<20?`，請去練功地圖(${mapTopLv(map)+1}-${mapTopLv(map)+5})`:''}`:''),'#ffe394'); }
   function renderMapModal(){ ensureProfile(); const dt=document.getElementById('diffTabs'); dt.innerHTML='';
     DIFFS.forEach(d=>{const b=document.createElement('button');b.type='button';b.className='diff-btn'+(profile.diff===d.id?' act':'');b.textContent=(diffUnlocked(d.id)?'':'🔒')+d.name;b.onclick=()=>{if(!diffUnlocked(d.id))return toast(`🔒 守門員：通關上一難度20張練功地圖並擊敗第20圖（96-100）區域王，才解鎖【${d.name}】（目前已通關 ${(profile.clearedStages||[]).length}/20 圖）`,'#ff8787');profile.diff=d.id;saveNow();renderMapModal();updateHud();};dt.appendChild(b);});
     const _gi=document.getElementById('diffGateInfo'); if(_gi)_gi.innerHTML=diffGateHtml(); // 🚪守門員＋掉落分層明示
@@ -4651,7 +4791,7 @@
     const SW_CAPS=[ // [bcBar按鈕id 或 @功能, 點後保留輪盤開啟, 膠囊標籤（@功能用）]
       ['@sys',0,'⚔️ 技能設定'],['@pet',0,'🦊 寵物'],['@wing',0,'🪽 翅膀'],
       ['@task',0,'📋 任務'],['@mail',0,'✉️ 信件'],['@settings',0,'⚙️ 設定'],['@imprint',0,'🔯 靈魂刻印'],
-      ['btnOpenTalent',0],['btnOpenCodex',0],['btnOpenSkillEvo',0],['btnOpenSubClass',0],['btnOpenEnchant',0],
+      ['btnOpenTalent',0],['btnOpenCodex',0],['btnOpenSkillEvo',0],['btnOpenSubClass',0],['btnOpenEnchant',0],['btnOpenPreset',0],
       ['btnAuto',1],['btnHeal',1],['btnMpHeal',1],['btnParty',0],['btnOpenRift',0],
       ['btnFont',1],['btnFull',0],['btnOpenSlots',0],['btnHome',0],['btnXpPotion',1],
       ['btnSwapStance',1],['btnMute',1],['btnRestartRecoveryMenu',0]];
@@ -6840,7 +6980,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.02-oniroadopt-1';
+  const GAME_VERSION='2027.01.02-undecember-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -7194,6 +7334,39 @@
       document.getElementById('btnEnchantClose').click();
       out.push('enchPanelClosed='+document.getElementById('enchantModal').classList.contains('hidden'));
       document.body.dataset.oniroAdoptTest=out.join(' '); console.log(document.body.dataset.oniroAdoptTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='undecember'){ const out=[];
+      // 觸發連結：連結上限、偵測計入、深淵爆發、聖盾擊殺、小怪不觸發
+      profile.sys.trigLinks=['burst','aegis'];
+      out.push('trigSel='+trigEnsure().join('+'),'trigMultElite='+trigSyncMult('elite').toFixed(2),'trigMultMinion='+trigSyncMult('minion'));
+      enemies=[]; spawnEnemy('elite',player.x+200,player.y,{force:true}); const te=enemies[enemies.length-1];
+      te.hp=te.maxHp=9999999; const thp0=te.hp; texts=[];
+      for(let i=0;i<5;i++)dmgEnemy(te,10,false);
+      out.push('burstDrop='+(thp0-te.hp),'burstText='+texts.some(t=>t.txt.includes('深淵連結爆發')));
+      enemies=[]; spawnEnemy('minion',player.x+200,player.y,{force:true}); const tm=enemies[enemies.length-1];
+      tm.hp=tm.maxHp=9999999; texts=[]; for(let i=0;i<5;i++)dmgEnemy(tm,10,false);
+      out.push('minionNoTrig='+!texts.some(t=>t.txt.includes('深淵連結')));
+      player.hp=Math.round(getStats().maxHp*.5); const php0=player.hp; texts=[];
+      enemies=[]; spawnEnemy('elite',player.x+200,player.y,{force:true}); const tk=enemies[enemies.length-1];
+      tk.hp=1; dmgEnemy(tk,99999,false);
+      out.push('aegisHeal='+(player.hp>php0),'aegisText='+texts.some(t=>t.txt.includes('聖盾連結')));
+      // 地圖修正：進圖roll、獎勵成對、四王不套、重roll刷新
+      profile.stage=1; profile.inTower=false; rollMapMods(1);
+      const mfx=mapModFx('elite');
+      out.push('mapMods='+profile.sys.mapMods.ids.join('+'),'modReward='+mfx.reward.toFixed(2),'kingNoMod='+(mapModFx('dayBoss').reward===1),'modText='+mapModsText());
+      const hpWith=calcElastic('elite',5).hp, rwWith=calcElastic('elite',5).rewardMult;
+      profile.sys.mapMods.active=false;
+      out.push('modHpUp='+(hpWith>=calcElastic('elite',5).hp),'modRwUp='+(rwWith>calcElastic('elite',5).rewardMult));
+      profile.sys.mapMods.active=true; renderMapModChip();
+      out.push('modChip='+document.getElementById('uiMapModChip').textContent);
+      // 配置預設：保存打王、改設定、保存刷圖、切回打王還原
+      profile.soulShotOn=true; profile.auto=false; profile.sys.trigLinks=['echo','execute']; savePreset('boss');
+      profile.soulShotOn=false; profile.auto=true; profile.sys.trigLinks=[]; savePreset('farm');
+      applyPreset('boss');
+      out.push('presetBossSoul='+profile.soulShotOn,'presetBossAuto='+profile.auto,'presetBossTrig='+profile.sys.trigLinks.join('+'));
+      applyPreset('farm');
+      out.push('presetFarmSoul='+profile.soulShotOn,'presetFarmAuto='+profile.auto,'presetFarmTrig='+profile.sys.trigLinks.length);
+      out.push('capPreset='+!!document.querySelector('.sw-cap[data-btn="btnOpenPreset"]'),'caps='+document.querySelectorAll('.sw-cap').length);
+      document.body.dataset.undecemberTest=out.join(' '); console.log(document.body.dataset.undecemberTest); }
     if(new URLSearchParams(location.search).get('autotest')==='gems'){ profile.diff='hell';profile.stage=17;profile.stageLv=83;profile.souls=9;profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.map(t=>makeGem(t.cat,t.cat==='core'||t.cat==='drill'?1:2,t.id==='str'?3:2,t.id))]); GEM_TYPE_LIST.forEach(t=>recordCodex(t.cat,t.id,2,1)); profile.equipped.weapon.sockets=3; synthesizeGem('attr',2,'str'); socketGem('aura',2,'weapon',true,'auPower'); socketGem('summon',2,'weapon',false,'sumHoly'); useDrill('armor','drillDivine'); renderGem(); document.getElementById('gemModal').classList.remove('hidden'); announce('🏆 區域王擊敗！','公告自動消失・不用按確定・保持橫版',{}); }
     if(new URLSearchParams(location.search).get('autotest')==='gemcolors'){ profile.diff='normal'; profile.bag=normalizeStacks([...GEM_COLORS.map((c,i)=>makeGem('attr',2,i===0?3:1,'str',c.id)),makeGem('support',3,3,'sChain','orange'),makeGem('ability',3,1,'abStr','blue')]); const drops={}; ['normal','hard','chaos'].forEach(d=>{profile.diff=d;drops[d]={};for(let i=0;i<4000;i++){const col=rollGemColor('zoneBoss',300);drops[d][col]=(drops[d][col]||0)+1;}}); profile.diff='normal'; synthesizeGem('attr',2,'str','white'); synthesizeGem('support',3,'sChain','orange'); profile.equipped.weapon.sockets=3; profile.equipped.weapon.socketed=[]; socketGem('ability',3,'weapon',false,'abStr','blue'); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemColor==='gold'); npcTab='cube'; renderTri(); document.getElementById('triModal').classList.remove('hidden'); document.body.dataset.gemColorTest=`bag=${profile.bag.map(x=>x.gemColor+'T'+x.tier+'x'+x.count).join(',')} socketed=${profile.equipped.weapon.socketed.map(g=>g.gemColor).join(',')} drops=${JSON.stringify(drops)} statsPower=${getStats().power}`; console.log(document.body.dataset.gemColorTest); }
     if(new URLSearchParams(location.search).get('autotest')==='attrs'){ profile.level=20;profile.attrPts=8;profile.attrsAlloc={str:10,vit:6,agi:4,int:8,spi:6,cha:4};profile.attrGrow={str:5,vit:3,agi:4,int:6,spi:4,cha:2};profile.behavior={str:72,vit:40,agi:88,int:65,spi:52,cha:30};profile.bag=normalizeStacks([...profile.bag,makeItem('weapon',5,5),makeItem('amulet',4,4),makeGem('ability',3,3,'abCha'),makeGem('memory',2,1,'memSkill')]);selectedBagIdx=profile.bag.findIndex(x=>x.kind!=='gem'&&x.tier>=5);renderTri();document.getElementById('triModal').classList.remove('hidden'); }
