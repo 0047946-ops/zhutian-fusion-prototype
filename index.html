@@ -6371,14 +6371,47 @@
       Snd.shield(); toast(`🔨 ${SLOTS[slot].name}【${it.name}】強化 +${it.enhance} 成功${awk}`,'#ffe25c'); }
     else toast(`🔨 強化失敗（成功率${Math.round(rate*100)}%・不降級・金幣-${cost}）`,'#ff8787');
     saveNow(); renderTri(); updateHud(); return it.enhance; }
+  // ♻️ 分解自選（2027-01-02 使用者指示）：預設不勾任何一件，玩家手動勾選；全選/取消全選只是輔助，絕不自動勾選
+  let dismSel=new Set(), dismShow=60; // dismShow：分解清單分批顯示（背包無上限，防幾千件一次渲染卡死）
+  function dismantleEligible(it){ return !!it&&it.kind!=='gem'&&it.kind!=='mat'&&!!SLOTS[it.slot]; }
+  function dismantleYield(it){ const rarIdx=Math.max(0,RARITIES.findIndex(r=>r.id===it.rarity)), crafted=!!it.crafted;
+    return {rarIdx,crafted,gold:crafted?Math.min(Math.round(itemPowBase(it)*0.8)+50,getRar(it.rarity).sell*2):Math.round(itemPowBase(it)*0.8)+50,
+      souls:crafted?0:(rarIdx>=3?2:rarIdx>=2?1:0), skull:crafted?0:(rarIdx>=4?2:rarIdx>=3?1:0),
+      cry:imprintCrystalGain(it,rarIdx,crafted)}; } // 商店/賭注/方塊產物不給結晶/靈魂/骷髏，防循環套利
+  function dismantleWarn(it){ return (it.enhance||0)>0||Math.max(0,RARITIES.findIndex(r=>r.id===it.rarity))>=5; } // 已強化/橘裝/金裝：紅框警告，防誤分解
+  function dismSelValid(){ const bag=new Set(profile.bag||[]); dismSel=new Set([...dismSel].filter(it=>bag.has(it)&&dismantleEligible(it))); return dismSel; }
+  function dismTotals(){ const t={n:0,gold:0,cry:0,souls:0,skull:0,warn:[]};
+    dismSelValid().forEach(it=>{ const y=dismantleYield(it); t.n++; t.gold+=y.gold; t.cry+=y.cry; t.souls+=y.souls; t.skull+=y.skull; if(dismantleWarn(it))t.warn.push(it); }); return t; }
+  function dismBarHtml(t){ return `已選 <b>${t.n}</b> 件・預估回收 金幣+${t.gold.toLocaleString()}・🔯刻印結晶+${t.cry}・靈魂石+${t.souls}・骷髏幣+${t.skull}${t.warn.length?`・<b style="color:#ff8787">⚠️含已強化/橘金 ${t.warn.length} 件</b>`:''}`; }
+  function dismRefreshBar(nb){ const t=dismTotals(), bar=nb.querySelector('#dismBar'), btn=nb.querySelector('#dismGo');
+    if(bar)bar.innerHTML=dismBarHtml(t);
+    if(btn){ btn.textContent=`♻️ 分解已選 ${t.n} 件`; btn.disabled=!t.n; btn.style.opacity=t.n?'1':'.45'; } }
+  function dismantleSelected(){ const t=dismTotals();
+    if(!t.n)return toast('尚未勾選要分解的裝備（預設不勾，請手動勾選）','#ffd43b');
+    const warnTxt=t.warn.length?`\n⚠️ 其中 ${t.warn.length} 件是已強化／橘裝／金裝：${t.warn.slice(0,8).map(it=>`【${it.name}${it.enhance?'+'+it.enhance:''}】`).join('')}${t.warn.length>8?'…等':''}\n分解後無法復原，請確認不是誤勾。`:'';
+    gameDialog({title:'♻️ 確認分解已選裝備',
+      msg:`將分解 ${t.n} 件裝備，預估回收：\n金幣 +${t.gold.toLocaleString()}・🔯刻印結晶 +${t.cry}・靈魂石 +${t.souls}・骷髏幣 +${t.skull}\n（商店/賭博/方塊產物不給結晶/靈魂石/骷髏幣；鑲嵌寶石自動卸下回背包；紫裝以上另有機率掉寶石）${warnTxt}`,
+      ok:`確認分解 ${t.n} 件`,cancel:'取消',
+      onOk:()=>{ const items=[...dismSelValid()]; if(!items.length)return;
+        const eat=new Set(items); profile.bag=profile.bag.filter(x=>!eat.has(x));
+        let gold=0,cry=0,souls=0,skull=0,back=0; const gemNames=[];
+        items.forEach(it=>{ back+=returnSocketedGems(it); const y=dismantleYield(it);
+          gold+=y.gold; cry+=y.cry; souls+=y.souls; skull+=y.skull;
+          if(!y.crafted&&y.rarIdx>=3&&Math.random()<.6){ const g=rollGemDrop('elite',120); addToBag(g); gemNames.push(`${g.name}T${g.tier}`); } });
+        profile.gold+=gold; profile.souls+=souls; profile.skullCoins=(profile.skullCoins||0)+skull;
+        imprintLoad().crystals+=cry; imprintSave(); // 🔯刻印結晶四人物共用
+        dismSel.clear(); selectedBagIdx=-1; Snd.loot(); saveNow(); renderTri(); updateHud();
+        toast(`♻️ 已分解 ${items.length} 件：金幣+${gold.toLocaleString()}・🔯刻印結晶+${cry}${souls?'・靈魂石+'+souls:''}${skull?'・骷髏幣+'+skull:''}${gemNames.length?'・掉寶石 '+gemNames.join('、'):''}${back?'・'+back+'顆鑲嵌寶石自動卸下回背包':''}`,'#69db7c');
+        return {n:items.length,gold,cry,souls,skull,back,gems:gemNames.length}; },
+      onCancel:()=>toast('已取消分解，勾選保留、沒有消耗任何裝備','#ffd43b')});
+    return t; }
   function smithDismantle(idx){ const it=profile.bag[idx];
-    if(!it||it.kind==='gem'||it.kind==='mat'||!SLOTS[it.slot])return toast('只能分解背包裝備','#ff8787');
-    profile.bag.splice(idx,1); const back=returnSocketedGems(it);
-    const rarIdx=Math.max(0,RARITIES.findIndex(r=>r.id===it.rarity));
-    const crafted=!!it.crafted; const gold=crafted?Math.min(Math.round(itemPowBase(it)*0.8)+50,getRar(it.rarity).sell*2):Math.round(itemPowBase(it)*0.8)+50, souls=crafted?0:(rarIdx>=3?2:rarIdx>=2?1:0), skull=crafted?0:(rarIdx>=4?2:rarIdx>=3?1:0); // 商店/賭注/方塊產物分解不回靈魂/骷髏，防循環套利
+    if(!dismantleEligible(it))return toast('只能分解背包裝備','#ff8787');
+    profile.bag.splice(idx,1); dismSel.delete(it); const back=returnSocketedGems(it);
+    const y=dismantleYield(it), gold=y.gold, souls=y.souls, skull=y.skull, _cry=y.cry;
     profile.gold+=gold; profile.souls+=souls; profile.skullCoins=(profile.skullCoins||0)+skull;
-    const _cry=imprintCrystalGain(it,rarIdx,crafted); imprintLoad().crystals+=_cry; imprintSave(); // 🔯分解得刻印結晶（四人物共用）
-    let gemTxt=''; if(!crafted&&rarIdx>=3&&Math.random()<.6){ const g=rollGemDrop('elite',120); addToBag(g); gemTxt=`・${g.name}T${g.tier}`; }
+    imprintLoad().crystals+=_cry; imprintSave(); // 🔯分解得刻印結晶（四人物共用）
+    let gemTxt=''; if(!y.crafted&&y.rarIdx>=3&&Math.random()<.6){ const g=rollGemDrop('elite',120); addToBag(g); gemTxt=`・${g.name}T${g.tier}`; }
     Snd.loot(); toast(`♻️ 分解【${it.name}】金幣+${gold}・🔯刻印結晶+${_cry}${souls?'・靈魂石+'+souls:''}${skull?'・骷髏幣+'+skull:''}${gemTxt}${back?'・'+back+'顆寶石自動卸下回背包':''}`,'#69db7c');
     selectedBagIdx=-1; saveNow(); renderTri(); updateHud(); return gold; }
   function smithReroll(slot,mode){ const it=profile.equipped[slot]; if(!it)return toast('該部位未裝備','#ff8787');
@@ -6401,7 +6434,7 @@
         <span style="display:flex;gap:3px;flex-wrap:wrap"><button type="button" class="btn-dark" data-enh="${slot}" ${enh>=20?'disabled style="opacity:.45"':''}>${enh>=20?'+20滿':'強化+'+(enh+1)+' '+enhanceCost(it)+'金・'+Math.round(enhanceRate(it)*100)+'%'}</button>
         <button type="button" class="btn-dark" data-reroll="${slot}">洗煉數值900</button>
         <button type="button" class="btn-dark" data-rerollattr="${slot}">洗煉六維600</button></span></div>`; }).join('');
-    const bagEq=profile.bag.map((it,i)=>({it,i})).filter(x=>x.it.kind!=='gem'&&x.it.kind!=='mat'&&SLOTS[x.it.slot]).slice(0,14);
+    dismSelValid(); const bagEqAll=profile.bag.map((it,i)=>({it,i})).filter(x=>dismantleEligible(x.it)); const bagEq=bagEqAll.slice(0,dismShow); const _dt=dismTotals();
     const _so=soulShotEnsure();
     const _soulHtml=`<div style="margin:6px 0;padding:6px;border:1px solid #5f3dc4;border-radius:8px"><div style="color:#e0aaff;font-weight:900">🔮 靈魂彈製作（鐵匠・物理/魔靈分開・祝福上位）</div>`
       +`<div style="color:var(--dim);font-size:11px">持有：物理靈魂彈 ${_so.phys}・祝福物理 ${_so.physBless}・魔靈彈 ${_so.magic}・祝福魔靈 ${_so.magicBless}（每種上限${SOULSHOT_CAP}）<br>一般彈傷害+30%・施速+20%・補血/祝福+20%；祝福彈傷害+50%・施速+40%・補血/祝福+20%。智慧自動只打精英/王：普攻/技能一下耗1顆（多段多目標只扣1），精英用一般彈省祝福彈，王優先祝福彈，小怪不消耗；武器發光（物理橙/魔靈紫/祝福金），增幅全計入遇強同步。</div>`
@@ -6410,14 +6443,27 @@
       +`<div style="color:var(--dim);font-size:11px;margin-top:3px">材料：靈魂碎片 🧩${profile.shards}（精英/王掉）・祝福碎片 ✨${_so.blessedShards}（只王掉：小王25%/區王50%/大王1/四王2）</div></div>`;
     nb.innerHTML=_soulHtml+`<div style="color:var(--dim)">🔨 鐵匠：12部位強化上限 <b style="color:#ffe25c">+20</b>（+10覺醒I屬性再+25%、+20覺醒II再+60%・失敗不降級）・分解得金幣/🔯刻印結晶/靈魂/骷髏幣/寶石・洗煉依部位/T階/顏色基礎區間重骰（有上限，不會越洗越高無限成長）</div>`
       +eqRows
-      +`<div style="margin-top:8px;font-weight:900">♻️ 分解背包裝備（寶石自動卸下回背包）</div>`
-      +(bagEq.length?bagEq.map(({it,i})=>`<div class="wp-item"><span style="color:${getRar(it.rarity).color}">${SLOTS[it.slot].ico}[${getRar(it.rarity).name}] T${it.tier} ${it.name} +${it.enhance||0}</span><button type="button" class="btn-dark" data-dismantle="${i}">分解</button></div>`).join('')
+      +`<div style="margin-top:8px;font-weight:900">♻️ 分解背包裝備（自選勾選・共 ${bagEqAll.length} 件可分解・鑲嵌寶石自動卸下回背包）</div>`
+      +(bagEqAll.length?`<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:4px 0"><button type="button" class="btn-dark" data-dism-all="1">全選</button><button type="button" class="btn-dark" data-dism-none="1">取消全選</button><span id="dismBar" style="flex:1 1 200px;font-size:11.5px">${dismBarHtml(_dt)}</span><button type="button" class="btn-dark" id="dismGo" ${_dt.n?'':'disabled style="opacity:.45"'}>♻️ 分解已選 ${_dt.n} 件</button></div>`
+        +`<div style="color:var(--dim);font-size:11px">預設不勾任何一件，請手動勾選要分解的裝備；<span style="color:#ff8787">紅框＝已強化／橘裝／金裝</span>，勾選與分解前都會警告確認。身上穿著的裝備、寶石、材料不能分解。</div>`
+        +bagEq.map(({it,i})=>{ const sel=dismSel.has(it), warn=dismantleWarn(it);
+          return `<div class="wp-item" data-dism-row="${i}" style="${sel?'border-color:#69db7c;':warn?'border-color:#ff6b6b;':''}"><label style="display:flex;align-items:center;gap:7px;flex:1 1 150px;min-width:0;cursor:pointer;min-height:36px"><input type="checkbox" data-dism-check="${i}" ${sel?'checked':''} style="width:22px;height:22px;flex:none;accent-color:#69db7c"><span style="color:${getRar(it.rarity).color};overflow-wrap:anywhere">${SLOTS[it.slot].ico}[${getRar(it.rarity).name}] T${it.tier} ${it.name} +${it.enhance||0}${warn?' <b style="color:#ff8787">⚠️已強化/橘金</b>':''}${it.crafted?' <span style="color:var(--dim)">(產物・不給結晶)</span>':''}</span></label><button type="button" class="btn-dark" data-dismantle="${i}">分解</button></div>`; }).join('')
+        +(bagEqAll.length>dismShow?`<button type="button" class="btn-dark full" data-dism-more="1" style="margin-top:4px">顯示更多（已顯示 ${bagEq.length}/${bagEqAll.length} 件，還有 ${bagEqAll.length-dismShow} 件）</button>`:'')
         :'<div style="color:var(--dim)">背包沒有可分解裝備</div>');
     nb.querySelectorAll('[data-soulcraft]').forEach(b=>b.onclick=()=>{ const [k,bl,n]=b.dataset.soulcraft.split(':'); soulShotCraft(k,bl==='1',+n); renderTri(); });
     nb.querySelectorAll('[data-enh]').forEach(b=>b.onclick=()=>smithEnhance(b.dataset.enh));
     nb.querySelectorAll('[data-reroll]').forEach(b=>b.onclick=()=>smithReroll(b.dataset.reroll,'stats'));
     nb.querySelectorAll('[data-rerollattr]').forEach(b=>b.onclick=()=>smithReroll(b.dataset.rerollattr,'attrs'));
-    nb.querySelectorAll('[data-dismantle]').forEach(b=>b.onclick=()=>smithDismantle(+b.dataset.dismantle)); }
+    nb.querySelectorAll('[data-dismantle]').forEach(b=>b.onclick=()=>smithDismantle(+b.dataset.dismantle));
+    nb.querySelectorAll('[data-dism-check]').forEach(c=>c.onchange=()=>{ const it=profile.bag[+c.dataset.dismCheck]; if(!dismantleEligible(it))return;
+      if(c.checked)dismSel.add(it); else dismSel.delete(it);
+      const row=c.closest('[data-dism-row]'); if(row)row.style.borderColor=c.checked?'#69db7c':(dismantleWarn(it)?'#ff6b6b':'');
+      dismRefreshBar(nb); });
+    const _da=nb.querySelector('[data-dism-all]'); if(_da)_da.onclick=()=>{ bagEqAll.forEach(({it})=>dismSel.add(it)); renderTri();
+      toast(`已全選 ${bagEqAll.length} 件（已強化/橘裝/金裝紅框標示），分解前會再列出確認；按「取消全選」可全部取消`,'#ffd43b'); };
+    const _dn=nb.querySelector('[data-dism-none]'); if(_dn)_dn.onclick=()=>{ dismSel.clear(); renderTri(); toast('已取消全部勾選','#ffd43b'); };
+    const _dm=nb.querySelector('[data-dism-more]'); if(_dm)_dm.onclick=()=>{ dismShow+=120; renderTri(); };
+    const _dg=nb.querySelector('#dismGo'); if(_dg)_dg.onclick=()=>dismantleSelected(); }
   // ---- 因果碎片兌換 ----
   function causalExchange(kind){ const s=extraEnsure();
     const cost={blue:10,xp:8,gem:15,skull:6}[kind]||10;
@@ -6658,7 +6704,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.02-shortcutfix-1';
+  const GAME_VERSION='2027.01.02-dismselect-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
