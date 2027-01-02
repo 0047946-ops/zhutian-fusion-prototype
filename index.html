@@ -1724,6 +1724,7 @@
     {id:'critmod',ico:'🎯',name:'暴擊威能',src:'紫裝「技能暴擊+8%」',desc:'暴擊率提高'}];
   function powerDef(id){ return POWER_DEFS.find(p=>p.id===id)||null; }
   function powerIdOfItem(it){ if(!it)return null;
+    if(it.uniqueId&&['execute','blooddrink','undying','rage'].includes(it.uniqueId))return it.uniqueId;
     if(it.ruleFx){ if(it.ruleFx.startsWith('處決'))return 'execute'; if(it.ruleFx.startsWith('吸血'))return 'blooddrink';
       if(it.ruleFx.startsWith('不屈'))return 'undying'; if(it.ruleFx.startsWith('狂怒'))return 'rage'; }
     if(it.skillMod){ if(it.skillMod.includes('連鎖'))return 'chainmod'; if(it.skillMod.includes('範圍'))return 'areamod';
@@ -2109,7 +2110,7 @@
     profile.stage=Math.max(1,Math.min(20,profile.stage)); profile.unlockedStage=Math.max(1,Math.min(20,profile.unlockedStage));
     if(!profile.inTower) profile.stageLv=mapBaseLv(profile.stage)+2; else profile.stageLv=profile.stageLv||profile.level||1; profile.worldline=profile.worldline||{}; profile.towerBest=profile.towerBest||{}; profile.bossLadder=profile.bossLadder||{};
     profile.equipped=profile.equipped||{}; if(profile.equipped.ring&&!profile.equipped.ring1){profile.equipped.ring1=profile.equipped.ring; delete profile.equipped.ring;}
-    (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); profile.bag=normalizeStacks(profile.bag||[]); profile.stash=normalizeStacks(profile.stash||[]); profile.gemProf=profile.gemProf||{}; profile.gemProfType=profile.gemProfType||{}; profile.gemCodex=profile.gemCodex||{}; profile.bagFilter=profile.bagFilter||'all'; normalizeTalents(); ensureAttrs(); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(it=>{normalizeItemAttrs(it);normalizeItemSockets(it);clampItemStats(it);}); profile.saveVer=10; [...(profile.bag||[]),...(profile.stash||[])].forEach(it=>{if(it.kind==='gem')recordCodex(it.gemCat,it.gemType||gemType(it.gemCat)?.id,it.tier,0,it.gemColor);}); [['function:fPickup','function:fMove'],['function:fAutoPickup','function:fEvade']].forEach(([o,n])=>{ const oc=profile.gemCodex[o]; if(oc){ const nc=profile.gemCodex[n]||(profile.gemCodex[n]={seen:0,maxTier:0,maxColor:0}); nc.seen+=oc.seen||0; nc.maxTier=Math.max(nc.maxTier||0,oc.maxTier||0); nc.maxColor=Math.max(nc.maxColor||0,oc.maxColor||0); delete profile.gemCodex[o]; } const op=profile.gemProfType[o]; if(op){ const np=profile.gemProfType[n]; if(!np||op.lv>np.lv)profile.gemProfType[n]=op; delete profile.gemProfType[o]; } }); Object.values(profile.equipped||{}).forEach(it=>(it?.socketed||[]).forEach(g=>{const OLD={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi',fPickup:'fMove',fAutoPickup:'fEvade'};if(OLD[g.gemType])g.gemType=OLD[g.gemType];g.gemType=g.gemType||gemType(g.gemCat)?.id;g.name=gemType(g.gemCat,g.gemType).name;normalizeGemColor(g);recordCodex(g.gemCat,g.gemType,g.tier,0,g.gemColor);})); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(normalizeItemSockets); if(profile.bag.length>BAG_CAP){profile.stash.push(...profile.bag.splice(BAG_CAP));} }
+    (profile.bag||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); (profile.stash||[]).forEach(it=>{if(it.slot==='ring')it.slot='ring1';}); profile.bag=normalizeStacks(profile.bag||[]); profile.stash=normalizeStacks(profile.stash||[]); profile.gemProf=profile.gemProf||{}; profile.gemProfType=profile.gemProfType||{}; profile.gemCodex=profile.gemCodex||{}; profile.bagFilter=profile.bagFilter||'all'; normalizeTalents(); ensureAttrs(); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(it=>{normalizeItemAttrs(it);normalizeItemSockets(it);clampItemStats(it);if(typeof normalizeGearV2==='function')normalizeGearV2(it);}); profile.saveVer=10; [...(profile.bag||[]),...(profile.stash||[])].forEach(it=>{if(it.kind==='gem')recordCodex(it.gemCat,it.gemType||gemType(it.gemCat)?.id,it.tier,0,it.gemColor);}); [['function:fPickup','function:fMove'],['function:fAutoPickup','function:fEvade']].forEach(([o,n])=>{ const oc=profile.gemCodex[o]; if(oc){ const nc=profile.gemCodex[n]||(profile.gemCodex[n]={seen:0,maxTier:0,maxColor:0}); nc.seen+=oc.seen||0; nc.maxTier=Math.max(nc.maxTier||0,oc.maxTier||0); nc.maxColor=Math.max(nc.maxColor||0,oc.maxColor||0); delete profile.gemCodex[o]; } const op=profile.gemProfType[o]; if(op){ const np=profile.gemProfType[n]; if(!np||op.lv>np.lv)profile.gemProfType[n]=op; delete profile.gemProfType[o]; } }); Object.values(profile.equipped||{}).forEach(it=>(it?.socketed||[]).forEach(g=>{const OLD={abSpeed:'abAgi',abMove:'abAgi',abCritDmg:'abStr',abEvade:'abAgi',abHit:'abInt',abCooldown:'abSpi',fPickup:'fMove',fAutoPickup:'fEvade'};if(OLD[g.gemType])g.gemType=OLD[g.gemType];g.gemType=g.gemType||gemType(g.gemCat)?.id;g.name=gemType(g.gemCat,g.gemType).name;normalizeGemColor(g);recordCodex(g.gemCat,g.gemType,g.tier,0,g.gemColor);})); [...(profile.bag||[]),...(profile.stash||[]),...Object.values(profile.equipped||{})].forEach(normalizeItemSockets); if(profile.bag.length>BAG_CAP){profile.stash.push(...profile.bag.splice(BAG_CAP));} }
   const MAPS = [
     { id:'citadel',   name:'命令要塞', isSafe:true,  bg:'bg_village',   lv:[0,0],   desc:'安全主城・商人交易／賭注／合成／倉庫／傳送' },
     { id:'graveyard', name:'荒廢墓園', isSafe:false, bg:'bg_graveyard', lv:[1,15],  desc:'Lv.1–15',
@@ -2777,8 +2778,8 @@
     toast(`🔷 金幣靈魂石合成：消耗 ${pr} 金＋2 靈魂石 → 合成出【${getRar(it.rarity).name}】${it.name}。🔒 產出未自動列入材料，要再合成請手動點選`,getRar(it.rarity).color);
     saveNow(); renderTri(); return it; }
   let _statsCache=null,_statsCacheAt=0;
-  function getStats(){ const now=performance.now(); if(_statsCache&&now-_statsCacheAt<50)return _statsCache;
-    _statsCache=getStatsRaw(); _statsCacheAt=now; return _statsCache; } // 50ms 快取：同幀 update/render/HUD 多次呼叫只算一次（修卡頓）
+  function getStats(){ const now=performance.now(); if(_statsCache&&now-_statsCacheAt<50)return {..._statsCache};
+    _statsCache=getStatsRaw(); _statsCacheAt=now; return {..._statsCache}; } // 50ms 快取回淺拷貝：包裝層會改 st 數值，回同一物件會疊乘戰力（裝備v2實測抓到）
   function getStatsRaw() {
     const lv = Math.max(1, profile.level || 1);
     let dmg = 56 + (lv - 1) * 16, hp = 420 + (lv - 1) * 82, shield = 90 + (lv - 1) * 15;
@@ -4671,9 +4672,9 @@
         .filter(x=>(x[1]||0)||(x[2]||0)).map(([lbl,a,b])=>{const d=(a||0)-(b||0);return `<div>${lbl} ${b||0} → <b>${a||0}</b> ${d?`<span class="${d>0?'up':'dn'}">(${d>0?'+↑':'↓'}${d})</span>`:''}</div>`;}).join('');
       cmp.innerHTML = `<div class="cmp-cols">
         <div class="cmp-col"><div style="color:var(--dim);font-weight:900;">現在裝備・${SLOTS[sel.slot].name}</div>
-          ${cur?`<div style="color:${curRc.color};font-weight:900;">[${curRc.name}・${curRc.label}] T${cur.tier} ${cur.name}</div>${enchantText(cur)?`<div style="color:#d0bfff;">${enchantText(cur)}</div>`:''}<div>六維詞綴 ${itemAttrsText(cur)}</div><div style="color:#9ce3ff;">${socketDetail(cur)}</div>`:'<div>未裝備</div>'}</div>
+          ${cur?`<div style="color:${curRc.color};font-weight:900;">[${curRc.name}・${curRc.label}] T${cur.tier} ${cur.name}</div>${enchantText(cur)?`<div style="color:#d0bfff;">${enchantText(cur)}</div>`:''}${typeof gearCardHtml==='function'?gearCardHtml(cur):''}<div>六維詞綴 ${itemAttrsText(cur)}</div><div style="color:#9ce3ff;">${socketDetail(cur)}</div>`:'<div>未裝備</div>'}</div>
         <div class="cmp-col"><div style="color:${rc.color};font-weight:900;">選取・[${rc.name}・${rc.label}] T${sel.tier} ${sel.name}</div>
-          ${enchantText(sel)?`<div style="color:#d0bfff;">${enchantText(sel)}</div>`:''}<div>六維需求 ${reqText(sel)} ${reqCheck(sel).ok?'<b style="color:#69db7c">達標可穿</b>':'<b style="color:#ff8787">未達標</b>'}</div><div>六維詞綴 ${itemAttrsText(sel)}</div><div style="color:#9ce3ff;">${socketDetail(sel)}</div>${(()=>{const pv=swapGemPreview(cur,sel);return pv?`<div style="color:#69db7c;font-weight:900;">💎 換裝寶石自動鑲嵌：現在裝備 ${pv.total} 顆 → 新裝空孔 ${pv.free} 個，自動鑲入 ${pv.moved} 顆${pv.movedNames?'（'+pv.movedNames+'）':''}${pv.back?`；<span style="color:#ffd43b">洞數不足 ${pv.back} 顆（${pv.backNames}）自動卸下回背包</span>`:''}，不會遺失。</div>`:'';})()}${socketedGemsOf(sel).length?`<div style="color:#ffd43b;font-weight:900;">⚠️ 已鑲嵌 ${socketedGemsOf(sel).length} 顆寶石（${socketedGemNames(sel)}）：賣出時自動卸下回背包，不會跟著賣掉。</div>`:''}${statRows}
+          ${enchantText(sel)?`<div style="color:#d0bfff;">${enchantText(sel)}</div>`:''}${typeof gearCardHtml==='function'?gearCardHtml(sel):''}<div>六維需求 ${reqText(sel)} ${reqCheck(sel).ok?'<b style="color:#69db7c">達標可穿</b>':'<b style="color:#ff8787">未達標</b>'}</div><div>六維詞綴 ${itemAttrsText(sel)}</div><div style="color:#9ce3ff;">${socketDetail(sel)}</div>${(()=>{const pv=swapGemPreview(cur,sel);return pv?`<div style="color:#69db7c;font-weight:900;">💎 換裝寶石自動鑲嵌：現在裝備 ${pv.total} 顆 → 新裝空孔 ${pv.free} 個，自動鑲入 ${pv.moved} 顆${pv.movedNames?'（'+pv.movedNames+'）':''}${pv.back?`；<span style="color:#ffd43b">洞數不足 ${pv.back} 顆（${pv.backNames}）自動卸下回背包</span>`:''}，不會遺失。</div>`:'';})()}${socketedGemsOf(sel).length?`<div style="color:#ffd43b;font-weight:900;">⚠️ 已鑲嵌 ${socketedGemsOf(sel).length} 顆寶石（${socketedGemNames(sel)}）：賣出時自動卸下回背包，不會跟著賣掉。</div>`:''}${statRows}
           <div style="display:flex;gap:5px;margin-top:6px;">
             <button type="button" class="btn-dark" id="actEquip">裝備</button>
             <button type="button" class="btn-dark" id="actToStash">存倉庫</button>
@@ -5715,9 +5716,27 @@
     if(it.rarity==='orange'||it.rarity==='gold')it.ruleFx=['處決：低血敵人傷害+30%','吸血：擊殺回血3%','不屈：致命傷保留1點生命（60秒）','狂怒：血量越低傷害越高'][Math.floor(Math.random()*4)];
     if(ri>=2&&Math.random()<.18)it.negAffix=['移速-5%','藥水效果-10%','受傷+4%','法力消耗+12%'][Math.floor(Math.random()*4)]; // 負詞綴保留，玩家自行判斷
     it.affixPow=it.affixes.reduce((a,x)=>a+x.roll,0)/100; return it; };
-  function setResonance(){ const cnt={}; Object.values(profile.equipped||{}).forEach(it=>{ if(it&&it.setName)cnt[it.setName]=(cnt[it.setName]||0)+1; });
-    let dmg=0,hp=0,mf=0; Object.entries(cnt).forEach(([n,c])=>{ if(c>=2)dmg+=.04; if(c>=3)hp+=.06; if(c>=4){dmg+=.06;mf+=15;} });
-    return {cnt,dmg,hp,mf}; }
+  // 套裝擴充（第二版）：各顏色專屬套裝、套裝件一律數值型，2/3/4件逐段、不同顏色分開算鼓勵2+2混搭
+  const SET_BONUS={ '翠綠守望':{2:{dmg:.04},3:{hp:.06},4:{dmg:.06,mf:15}},
+    '奧術專精':{2:{crit:4},3:{atk:.05},4:{crit:6,dmg:.04}},
+    '黃金工藝':{2:{dmg:.05},3:{hp:.05},4:{dmg:.07,mf:10}},
+    '虛空史詩':{2:{dmg:.05},3:{cdr:.05},4:{dmg:.08}},
+    '傳說餘燼':{2:{hp:.08,shield:.08},3:{red:.04},4:{dmg:.08,thorns:.06}},
+    '神話永恆':{2:{hp:.10,shield:.10},3:{red:.05,dmg:.05},4:{dmg:.10,mf:15,thorns:.08}} };
+  function setBonusText(name,c){ const b=SET_BONUS[name]; if(!b)return '';
+    const seg=(k)=>{ const x=b[k]; if(!x)return ''; const parts=[];
+      if(x.dmg)parts.push('增傷+'+Math.round(x.dmg*100)+'%'); if(x.hp)parts.push('生命+'+Math.round(x.hp*100)+'%');
+      if(x.shield)parts.push('護盾+'+Math.round(x.shield*100)+'%'); if(x.crit)parts.push('暴擊+'+x.crit+'%');
+      if(x.atk)parts.push('攻速+'+Math.round(x.atk*100)+'%'); if(x.cdr)parts.push('冷卻-'+Math.round(x.cdr*100)+'%');
+      if(x.red)parts.push('減傷+'+Math.round(x.red*100)+'%'); if(x.mf)parts.push('掉寶率+'+x.mf);
+      if(x.thorns)parts.push('反傷+'+Math.round(x.thorns*100)+'%');
+      return k+'件:'+parts.join(' '); };
+    return [2,3,4].map(seg).filter(Boolean).join('・')+(c<4?'（下一段 '+(c<2?2:c+1)+' 件）':'（已滿段）'); }
+  function setResonance(){ const cnt={}; Object.values(profile.equipped||{}).forEach(it=>{ if(it&&it.setName&&!(it.gearType==='unique'&&!it.oldGear))cnt[it.setName]=(cnt[it.setName]||0)+1; });
+    const out={cnt,dmg:0,hp:0,mf:0,crit:0,atk:0,cdr:0,shield:0,red:0,thorns:0};
+    Object.entries(cnt).forEach(([n,c])=>{ const b=SET_BONUS[n]||{2:{dmg:.04},3:{hp:.06},4:{dmg:.06,mf:15}};
+      [2,3,4].forEach(k=>{ if(c>=k&&b[k])Object.entries(b[k]).forEach(([key,v])=>{ out[key]=(out[key]||0)+v; }); }); });
+    return out; }
   function oneClickEquip(){ let changed=0,movedGems=0,backGems=0; const backNames=[]; Object.keys(SLOTS).forEach(slot=>{ const cur=profile.equipped[slot];
       const cands=profile.bag.map((it,i)=>({it,i})).filter(x=>x.it&&x.it.slot===slot&&x.it.kind!=='gem')
         .sort((a,b)=>(RARITIES.findIndex(r=>r.id===b.it.rarity)-RARITIES.findIndex(r=>r.id===a.it.rarity))||(itemPow(b.it)-itemPow(a.it)));
@@ -5730,7 +5749,7 @@
     const house=s.house,houseDmg=Math.min(.05,(house.forge||0)*.01),houseHp=Math.min(.05,(house.bed||0)*.01);
     st.rawDmg=Math.round(st.rawDmg*(1+(fx.dmg||0)+set.dmg+affPow*.01+houseDmg+(s.rebirth||0)*.05));
     st.maxHp=Math.round(st.maxHp*(1+(fx.hp||0)+set.hp+houseHp+(s.rebirth||0)*.05));
-    st.maxShield=Math.round(st.maxShield*(1+(fx.shield||0)));
+    st.maxShield=Math.round(st.maxShield*(1+(fx.shield||0)+(set.shield||0))); st.critPct=Math.min(95,(st.critPct||0)+(set.crit||0)); st.atkSpd=+(st.atkSpd*(1+(set.atk||0))).toFixed(3); st.cdr=Math.min(.6,(st.cdr||0)+(set.cdr||0)); st.dmgRed=Math.min(.75,(st.dmgRed||0)+(set.red||0)); st.thorns=(st.thorns||0)+(set.thorns||0);
     st.spd=Math.round(st.spd*(1+(fx.spd||0))); st.leech=(st.leech||0)+(fx.leech||0); st.regen=(st.regen||0)+(fx.regen||0); st.goldFind=Math.min(80,(st.goldFind||0)+(fx.gold||0));
     st.atkSpd=+(st.atkSpd*(1+(fx.atk||0))).toFixed(3);
     st.critPct=Math.min(95,st.critPct+(fx.crit||0)+link.crit); st.critC=st.critPct/100;
@@ -5803,9 +5822,9 @@
       `<br><span style="color:var(--dim);font-size:11px">已鑲嵌輔助寶石：${supGems.map(g=>gemType('support',g.gemType).name+'T'+g.tier).join('、')||'無，先到寶石面板鑲嵌輔助寶石'}・連結效果 傷害×${link.mult.toFixed(2)} 連鎖+${link.chain} 範圍+${link.area}</span></div>`;
     const cls=BASIC_SKILLS[profile.classId]||BASIC_SKILLS.knight;
     const skills=`<div>${cls.passive}<br><b>☑ 技能設定（勾選型）：打勾才能釋放，沒打勾手動與自動練功都不能釋放</b><br>`+cls.skills.map((sk,i)=>{const on=skillEnabled(sk);return `<label style="display:inline-flex;align-items:center;gap:5px;margin:2px;padding:5px 7px;border:1px solid ${on?'#69db7c':'#555'};border-radius:6px;cursor:pointer;opacity:${on?1:.55}"><input type="checkbox" data-skill-on="${sk.id}" ${on?'checked':''} style="width:16px;height:16px;accent-color:#69db7c"> ${i+1} ${sk.ico}${sk.name} CD${sk.cd}s ${sk.desc}（用${s.skillLv[sk.id]||0}次）${on?'':'・未勾選不能釋放'}</label>`;}).join('')+'</div>';
-    const setHtml=`<div>套裝共鳴：${Object.entries(set.cnt).map(([n,c])=>`${n}×${c}${c>=4?'（4件:增傷+10% 掉寶率+15）':c>=3?'（3件:生命+6%）':c>=2?'（2件:增傷+4%）':''}`).join('、')||'無（綠藍黃紫橘金裝備同套裝湊2/3/4件）'}<br>
+    const setHtml=`<div>套裝共鳴（各顏色專屬套裝・套裝件一律數值型・2/3/4件逐段・可2+2混搭）：${Object.entries(set.cnt).map(([n,c])=>`${n}×${c}（${setBonusText(n,c)}）`).join('、')||'無（綠藍黃紫橘金同套裝湊2/3/4件，橘金唯一型不屬套裝）'}<br>
       <button type="button" class="btn-dark" id="sysOneClick">👕 一鍵換裝（最高階優先）</button>
-      <span style="color:var(--dim);font-size:11px">藍裝2詞綴單項高數值・黃以上6詞綴・紫技能改造・橘規則特效・負詞綴保留自行判斷</span></div>`;
+      <span style="color:var(--dim);font-size:11px">白裝無詞綴・藍黃只有數值詞綴・紫技能改造（非唯一）・橘金分◆唯一型／純數值型・負詞綴保留換正面區間上調・唯一可鐵匠融合轉移同名只生效一次</span></div>`;
     const tower=`<div>模式：${Object.entries(TOWER_MODES).map(([k,m])=>`<button type="button" class="btn-dark" data-tmode="${k}" style="margin:2px;${s.towerMode===k?'border-color:#ffd042;color:#ffd042':''}">${m.name}（獎勵×${m.reward}）</button>`).join('')}<br>
       密度：${Object.entries(TOWER_DENS).map(([k,m])=>`<button type="button" class="btn-dark" data-tdens="${k}" style="margin:2px;${s.towerDensity===k?'border-color:#ffd042;color:#ffd042':''}">${m.name}</button>`).join('')}
       <span style="color:var(--dim);font-size:11px">進塔生效・怪隨波次成長・地上光球增傷/冷卻/毀滅/金幣・不掉裝備</span></div>`;
@@ -7521,11 +7540,187 @@
     }catch(err){ document.body.dataset.allTest='ERROR '+(err&&err.stack||err); console.error(err); }
   },900));
 
+  // ===== 裝備附加效果第二版（2027-01-02 使用者批准照設計實裝）=====
+  // 分層：白無詞綴、藍黃數值詞綴、紫技能改造（非唯一）、橘金分唯一型/純數值型、套裝數值共鳴、
+  // 唯一鐵匠融合轉移同名只生效一次、負詞綴換正面區間上調、舊裝不回溯標舊制、正面計入偵測負不扣。
+  const UNIQUE_DEFS={
+    execute:{name:'處決',epithet:'處決者',desc:'低血敵人傷害+30%',goldDesc:'低血敵人傷害+40%',w:.06},
+    blooddrink:{name:'吸血',epithet:'飲血',desc:'擊殺回血3%',goldDesc:'擊殺回血4.5%',w:.03},
+    undying:{name:'不屈',epithet:'不屈',desc:'致命傷保留1點生命（60秒）',goldDesc:'致命傷保留1點生命（45秒）',w:.04},
+    rage:{name:'狂怒',epithet:'狂怒',desc:'血量越低傷害越高（最高+30%）',goldDesc:'血量越低傷害越高（最高+42%）',w:.05},
+    weaken:{name:'虛弱',epithet:'虛弱',desc:'命中精英/王使其虛弱2秒（傷害-20%）',goldDesc:'命中精英/王使其虛弱2秒（傷害-28%）',w:.04},
+    bleed:{name:'流血',epithet:'放血',desc:'命中精英/王使其流血3秒',goldDesc:'命中精英/王使其流血3秒（更強）',w:.05},
+    ignite:{name:'點燃',epithet:'余燼',desc:'命中精英/王點燃3秒，燃燒中你對它傷害+15%',goldDesc:'命中精英/王點燃3秒，燃燒中你對它傷害+22%',w:.06},
+    devastating:{name:'毀滅性打擊',epithet:'毀滅',desc:'10%機率對精英/王追加150%傷害',goldDesc:'12%機率對精英/王追加200%傷害',w:.07},
+    aegis:{name:'守護',epithet:'守護',desc:'擊殺精英/王獲得護盾（上限15%）',goldDesc:'擊殺精英/王獲得護盾（上限22%）',w:.03},
+    aura:{name:'降攻光環',epithet:'威壓',desc:'光環使敵人傷害降低（等效減傷+4%）',goldDesc:'光環使敵人傷害降低（等效減傷+6%）',w:.04} };
+  const UNIQUE_POOLS={ weapon:['execute','weaken','bleed','ignite','devastating','rage'],
+    gloves:['execute','bleed','devastating','rage'],
+    offhand:['undying','aegis','rage','blooddrink'], armor:['undying','aegis','rage'],
+    helm:['undying','aegis','aura'], belt:['blooddrink','aegis','rage'], boots:['aegis','rage','blooddrink'],
+    amulet:['aura','ignite','execute','blooddrink'], ring1:['aura','blooddrink','devastating'],
+    ring2:['aura','blooddrink','devastating'], earring1:['aura','ignite','weaken'], earring2:['aura','ignite','weaken'] };
+  function uniqueDef(id){ return UNIQUE_DEFS[id]||null; }
+  function uniqueText(it){ if(!it||!it.uniqueId)return ''; const d=uniqueDef(it.uniqueId); if(!d)return it.ruleFx||'';
+    return '◆ 唯一・'+d.name+'：'+(it.rarity==='gold'?d.goldDesc:d.desc); }
+  function gearTypeLabel(it){ if(!it)return '';
+    if(it.rarity==='orange'||it.rarity==='gold')return it.gearType==='unique'?'唯一型':'純數值型';
+    return {white:'胚子（無詞綴）',green:'套裝',blue:'數值詞綴',yellow:'數值詞綴',purple:'技能改造'}[it.rarity]||''; }
+  function normalizeGearV2(it){ if(!it||it.kind==='gem'||it.kind==='mat'||!SLOTS[it.slot])return it;
+    if(it.gearVer)return it;
+    it.oldGear=1; it.gearVer=1; // 舊裝不回溯改分層，卡上標舊制
+    if((it.rarity==='orange'||it.rarity==='gold')&&it.ruleFx){ // 舊橘改規則登記為具名唯一
+      const map={'處決':'execute','吸血':'blooddrink','不屈':'undying','狂怒':'rage'};
+      const key=Object.keys(map).find(k=>it.ruleFx.startsWith(k));
+      if(key){ it.uniqueId=map[key]; it.gearType='unique'; } }
+    if(!it.gearType)it.gearType=(it.rarity==='orange'||it.rarity==='gold')?'numeric':it.rarity;
+    return it; }
+  function activeUniques(){ const seen=new Map();
+    Object.values(profile.equipped||{}).forEach(it=>{ if(it&&it.uniqueId){ normalizeGearV2(it);
+      const cur=seen.get(it.uniqueId);
+      if(!cur||(it.rarity==='gold'&&cur.rarity!=='gold'))seen.set(it.uniqueId,it); } });
+    return seen; } // 同名唯一只生效一次（金裝強版優先）
+  function uniqueActive(id){ return activeUniques().get(id)||null; }
+  function gearCardHtml(it){ if(!it||it.kind==='gem'||it.kind==='mat')return ''; normalizeGearV2(it);
+    const lines=[];
+    lines.push(`<div style="color:${it.gearType==='unique'?'#ffa94d':'#b2f2bb'};font-weight:900;">${gearTypeLabel(it)}${it.oldGear?'・舊制裝備':''}${it.setName&&!(it.gearType==='unique'&&!it.oldGear)?'・套裝【'+it.setName+'】':''}</div>`);
+    if(it.uniqueId){ const dup=Object.values(profile.equipped||{}).some(x=>x&&x!==it&&x.uniqueId===it.uniqueId);
+      lines.push(`<div style="color:#ffa94d;">${uniqueText(it)}${dup?'（同名唯一已生效中、此件不疊加）':''}</div>`); }
+    if(it.skillMod)lines.push(`<div style="color:#e599f7;">技能改造：${it.skillMod}（非唯一・不可融合轉移）</div>`);
+    if(it.thorns)lines.push(`<div style="color:#ffd8a8;">反傷 +${Math.round(it.thorns*100)}%（數值型固定詞綴）</div>`);
+    if(Array.isArray(it.affixes)&&it.affixes.length)
+      lines.push(`<div style="color:var(--dim);font-size:11px;">詞綴 ${it.affixes.map(a=>a.name+' '+(a.roll||0)+'%').join('・')}</div>`);
+    if(it.negAffix)lines.push(`<div style="color:#ff8787;">負詞綴：${it.negAffix}（正面區間已上調・不計入偵測）</div>`);
+    if(it.setName&&!(it.gearType==='unique'&&!it.oldGear)){ const c=Object.values(profile.equipped||{}).filter(x=>x&&x.setName===it.setName&&!(x.gearType==='unique'&&!x.oldGear)).length;
+      lines.push(`<div style="color:#69db7c;font-size:11px;">套裝【${it.setName}】目前穿 ${c} 件・${setBonusText(it.setName,c)}</div>`); }
+    return lines.join(''); }
+  // 新掉落分層：包裝 makeItem（商人/賭博/方塊產出同走 makeItem，自動套新分層）
+  const _makeItemGearV2=makeItem;
+  makeItem=function(slot,minRarIdx,tierOverride,mfOverride){ const it=_makeItemGearV2(slot,minRarIdx,tierOverride,mfOverride);
+    if(!it||it.kind==='gem')return it;
+    it.gearVer=2; delete it.oldGear;
+    if(it.rarity==='white'){ it.affixes=[]; it.affixPow=0; delete it.setName; delete it.skillMod; delete it.ruleFx; delete it.negAffix; it.gearType='white'; return it; }
+    if(['green','blue','yellow'].includes(it.rarity)){ delete it.skillMod; delete it.ruleFx; delete it.uniqueId; it.gearType=it.rarity; }
+    if(it.rarity==='purple'){ delete it.ruleFx; delete it.uniqueId; it.gearType='purple'; } // 紫技能改造保留、不稱唯一
+    if(it.rarity==='orange'||it.rarity==='gold'){
+      if(Math.random()<.55){ // 唯一型：具名唯一、不屬套裝
+        const pool=UNIQUE_POOLS[it.slot]||['execute','rage'];
+        it.uniqueId=pool[Math.floor(Math.random()*pool.length)];
+        it.gearType='unique'; delete it.setName;
+        const d=uniqueDef(it.uniqueId); it.ruleFx=d.name+'：'+(it.rarity==='gold'?d.goldDesc:d.desc);
+        if(!it.name.startsWith(d.epithet))it.name=d.epithet+'・'+it.name;
+      } else { // 純數值型：無觸發、固定高數值、套裝歸屬
+        it.gearType='numeric'; delete it.uniqueId; delete it.ruleFx;
+        it.setName=SET_NAMES[it.rarity];
+        ['dmg','hp','shield'].forEach(k=>{ if(it[k])it[k]=Math.round(it[k]*1.12); });
+        it.affixes=(it.affixes||[]).map(a=>({name:a.name,roll:Math.round(65+Math.random()*35),pre:a.pre}));
+        if(['offhand','armor','helm','belt','boots'].includes(it.slot))it.thorns=Math.round((0.08+Math.random()*0.06)*100)/100;
+      } }
+    if(it.negAffix&&Array.isArray(it.affixes)){ // 負詞綴換正面區間上調一檔
+      it.affixes=it.affixes.map(a=>({name:a.name,roll:Math.min(100,Math.round((a.roll||0)*1.15+8)),pre:a.pre})); }
+    it.affixPow=(it.affixes||[]).reduce((a,x)=>a+(x.roll||0),0)/100;
+    return it; };
+  // 偵測：唯一期望值全額計入（同名只算一次、金裝強版加權）、光環等效減傷、數值型反傷；負詞綴不扣
+  const _getStatsGearV2=getStats;
+  getStats=function(){ const st=_getStatsGearV2();
+    let w=0; activeUniques().forEach((it,id)=>{ const d=uniqueDef(id); if(!d)return;
+      w+=d.w*(it.rarity==='gold'?1.4:1);
+      if(id==='aura')st.dmgRed=Math.min(.75,(st.dmgRed||0)+(it.rarity==='gold'?.06:.04)); });
+    const thorns=Object.values(profile.equipped||{}).reduce((a,it)=>a+((it&&it.thorns)||0),0);
+    if(thorns)st.thorns=(st.thorns||0)+thorns;
+    st.power=Math.round(st.power*(1+Math.min(.25,w)+thorns*.3));
+    st.uniqueW=Math.min(.25,w);
+    return st; };
+  // 唯一觸發（精英/王綁智慧偵測範圍 BOSS_RANKS，小怪不燒）
+  let _undyingReadyAt=0;
+  const _dmgEnemyGearV2=dmgEnemy;
+  dmgEnemy=function(e,amt,crit,opts){ if(e&&e.hp>0&&amt>0&&!(opts&&opts.gearv2)){
+      const act=activeUniques(); let m=1;
+      const ex=act.get('execute'); if(ex&&ex.rarity==='gold'&&e.hp<e.maxHp*.3)m+=.10; // 基礎+30%舊層已算，金裝補差額到+40%
+      const rg=act.get('rage'); if(rg&&rg.rarity==='gold')m+=Math.max(0,.12-(player.hp/Math.max(1,getStats().maxHp))*.12); // 金裝狂怒上限30%→42%差額
+      if(e._igniteUntil&&Date.now()<e._igniteUntil){ const ig=act.get('ignite'); m+=(ig&&ig.rarity==='gold'?.22:.15); }
+      amt=Math.round(amt*m);
+      const elite=typeof BOSS_RANKS!=='undefined'&&BOSS_RANKS.includes(e.rank);
+      if(elite){ const wk=act.get('weaken'); if(wk)e._weakenUntil=Date.now()+2000;
+        const bl=act.get('bleed'); if(bl&&(!e._bleedUntil||Date.now()>e._bleedUntil)){ e._bleedUntil=Date.now()+3000;
+          const dps=Math.max(1,Math.round(getStats().rawDmg*(bl.rarity==='gold'?.35:.25)));
+          [1000,2000,3000].forEach(t=>setTimeout(()=>{ if(e.hp>0){ addText({x:e.x,y:e.y-e.sz-30,vy:-40,txt:'🩸流血 -'+dps,col:'#ff8787',sz:12,life:.8,max:.8}); _dmgEnemyGearV2(e,dps,false,{gearv2:true}); } },t)); }
+        const ig=act.get('ignite'); if(ig&&(!e._igniteUntil||Date.now()>e._igniteUntil)){ e._igniteUntil=Date.now()+3000;
+          const dps=Math.max(1,Math.round(getStats().rawDmg*(ig.rarity==='gold'?.30:.20)));
+          [1000,2000,3000].forEach(t=>setTimeout(()=>{ if(e.hp>0){ addText({x:e.x,y:e.y-e.sz-30,vy:-40,txt:'🔥點燃 -'+dps,col:'#ffa94d',sz:12,life:.8,max:.8}); _dmgEnemyGearV2(e,dps,false,{gearv2:true}); } },t)); }
+        const dv=act.get('devastating'); if(dv&&Math.random()<(dv.rarity==='gold'?.12:.10)){
+          const extra=Math.round(amt*(dv.rarity==='gold'?2.0:1.5));
+          addText({x:e.x,y:e.y-e.sz-52,vy:-52,txt:'💥毀滅性打擊 +'+extra,col:'#ffd43b',sz:16,life:1.1,max:1.1});
+          setTimeout(()=>{ if(e.hp>0)_dmgEnemyGearV2(e,extra,false,{gearv2:true}); },30); } } }
+    return _dmgEnemyGearV2(e,amt,crit,opts); };
+  const _onKillGearV2=onKill;
+  onKill=function(e){ const act=activeUniques(); const st=getStats();
+    if(act.has('blooddrink')&&act.get('blooddrink').rarity==='gold')player.hp=Math.min(st.maxHp,player.hp+Math.round(st.maxHp*.015)); // 基礎3%舊層已算，金裝補到4.5%
+    const ag=act.get('aegis');
+    if(ag&&e&&typeof BOSS_RANKS!=='undefined'&&BOSS_RANKS.includes(e.rank)){
+      player.sh=Math.min(st.maxShield*1.3,(player.sh||0)+Math.round(st.maxShield*(ag.rarity==='gold'?.22:.15)));
+      addText({x:player.x,y:player.y-104,vy:-46,txt:'🛡️守護唯一：護盾+',col:'#63e6be',sz:14,life:1,max:1}); }
+    return _onKillGearV2(e); };
+  const _hurtPlayerGearV2=hurtPlayer;
+  hurtPlayer=function(e,rawInc,opts){ if(e&&e._weakenUntil&&Date.now()<e._weakenUntil){
+      const wk=uniqueActive('weaken'); rawInc=Math.round(rawInc*(1-(wk&&wk.rarity==='gold'?.28:.20))); }
+    const und=uniqueActive('undying');
+    if(und&&player.hp>0&&rawInc>=player.hp+(player.sh||0)&&Date.now()>=_undyingReadyAt){
+      _undyingReadyAt=Date.now()+(und.rarity==='gold'?45000:60000);
+      player.hp=rawInc+1; // 致命傷保留1點生命（冷卻內只救一次）
+      addText({x:player.x,y:player.y-120,vy:-52,txt:'💀不屈唯一：保留1點生命！',col:'#e7f5ff',sz:16,life:1.4,max:1.4}); }
+    return _hurtPlayerGearV2(e,rawInc,opts); };
+  // 唯一融合轉移（鐵匠）：來源唯一搬到橘/金目標，來源降數值型保留，費用金幣+靈魂石，
+  // 目標已有唯一先確認覆蓋；金裝唯一鎖定不可抽出；同名身上只生效一次。
+  let fuseSrc=null;
+  function fuseCost(){ return {gold:1500,souls:3}; }
+  function fuseCandidates(){ return (profile.bag||[]).filter(it=>it&&it.kind!=='gem'&&it.kind!=='mat'&&SLOTS[it.slot]&&(it.rarity==='orange'||it.rarity==='gold')); }
+  function doUniqueFuse(src,tgt){ if(!src||!tgt||src===tgt)return false; normalizeGearV2(src); normalizeGearV2(tgt);
+    if(!src.uniqueId)return toast('來源裝備沒有唯一特效可融合','#ff8787'),false;
+    if(src.rarity==='gold')return toast('🔒 金裝唯一已鎖定，不可再抽出融合','#ffd43b'),false;
+    if(!['orange','gold'].includes(tgt.rarity))return toast('融合目標限橘/金裝','#ff8787'),false;
+    const cost=fuseCost();
+    if(profile.gold<cost.gold||profile.souls<cost.souls)return toast(`融合費用不足（需 ${cost.gold} 金幣＋${cost.souls} 靈魂石，持有 ${profile.gold} 金・${profile.souls} 靈魂石）`,'#ff8787'),false;
+    const doIt=()=>{ profile.gold-=cost.gold; profile.souls-=cost.souls;
+      const uid=src.uniqueId, d=uniqueDef(uid);
+      tgt.uniqueId=uid; tgt.gearType='unique'; delete tgt.setName; delete tgt.thorns;
+      tgt.ruleFx=d.name+'：'+(tgt.rarity==='gold'?d.goldDesc:d.desc);
+      if(!tgt.name.startsWith(d.epithet))tgt.name=d.epithet+'・'+tgt.name;
+      delete src.uniqueId; delete src.ruleFx; src.gearType='numeric'; src.setName=SET_NAMES[src.rarity];
+      fuseSrc=null; Snd.shield(); saveNow(); renderTri(); updateHud();
+      toast(`◆ 唯一融合完成：【${d.name}】已搬到【${tgt.name}】，來源【${src.name}】降為純數值型保留（同名唯一身上只生效一次）`,'#ffa94d');
+      return true; };
+    if(tgt.uniqueId){ const old=uniqueDef(tgt.uniqueId);
+      gameDialog({title:'◆ 確認覆蓋唯一',msg:`目標【${tgt.name}】已有唯一【${old?old.name:tgt.uniqueId}】，融合後舊唯一消失並被【${uniqueDef(src.uniqueId).name}】覆蓋，無法復原。\n費用 ${cost.gold} 金幣＋${cost.souls} 靈魂石。`,
+        ok:'確認覆蓋融合',cancel:'取消',onOk:doIt,onCancel:()=>toast('已取消融合，沒有消耗','#ffd43b')});
+      return true; }
+    return doIt(); }
+  function fuseHtml(){ const cands=fuseCandidates(); const cost=fuseCost();
+    const srcs=cands.filter(it=>{normalizeGearV2(it);return it.uniqueId&&it.rarity!=='gold';});
+    const tgts=cands.filter(it=>it!==fuseSrc);
+    let h=`<div style="margin:8px 0;padding:6px;border:1px solid #a61e4d;border-radius:8px"><div style="color:#ffa94d;font-weight:900">◆ 唯一融合轉移（鐵匠）</div>`
+      +`<div style="color:var(--dim);font-size:11px">把橘裝的唯一特效搬到另一件橘/金裝備，來源降為純數值型保留不銷毀；費用 ${cost.gold} 金幣＋${cost.souls} 靈魂石（持有 ${profile.gold.toLocaleString()} 金・${profile.souls} 靈魂石）；金裝唯一鎖定不可抽出；目標已有唯一會先確認覆蓋；同名唯一身上只生效一次。先點來源、再點目標。</div>`;
+    h+=`<div style="font-size:11px;margin-top:4px">來源（背包橘裝唯一型 ${srcs.length} 件）：</div>`
+      +(srcs.length?srcs.map(it=>`<button type="button" class="btn-dark" data-fuse-src="${(profile.bag||[]).indexOf(it)}" style="margin:2px;${fuseSrc===it?'border-color:#ffa94d;color:#ffd8a8;font-weight:900;':''}">${SLOTS[it.slot].ico}[${getRar(it.rarity).name}] T${it.tier} ${it.name}・${uniqueText(it)}</button>`).join('')
+        :'<div style="color:var(--dim);font-size:11px">背包沒有可抽出的橘裝唯一型（金裝鎖定不列）</div>');
+    if(fuseSrc){ h+=`<div style="font-size:11px;margin-top:4px">目標（背包橘/金裝 ${tgts.length} 件，點了就融合）：</div>`
+      +(tgts.length?tgts.map(it=>{normalizeGearV2(it);return `<button type="button" class="btn-dark" data-fuse-tgt="${(profile.bag||[]).indexOf(it)}" style="margin:2px">${SLOTS[it.slot].ico}[${getRar(it.rarity).name}] T${it.tier} ${it.name}・${gearTypeLabel(it)}${it.uniqueId?'（已有唯一，覆蓋需確認）':''}</button>`;}).join('')
+        :'<div style="color:var(--dim);font-size:11px">背包沒有其他橘/金裝可當目標</div>'); }
+    return h+'</div>'; }
+  const _renderSmithGearV2=renderSmith;
+  renderSmith=function(nb){ _renderSmithGearV2(nb);
+    const box=document.createElement('div'); box.innerHTML=fuseHtml(); nb.appendChild(box);
+    box.querySelectorAll('[data-fuse-src]').forEach(b=>b.onclick=()=>{ const it=profile.bag[+b.dataset.fuseSrc];
+      fuseSrc=(fuseSrc===it?null:it); renderTri(); });
+    box.querySelectorAll('[data-fuse-tgt]').forEach(b=>b.onclick=()=>{ const tgt=profile.bag[+b.dataset.fuseTgt];
+      if(fuseSrc&&tgt)doUniqueFuse(fuseSrc,tgt); }); };
+
+
   // ---- 熱更新完全靜默（Zhang 2026-12-31 定案）：不跳任何提示、不打斷遊玩 ----
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.02-perffix-1';
+  const GAME_VERSION='2027.01.02-gearv2-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -7919,6 +8114,12 @@
         powerActive,powerExtract,renderPower,renderClassMech,renderRuneword,renderHidden,
         hiddenEnter,hiddenKingEnter,easterEggEnter,enterStage,enterMap,spawnEnemy,dmgEnemy,getStats,saveNow};
       document.body.dataset.diabloTest='ready caps='+document.querySelectorAll('.sw-cap').length; }
+    if(new URLSearchParams(location.search).get('autotest')==='gearv2'){ // 裝備附加第二版實測入口
+      window.__G={get profile(){return profile;},get player(){return player;},get enemies(){return enemies;},
+        set enemies(v){enemies=v;},makeItem,getStats,dmgEnemy,spawnEnemy,enterMap,enterStage,renderTri,saveNow,
+        activeUniques,uniqueText,gearCardHtml,normalizeGearV2,doUniqueFuse,setResonance,powerExtract,powerActive,
+        setNpcTab:(t)=>{npcTab=t;},getNpcTab:()=>npcTab};
+      document.body.dataset.gearv2Test='ready'; }
     if(new URLSearchParams(location.search).get('autotest')==='telegraph'){ // 預警三件套+光柱+法陣/汲取/拖尾實測入口
       profile.classId='priest'; profile.level=55; profile.stage=11; profile.stageLv=53; profile.unlockedStage=20;
       profile.soul={phys:0,magic:500,physBless:0,magicBless:60,blessedShards:0}; profile.soulShotOn=true; profile.auto=false;
