@@ -3145,11 +3145,11 @@
   // ===== 輕量特效五件套（2026-12-30）：投射/護盾/傳送/範圍/爆炸 =====
   // 設計取向參考 00GameDevs VFX Library（MIT）程序化零素材概念；本實作為原創 Canvas 2D 輕量版，
   // 不引入 Three.js/WebGL、不下載外部模組，手機負載：物件池上限24、程序繪製、畫外剔除、低畫質自動減粒子。
-  const VFX_KINDS=['projectile','shield','teleport','aoe','explosion'];
+  const VFX_KINDS=['projectile','shield','teleport','aoe','explosion','sigil','siphon']; // +治療法陣/暗能汲取（2027-01-02 原創Canvas2D）
   function spawnVfx(kind,x,y,opts={}){ if(!VFX_KINDS.includes(kind))return null;
-    const o=perfCore.acquire('fx'); const life=opts.life||(kind==='teleport'?0.9:kind==='explosion'?0.55:kind==='shield'?0.7:0.45);
+    const o=perfCore.acquire('fx'); const life=opts.life||(kind==='teleport'?0.9:kind==='explosion'?0.55:kind==='shield'?0.7:kind==='sigil'?1.15:kind==='siphon'?0.55:0.45);
     Object.assign(o,{kind,x,y,r:opts.r||(kind==='explosion'?70:kind==='aoe'?160:kind==='teleport'?64:44),
-      col:opts.col||(kind==='shield'?'#74c0fc':kind==='teleport'?'#c97aff':kind==='explosion'?'#ffb36b':kind==='aoe'?'#c97aff':'#8dffb0'),
+      col:opts.col||(kind==='shield'?'#74c0fc':kind==='teleport'?'#c97aff':kind==='explosion'?'#ffb36b':kind==='aoe'?'#c97aff':kind==='sigil'?'#ffe394':kind==='siphon'?'#b197fc':'#8dffb0'),tx:opts.tx,ty:opts.ty,
       a:opts.a||0,life,max:life,seed:Math.random()*6.28});
     vfx.push(o); _trim(vfx,MEM_CAPS.vfx,'fx'); return o; }
   function drawVfx(){ const qs=(typeof qualityScale!=='undefined')?qualityScale:1;
@@ -3193,6 +3193,30 @@
       else if(v.kind==='shield'){ const rr=v.r*(0.7+0.5*k); ctx.translate(0,-40);
         ctx.strokeStyle=v.col; ctx.lineWidth=4*alpha+1;
         for(let i=0;i<6;i++){ const a0=v.seed+k*2+i*1.047; ctx.beginPath(); ctx.arc(0,0,rr,a0,a0+0.8); ctx.stroke(); } }
+      else if(v.kind==='sigil'){ // 治療法陣：橢圓透視旋轉符文環+十字+上升光塵（粒子封頂、低畫質減量）
+        ctx.translate(0,8); ctx.scale(1,0.48); const rr=v.r*(0.75+0.25*k), rot=v.seed+k*2.4;
+        ctx.strokeStyle=v.col; ctx.lineWidth=3.5; ctx.beginPath(); ctx.arc(0,0,rr,0,6.29); ctx.stroke();
+        ctx.strokeStyle='#69db7c'; ctx.lineWidth=2; ctx.setLineDash([12,9]); ctx.lineDashOffset=-k*60;
+        ctx.beginPath(); ctx.arc(0,0,rr*0.78,0,6.29); ctx.stroke(); ctx.setLineDash([]);
+        for(let i=0;i<6;i++){ const a=rot+i*1.047; ctx.fillStyle=i%2?'#69db7c':v.col;
+          ctx.beginPath(); ctx.arc(Math.cos(a)*rr,Math.sin(a)*rr,4,0,6.29); ctx.fill(); }
+        ctx.strokeStyle='#fff3bf'; ctx.lineWidth=5; ctx.lineCap='round';
+        ctx.beginPath(); ctx.moveTo(0,-rr*0.42); ctx.lineTo(0,rr*0.42); ctx.moveTo(-rr*0.3,0); ctx.lineTo(rr*0.3,0); ctx.stroke();
+        ctx.scale(1,2.08); const n=Math.max(4,Math.round(9*qs)); ctx.fillStyle='#d3f9d8';
+        for(let i=0;i<n;i++){ const a=v.seed+i*6.28/n, rise=((k*1.3+i/n)%1)*74;
+          ctx.globalAlpha=alpha*(1-rise/84); ctx.beginPath();
+          ctx.arc(Math.cos(a)*rr*0.62,4-rise,2.3,0,6.29); ctx.fill(); } }
+      else if(v.kind==='siphon'){ // 暗能汲取：能量流粒子由目標流向玩家（8點封頂、弧線）
+        ctx.restore(); ctx.save(); ctx.globalCompositeOperation='lighter';
+        const tx=(v.tx!=null?v.tx:player.x), ty=(v.ty!=null?v.ty:player.y-50);
+        const n=Math.max(4,Math.round(8*qs));
+        for(let i=0;i<n;i++){ const f=((k*1.6+i/n)%1), bend=Math.sin(f*3.14)*36;
+          const px=v.x+(tx-v.x)*f, py=v.y+(ty-v.y)*f-bend;
+          ctx.globalAlpha=alpha*(0.35+0.65*f); ctx.fillStyle=i%3?v.col:'#ffffff';
+          ctx.beginPath(); ctx.arc(px,py,2.2+f*2.6,0,6.29); ctx.fill(); }
+        ctx.globalAlpha=alpha*0.5; ctx.strokeStyle=v.col; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(v.x,v.y);
+        ctx.quadraticCurveTo((v.x+tx)/2,(v.y+ty)/2-36,tx,ty); ctx.stroke(); }
       else { // projectile 槍口/命中爆點
         ctx.rotate(v.a); const len=34*(1-k)+10;
         const g=ctx.createLinearGradient(-len,0,10,0); g.addColorStop(0,'rgba(255,255,255,0)');
@@ -3589,7 +3613,8 @@
         hurtPlayer(e,Math.round(e.dmg*(.55+Math.random()*.5)*(1-getStats().dmgRed)),{label:'↩️反擊 '}); } } spawnSparks(e.x,e.y-36,crit?'#ffe25c':'#ffb36b',crit?12:6); if(crit||e.rank==='zoneBoss'||e.rank==='majorBoss'){zoomPunch=Math.max(zoomPunch,crit?0.022:0.012); decals.push({x:e.x,y:e.y+4,r:crit?54:78,col:'rgba(255,120,60,',life:6,max:6});}
     addText({ x:e.x+(Math.random()-0.5)*22, y:e.y-e.sz*0.58, vy:-52, txt:crit?`暴 ${final}`:`${final}`, col:crit?'#ffe25c':'#fff', sz:crit?19:14, life:0.78, max:0.78 });
     const s = getStats();
-    if (s.leech > 0) player.hp = Math.min(s.maxHp, player.hp + Math.round(final * (s.leech/100) * 0.25));
+    if (s.leech > 0){ player.hp = Math.min(s.maxHp, player.hp + Math.round(final * (s.leech/100) * 0.25));
+      if(Math.random()<0.25)spawnVfx('siphon',e.x,e.y-40,{tx:player.x,ty:player.y-50,col:'#e64980'}); } // 暗能汲取：吸血能量流（節流防粒子爆）
     if (e.hp <= 0) onKill(e);
   }
 
@@ -3782,6 +3807,7 @@
     player._soulShotFxT=0.9; player._soulFxUntil=Date.now()+900; player._soulFxCol=fx.col; player._soulFxBless=blessed;
     addText({x:player.x,y:player.y-104,vy:-42,txt:`🔮${soulShotLabel(kind,blessed)}-${use}（剩${so[key]}）`,col:fx.col,sz:13,life:.85,max:.85});
     novas.push({x:player.x,y:player.y-30,r:12,maxR:blessed?96:74,life:.28,max:.28,col:fx.col});
+    if(list[0])spawnVfx('siphon',list[0].x,list[0].y-44,{tx:player.x,ty:player.y-54,col:fx.col}); // 暗能汲取：靈魂彈能量流
     saveNow(); updateHud(true); return fx; }
   function soulShotEliteNear(range){ return enemies.find(e=>soulShotTargetOk(e)&&Math.hypot(e.x-player.x,e.y-player.y)<=(range||720))||null; }
   function potionHealAmt(s){ const mastery=Math.min(10,Math.floor(healCfg().potUses/20)); return Math.round(s.maxHp*0.45*(1+(s.potion+mastery)/100)); }
@@ -3862,7 +3888,7 @@
     const before=player.hp; player.hp=Math.min(s.maxHp,player.hp+Math.round(s.maxHp*pct));
     player.sh=Math.min(s.maxShield,player.sh+Math.round(s.maxShield*(main?0.12:0.07)));
     healCfg().healUses++; gainBehavior('spi',1.8); gainBehavior('cha',.5);
-    beams.push({x:player.x,y:player.y,r:104,life:.42,max:.42});
+    beams.push({x:player.x,y:player.y,r:104,life:.42,max:.42}); spawnVfx('sigil',player.x,player.y+6,{r:96}); // 治療法陣
     player.healState=emergency?'祭司緊急治療':'祭司治療優先';
     floatHeal(`${emergency?'🚨':'✝️'}祭司治療 +${Math.round(player.hp-before)}`,'#ffe394');
     Snd.shield(); saveNow(); return true;
@@ -4065,8 +4091,9 @@
         for(let k=0;k<3;k++)spawnEnemy(k===0?'mage':'minion',e.x+(k-1)*150,e.y+110,{grace:0.8,aggro:true});
         addText({x:e.x,y:e.y-e.sz-30,vy:-34,txt:'👹 召喚援軍！',col:'#ff8844',sz:14,life:1.1,max:1.1}); }
       if(e.slamT>0){ e.slamT-=dt; if(e.slamT<=0&&d<200&&player.inv<=0){ hurtPlayer(e,Math.round(e.dmg*1.6*(1-s.dmgRed)),{label:'💥震地 '}); if(state==='dead')return; } }
-      else if(BOSS_RANKS.includes(e.rank)&&e.skillCd<=0&&d<250){ e.skillCd=7; e.slamT=0.8;
-        addText({x:e.x,y:e.y-e.sz-30,vy:-30,txt:'⚠️ 震地預警！快閃開',col:'#ffd042',sz:13,life:.85,max:.85}); }
+      else if(BOSS_RANKS.includes(e.rank)&&e.skillCd<=0&&d<250){ e.skillCd=7;
+        spawnTelegraph('circle',{x:e.x,y:e.y,r:200,t:0.95,dmg:Math.round(e.dmg*1.6),src:e,label:'💥震地 '}); // 紅圈預警：填滿落下，閃出圈外不受傷
+        addText({x:e.x,y:e.y-e.sz-30,vy:-30,txt:'⚠️ 震地預警！快閃開紅圈',col:'#ffd042',sz:13,life:.85,max:.85}); }
       if(e.rank==='mage'&&e.skillCd<=0&&d<470&&d>120){ e.skillCd=3.2; hurtPlayer(e,Math.round(e.dmg*0.85*(1-s.magicDef)*(1-s.resist/100)*(1-s.dmgRed)),{label:'🔮魔法彈 '}); if(state==='dead')return; }
       if(e.rank==='brute'&&e.skillCd<=0&&d>170&&d<400){ e.skillCd=5; e.chargeT=0.38;
         addText({x:e.x,y:e.y-e.sz-20,vy:-30,txt:'💨 衝鋒！',col:'#ffaa5c',sz:12,life:.7,max:.7}); }
@@ -4080,7 +4107,7 @@
       if(e.chargeT>0&&e.chargeHit&&d<e.r+44){ e.chargeHit=false;
         hurtPlayer(e,Math.round(e.dmg*1.45*(1-s.dmgRed)),{label:'🐗衝鋒 ',pierce:aPlanFor(e).pierce+.15}); }
       e.moving=false; const _ph0=Math.floor(e.phase/2.2);
-      if(e.chargeT>0){ e.chargeT-=dt; e.moving=true; e.x+=(dx/_md)*effSpd*4.2*dt; e.y+=(dy/_md)*effSpd*3.6*dt; e.phase+=dt*16; }
+      if(e.chargeT>0){ e.chargeT-=dt; e.moving=true; const _ca=e.chargeAng; const _cx=_ca!=null?Math.cos(_ca):dx/_md, _cy=_ca!=null?Math.sin(_ca)*0.86:dy/_md; e.x+=_cx*effSpd*4.2*dt; e.y+=_cy*effSpd*3.6*dt; e.phase+=dt*16; if(e.chargeT<=0)e.chargeAng=null; } // 王衝鋒方向鎖定矩形預警方向，可側閃
       else if((e.rank==='mage'||e.behavior==='ranged')&&d<215){ e.moving=true; e.x-=(dx/_md)*effSpd*dt; e.y-=(dy/_md)*effSpd*0.85*dt; e.phase+=dt*(4+effSpd/20); } // 法師/遠程型保持距離，靠近後退
       else if(e.behavior==='ranged'&&d<=360){ /* 遠程型站定射擊 */ }
       else if(e.rank==='mage'&&d<=330){ /* 法師站定施法，不貼臉 */ }
@@ -4142,6 +4169,7 @@
     for(let i=dusts.length-1;i>=0;i--){const d=dusts[i];d.life-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.r+=dt*14;if(d.life<=0){_recycle('dusts',d);dusts.splice(i,1);}}
     for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=340*dt;if(p.life<=0){_recycle('sparks',p);sparks.splice(i,1);}}
     embers.forEach(em=>{em.x+=(em.vx+Math.sin(gTime*1.3+em.ph)*12)*dt;em.y+=em.vy*dt;if(em.y<BOUNDS.y1-40){em.y=BOUNDS.y2+20;em.x=BOUNDS.x1+Math.random()*(BOUNDS.x2-BOUNDS.x1);}});
+    tickExtra(dt,s,m); // 額外系統每幀邏輯接線（2027-01-02 修：此前 tickExtra 未被主迴圈呼叫，王多招/預警結算/隊友/副職自動/市場皆未真跑）
     updateHud();
   }
 
@@ -4270,6 +4298,7 @@
 
     decals.forEach(dc=>{const a=Math.max(0,dc.life/dc.max)*0.42;ctx.save();ctx.translate(dc.x,dc.y);ctx.scale(1,0.46);ctx.fillStyle=`rgba(8,6,10,${a*0.9})`;ctx.beginPath();ctx.arc(0,0,dc.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle=dc.col+(a*1.1)+')';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,dc.r*0.86,0,Math.PI*2);ctx.stroke();ctx.restore();});
     dusts.forEach(d=>{ctx.fillStyle=`rgba(160,150,140,${Math.max(0,d.life/d.max)*0.35})`;ctx.beginPath();ctx.arc(d.x,d.y,d.r,0,Math.PI*2);ctx.fill();});
+    if(typeof drawTelegraphs==='function')drawTelegraphs(); // 王預警三件套地面層（怪物之下，混戰看得清不遮怪）
     ghosts.forEach(g=>{ctx.save();ctx.translate(g.x,g.y);if(!g.right)ctx.scale(-1,1);ctx.globalAlpha=Math.max(0,g.life/g.max)*g.alpha;const th=142,dw=th*(g.sp.naturalWidth/g.sp.naturalHeight);ctx.drawImage(tintedSprite(g.spKey||'hero_walk',g.sp,'brightness(1.45) saturate(1.4)'),-dw*0.48,-th+10,dw,th);ctx.restore();}); // 染色快取，不每幀 ctx.filter
     const _vx1=-ox/scale-200, _vx2=(vw-ox)/scale+200, _vy1=-oy/scale-260, _vy2=(vh-oy)/scale+200; // 視口剔除範圍
     _drawList.length=0;
@@ -4283,7 +4312,17 @@
         if (l.item) {
           const rc = getRar(l.item.rarity).color;
           const _beamH=l.item.rarity==='gold'?210:l.item.rarity==='orange'?180:128, _beamW=l.item.rarity==='gold'||l.item.rarity==='orange'?10:26, _beamCol=l.item.rarity==='gold'?'#ff2b2b':rc; // 掉寶演出：橘細高光柱、金紅光柱，手機不遮怪
-          ctx.save();ctx.globalCompositeOperation='lighter';ctx.translate(l.x,l.y);ctx.fillStyle=beamGrad(_beamCol,_beamH,true);ctx.fillRect(-_beamW/2,-_beamH,_beamW,_beamH+2);ctx.fillStyle='#ffffffaa';ctx.fillRect(-1.5,-_beamH+14,3,_beamH-12);ctx.restore();
+          { const _hi=l.item.rarity==='gold'||l.item.rarity==='orange';
+          ctx.save();ctx.globalCompositeOperation='lighter';ctx.translate(l.x,l.y);
+          if(_hi){ const _ph=(gTime*0.85+(l.bob||0)*0.13)%1; // 擴散波紋環：橢圓透視2環交替擴散（原創Canvas2D）
+            for(let _i=0;_i<2;_i++){ const _k=(_ph+_i*0.5)%1,_rr=10+_k*48;
+              ctx.globalAlpha=(1-_k)*0.55; ctx.strokeStyle=_beamCol; ctx.lineWidth=2.5;
+              ctx.beginPath(); ctx.ellipse(0,4,_rr,_rr*0.42,0,0,6.29); ctx.stroke(); }
+            ctx.globalAlpha=1; }
+          if(_hi){ ctx.globalAlpha=0.32+0.14*Math.sin(gTime*4+(l.bob||0)); ctx.fillStyle=beamGrad(_beamCol,Math.round(_beamH*0.82),false);
+            ctx.fillRect(-_beamW*1.7,-_beamH*0.82,_beamW*3.4,_beamH*0.82); ctx.globalAlpha=1; } // 漸層側光暈（寬度封頂不遮怪）
+          ctx.fillStyle=beamGrad(_beamCol,_beamH,true);ctx.fillRect(-_beamW/2,-_beamH,_beamW,_beamH+2);
+          ctx.fillStyle='#ffffffaa';ctx.fillRect(-1.5,-_beamH+14,3,_beamH-12);ctx.restore(); }
           ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(SLOTS[l.item.slot].ico, l.x, by);
           const lbl = `${perfectTag(l.item)?'✨完美・':''}${getRar(l.item.rarity).name}・${getRar(l.item.rarity).label} T${l.item.tier} ${l.item.name}`;
           ctx.font = '800 11px "Noto Sans TC",sans-serif'; const lw = textW(lbl) + 14;
@@ -5629,7 +5668,7 @@
     s.skillLv[sk.id]=(s.skillLv[sk.id]||0)+1; evoGain('beh',1.2);
     const link=gemLinkFx(); const mult=sk.mult*(_ss?_ss.dmg:1)*(st.skillMult||1)*(1+Math.min(.5,(s.skillLv[sk.id]-1)*.002))*link.mult; // 同職專精主技能威力+15%
     if(sk.dash){ const t=nearest(player.x,player.y,520); if(t){player.x+=(t.x-player.x)*.55;player.y+=(t.y-player.y)*.55;} }
-    if(sk.heal){ const amt=Math.round(st.maxHp*sk.heal*(st.skillMult||1)*(_ss?_ss.heal:1)); player.hp=Math.min(st.maxHp,player.hp+amt); addText({x:player.x,y:player.y-80,vy:-44,txt:`💚+${amt}`,col:'#69db7c',sz:15,life:.9,max:.9}); evoGain('spi',2); }
+    if(sk.heal){ const amt=Math.round(st.maxHp*sk.heal*(st.skillMult||1)*(_ss?_ss.heal:1)); player.hp=Math.min(st.maxHp,player.hp+amt); addText({x:player.x,y:player.y-80,vy:-44,txt:`💚+${amt}`,col:'#69db7c',sz:15,life:.9,max:.9}); evoGain('spi',2); if(profile.classId==='priest')spawnVfx('sigil',player.x,player.y+6,{r:88}); } // 祭司治療法陣
     if(sk.cleanse&&player.debuffs)Object.keys(player.debuffs).forEach(k=>player.debuffs[k]=0);
     if(sk.buff){ player.buffT=Math.max(player.buffT||0,8*(_ss?_ss.heal:1)); player.sh=Math.min(st.maxShield*1.3,(player.sh||0)+st.maxShield*.3*(_ss?_ss.heal:1)); } // 祝福+20%（護盾量與持續）
     if(sk.mult>0){ const targets=sk.aoe?enemies.filter(e=>e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<sk.aoe+link.area)
@@ -6950,21 +6989,63 @@
       if(nd>=0&&nd<bd){bd=nd;best=[(nx+.5)*cell,(ny+.5)*cell];} });
     if(!best)return [dx,dy];
     return [best[0]-e.x,best[1]-e.y]; }
+  // ---- 王預警三件套（2027-01-02）：紅圈/扇形/矩形，橢圓透視填充+進度掃描，填滿落下 ----
+  // 概念參考 00GameDevs VFX Library（MIT）目錄之 telegraph 類；本實作為原創 Canvas 2D 重寫，不複製程式碼。
+  // 效能封頂：同時上限12、地面層繪製不遮怪、畫外剔除、無粒子。判定與畫面橢圓一致（y壓縮0.62）。
+  const TELE_CAP=12;
+  function spawnTelegraph(shape,o){ SYS.telegraphs=SYS.telegraphs||[];
+    if(SYS.telegraphs.length>=TELE_CAP)SYS.telegraphs.shift();
+    const t=Object.assign({shape,x:player.x,y:player.y,r:150,len:420,w:120,ang:0,spread:0.95,t:1.0,dmg:0,src:null,label:'',col:'#ff4d4d',onHit:null},o||{});
+    t.max=t.t; SYS.telegraphs.push(t); return t; }
+  function telegraphHit(t){ const dx=player.x-t.x, dy=(player.y-t.y)/0.62;
+    if(t.shape==='circle')return Math.hypot(dx,dy)<t.r;
+    const d=Math.hypot(dx,dy); let da=Math.atan2(dy,dx)-t.ang;
+    while(da>Math.PI)da-=6.2832; while(da<-Math.PI)da+=6.2832;
+    if(t.shape==='fan')return d<t.r&&Math.abs(da)<t.spread/2;
+    const fx=Math.cos(t.ang),fy=Math.sin(t.ang),along=dx*fx+dy*fy,side=-dx*fy+dy*fx;
+    return along>0&&along<t.len&&Math.abs(side)<t.w/2; }
+  function tickTelegraphs(dt,s){ if(!SYS.telegraphs||!SYS.telegraphs.length)return;
+    for(let i=SYS.telegraphs.length-1;i>=0;i--){ const t=SYS.telegraphs[i]; t.t-=dt;
+      if(t.t>0)continue; SYS.telegraphs.splice(i,1);
+      novas.push({x:t.x,y:t.y,r:20,maxR:t.shape==='circle'?t.r:Math.min(230,(t.r||t.len*0.5)),life:.4,max:.4,col:t.col});
+      if(t.onHit)t.onHit(t);
+      else if(t.dmg>0&&telegraphHit(t)&&player.inv<=0)hurtPlayer(t.src,Math.round(t.dmg*(1-s.dmgRed)),{label:t.label||'⚠️預警 '}); } }
+  function drawTelegraphs(){ if(!SYS.telegraphs||!SYS.telegraphs.length)return;
+    for(const t of SYS.telegraphs){ if(Math.abs(t.x-player.x)>1180||Math.abs(t.y-player.y)>840)continue;
+      const p=Math.max(0,Math.min(1,1-t.t/t.max)), blink=t.t<0.35?(Math.sin(gTime*26)>0?1:0.5):1;
+      ctx.save(); ctx.translate(t.x,t.y); ctx.scale(1,0.62);
+      const path=(frac)=>{ ctx.beginPath();
+        if(t.shape==='circle'){ ctx.moveTo(0,0); ctx.arc(0,0,t.r,-Math.PI/2,-Math.PI/2+frac*6.2832); ctx.closePath(); }
+        else if(t.shape==='fan'){ ctx.moveTo(0,0); ctx.arc(0,0,t.r,t.ang-t.spread/2,t.ang-t.spread/2+frac*t.spread); ctx.closePath(); }
+        else { ctx.save(); ctx.rotate(t.ang); ctx.rect(0,-t.w/2,Math.max(1,t.len*frac),t.w); ctx.restore(); } };
+      ctx.globalAlpha=0.15*blink; ctx.fillStyle=t.col; path(1); ctx.fill(); // 完整範圍淡填
+      ctx.globalAlpha=0.4*blink; ctx.fillStyle=t.col; path(p); ctx.fill(); // 進度掃描深填：填滿=落下
+      ctx.globalAlpha=0.9*blink; ctx.strokeStyle=t.col; ctx.lineWidth=3.5;
+      if(t.shape==='rect'){ ctx.save(); ctx.rotate(t.ang); ctx.strokeRect(0,-t.w/2,t.len,t.w); ctx.restore(); }
+      else { ctx.beginPath();
+        if(t.shape==='circle')ctx.arc(0,0,t.r,0,6.29);
+        else { ctx.moveTo(0,0); ctx.arc(0,0,t.r,t.ang-t.spread/2,t.ang+t.spread/2); ctx.closePath(); }
+        ctx.stroke(); }
+      ctx.restore(); } }
   // ---- 王多招：彈幕/地面圈/衝鋒/護盾/召喚輪替（震地/狂暴/半血召喚原有）----
+  // 蓄力招式先出預警三件套：扇形彈幕=扇形、地面圈=紅圈、衝鋒=矩形，預警0.8~1.05秒夠閃避，傷害數字不變
   function bossSkillTick(e,dt,s){ if(!BOSS_RANKS.includes(e.rank)||e.rank==='elite')return;
     e.bossSkillCd=(e.bossSkillCd??3)-dt; if(e.bossSkillCd>0||!e.aggro)return;
     const d=Math.hypot(player.x-e.x,player.y-e.y); if(d>720)return;
     e.bossSkillCd=4.5+Math.random()*2.5;
     const skills=['barrage','zone','charge','shield','summon'];
     const kind=skills[(e.bossSkillIdx=(e.bossSkillIdx||0)+1)%skills.length];
-    const label={barrage:'🌟 扇形彈幕',zone:'⭕ 地面圈預警',charge:'🐗 王之衝鋒',shield:'🔵 王之護盾',summon:'👹 召喚小怪'}[kind];
+    const label={barrage:'🌟 扇形彈幕預警！離開扇形',zone:'⭕ 地面圈預警！離開紅圈',charge:'🐗 王之衝鋒預警！側閃',shield:'🔵 王之護盾',summon:'👹 召喚小怪'}[kind];
     addText({x:e.x,y:e.y-e.sz-34,vy:-32,txt:label,col:'#ff8844',sz:14,life:1,max:1});
     if(kind==='barrage'){ const base=Math.atan2((player.y-36)-e.y,player.x-e.x);
-      for(let i=-2;i<=2;i++){ const a=base+i*0.22;
-        MONSYS.eShots.push({x:e.x,y:e.y-44,vx:Math.cos(a)*470,vy:Math.sin(a)*470,dmg:Math.round(e.dmg*.62),life:1.6,src:e}); } }
-    else if(kind==='zone'){ SYS.bossZones=SYS.bossZones||[];
-      SYS.bossZones.push({x:player.x,y:player.y,r:150,t:0.9,src:e,dmg:Math.round(e.dmg*1.35)}); }
-    else if(kind==='charge'){ e.chargeT=0.45; e.chargeHit=true; }
+      spawnTelegraph('fan',{x:e.x,y:e.y,r:460,ang:base,spread:1.05,t:0.85,src:e,label:'🌟扇形彈幕 ',
+        onHit:()=>{ if(e.hp<=0)return;
+          for(let i=-2;i<=2;i++){ const a=base+i*0.22;
+            MONSYS.eShots.push({x:e.x,y:e.y-44,vx:Math.cos(a)*470,vy:Math.sin(a)*470,dmg:Math.round(e.dmg*.62),life:1.6,src:e}); } } }); }
+    else if(kind==='zone'){ spawnTelegraph('circle',{x:player.x,y:player.y,r:150,t:1.05,src:e,dmg:Math.round(e.dmg*1.35),label:'⭕地面圈 '}); }
+    else if(kind==='charge'){ const ang=Math.atan2((player.y-e.y)/0.62,player.x-e.x);
+      spawnTelegraph('rect',{x:e.x,y:e.y,len:440,w:124,ang,t:0.8,src:e,label:'🐗王之衝鋒 ',
+        onHit:()=>{ if(e.hp<=0)return; e.chargeAng=ang; e.chargeT=0.45; e.chargeHit=true; } }); }
     else if(kind==='shield'){ e.monShield=(e.monShield||0)+Math.round(e.maxHp*0.08); }
     else if(kind==='summon'){ for(let k=0;k<2;k++)spawnEnemy('minion',e.x+(k?120:-120),e.y+90,{grace:0.8,aggro:true}); } }
   // ---- 副職完整技能：35級異職副職8招全可用（75%威力・冷卻+15%・勾選型）；同職專精不開重複技能列，改主技能+15%/冷卻-10% ----
@@ -7207,8 +7288,17 @@
     if(profile.shopOwned&&profile.shopOwned.trailGold&&player.moving&&Math.random()<dt*22)
       SYS.trail.push({x:player.x+(Math.random()-.5)*18,y:player.y-8-Math.random()*26,life:.7,max:.7});
     for(let i=SYS.trail.length-1;i>=0;i--){ SYS.trail[i].life-=dt; if(SYS.trail[i].life<=0)SYS.trail.splice(i,1); }
+    // Gleaming Blade Trail：開靈魂彈攻擊時武器拖尾取樣（點數封頂18、低畫質10）
+    SYS.bladeTrail=SYS.bladeTrail||[];
+    if(!m.isSafe&&player.atkAnim>0&&profile.soulShotOn){
+      const _cap=(typeof qualityScale!=='undefined'&&qualityScale<0.8)?10:18;
+      SYS.bladeTrail.push({x:player.x+(player.right===false?-48:48),y:player.y-80+Math.sin(gTime*22)*16,life:.3,max:.3,
+        col:player._soulFxCol||'#c77dff'});
+      while(SYS.bladeTrail.length>_cap)SYS.bladeTrail.shift(); }
+    for(let i=SYS.bladeTrail.length-1;i>=0;i--){ SYS.bladeTrail[i].life-=dt; if(SYS.bladeTrail[i].life<=0)SYS.bladeTrail.splice(i,1); }
     if(m.isSafe)return;
-    // 王地面圈結算
+    tickTelegraphs(dt,s); // 王預警三件套結算（填滿落下判定）
+    // 王地面圈結算（舊版相容，新招已改預警系統）
     if(SYS.bossZones&&SYS.bossZones.length){ for(let i=SYS.bossZones.length-1;i>=0;i--){ const z=SYS.bossZones[i]; z.t-=dt;
       if(z.t<=0){ SYS.bossZones.splice(i,1); novas.push({x:z.x,y:z.y,r:20,maxR:z.r,life:.4,max:.4,col:'#ff6b6b'});
         if(Math.hypot(player.x-z.x,player.y-z.y)<z.r&&player.inv<=0)hurtPlayer(z.src,Math.round(z.dmg*(1-s.dmgRed)),{label:'⭕地面圈 '}); } } }
@@ -7257,6 +7347,11 @@
     (SYS.bossZones||[]).forEach(z=>{ ctx.save(); ctx.globalAlpha=0.35+0.4*Math.sin(gTime*14);
       ctx.strokeStyle='#ff6b6b'; ctx.lineWidth=4; ctx.beginPath(); ctx.ellipse(z.x,z.y,z.r,z.r*0.5,0,0,7); ctx.stroke();
       ctx.fillStyle='rgba(255,80,80,.14)'; ctx.beginPath(); ctx.ellipse(z.x,z.y,z.r,z.r*0.5,0,0,7); ctx.fill(); ctx.restore(); });
+    if(SYS.bladeTrail&&SYS.bladeTrail.length>1){ ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.lineCap='round';
+      for(let i=1;i<SYS.bladeTrail.length;i++){ const a=SYS.bladeTrail[i-1],b=SYS.bladeTrail[i],f=Math.max(0,b.life/b.max);
+        ctx.globalAlpha=f*0.75; ctx.strokeStyle=b.col; ctx.lineWidth=2+f*7;
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+      ctx.restore(); } // 武器拖尾：開彈發光，點數封頂
     (SYS.trail||[]).forEach(p=>{ ctx.save(); ctx.globalCompositeOperation='lighter';
       ctx.globalAlpha=Math.max(0,p.life/p.max); ctx.fillStyle='#ffd43b';
       ctx.beginPath(); ctx.arc(p.x,p.y,3.2,0,7); ctx.fill(); ctx.restore(); });
@@ -7427,7 +7522,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.02-diablo-1';
+  const GAME_VERSION='2027.01.02-telegraph-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -7821,6 +7916,18 @@
         powerActive,powerExtract,renderPower,renderClassMech,renderRuneword,renderHidden,
         hiddenEnter,hiddenKingEnter,easterEggEnter,enterStage,enterMap,spawnEnemy,dmgEnemy,getStats,saveNow};
       document.body.dataset.diabloTest='ready caps='+document.querySelectorAll('.sw-cap').length; }
+    if(new URLSearchParams(location.search).get('autotest')==='telegraph'){ // 預警三件套+光柱+法陣/汲取/拖尾實測入口
+      profile.classId='priest'; profile.level=55; profile.stage=11; profile.stageLv=53; profile.unlockedStage=20;
+      profile.soul={phys:0,magic:500,physBless:0,magicBless:60,blessedShards:0}; profile.soulShotOn=true; profile.auto=false;
+      enterMap('crypt'); state='playing'; enemies=[]; loots=[]; spawnT=9999;
+      const _s=getStats(); player.hp=_s.maxHp; player.sh=_s.maxShield; player.inv=0; player.hpPot=100; player.mpPot=100;
+      spawnEnemy('zoneBoss',player.x+300,player.y-40,{force:true});
+      const _b=enemies[enemies.length-1]; if(_b){_b.aggro=true;_b.spawnGrace=0;_b.bossSkillCd=999;}
+      window.__T={get profile(){return profile;},get player(){return player;},get enemies(){return enemies;},
+        get loots(){return loots;},set loots(v){loots=v;},get SYS(){return SYS;},
+        spawnTelegraph,telegraphHit,spawnVfx,makeItem,enterMap,getStats,castPriestHeal};
+      document.body.dataset.telegraphSetup=`boss=${_b?_b.rank:'none'} hp=${Math.round(player.hp)}/${_s.maxHp}`;
+      console.log(document.body.dataset.telegraphSetup); }
     if(new URLSearchParams(location.search).get('autotest')==='bosstimer'){ // 王戰計時實打驗證：55級祭司自動打區域王，看計時/耗彈/最低血結算
       profile.classId='priest'; profile.level=55; profile.stage=11; profile.stageLv=53; profile.unlockedStage=20;
       profile.soul={phys:0,magic:500,physBless:0,magicBless:60,blessedShards:0}; profile.soulShotOn=true; profile.auto=true;
