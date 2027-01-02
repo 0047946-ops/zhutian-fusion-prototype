@@ -91,6 +91,31 @@
   .boss-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: #ffd48a; margin-bottom: 3px; }
   .boss-bg { height: 9px; background: #1d1010; border-radius: 4px; overflow: hidden; border: 1px solid #4e2424; }
   .boss-fill { height: 100%; background: linear-gradient(90deg, #991a1a, #e66a2e); transition: width 0.1s; }
+  /* 王戰計時（2027-01-02：手機不好看秒數，遊戲自己記）大字掛王血條下，不擋操作 */
+  .boss-timer { display:flex; justify-content:center; align-items:baseline; gap:8px; margin-top:2px; line-height:1.1; }
+  .boss-timer .bt-time { font-size:21px; font-weight:900; color:#fff; letter-spacing:1px; font-variant-numeric:tabular-nums; text-shadow:0 2px 6px rgba(0,0,0,.9); }
+  .boss-timer .bt-sub { font-size:10.5px; font-weight:800; color:#e0aaff; white-space:nowrap; }
+  /* 王戰結算卡：三個大數字，截圖就能回報；點卡片關、12秒自動消失、不擋其他操作 */
+  #bossResult { position:absolute; bottom:76px; left:50%; transform:translateX(-50%); z-index:46;
+    width:min(440px,74vw); box-sizing:border-box; text-align:center; cursor:pointer;
+    background:linear-gradient(180deg,rgba(38,28,14,.96),rgba(14,12,18,.96)); border:2px solid var(--border-gold);
+    border-radius:14px; padding:10px 14px 9px; box-shadow:0 10px 34px rgba(0,0,0,.85);
+    animation:announceIn .28s ease-out; transition:opacity .45s ease; }
+  #bossResult.hidden { display:none; }
+  #bossResult.fade { opacity:0; }
+  #bossResult .br-title { font-size:17px; font-weight:900; color:#ffd042; letter-spacing:1px; text-shadow:0 2px 8px rgba(0,0,0,.9); }
+  #bossResult .br-name { font-size:11.5px; font-weight:800; color:var(--text); margin-top:2px; }
+  #bossResult .br-grid { display:flex; gap:8px; margin-top:8px; }
+  #bossResult .br-cell { flex:1; background:rgba(0,0,0,.38); border:1px solid #5c4b37; border-radius:10px; padding:6px 2px 5px; }
+  #bossResult .br-num { font-size:26px; font-weight:900; color:#fff; line-height:1.1; font-variant-numeric:tabular-nums; }
+  #bossResult .br-lbl { font-size:10.5px; font-weight:800; color:#ffd48a; margin-top:2px; }
+  #bossResult .br-detail { font-size:11px; font-weight:700; color:#e0aaff; margin-top:7px; line-height:1.45; }
+  #bossResult .br-hint { font-size:10px; color:var(--dim); margin-top:3px; }
+  @media (orientation:landscape) and (max-height:600px) {
+    .boss-timer .bt-time { font-size:18px; } .boss-timer .bt-sub { font-size:9.5px; }
+    #bossResult { bottom:62px; width:min(420px,72vw); padding:8px 12px 7px; }
+    #bossResult .br-title { font-size:15px; } #bossResult .br-num { font-size:23px; }
+  }
 
   /* Top-Right Live Minimap */
   .tr-hud {
@@ -982,7 +1007,9 @@
   <div class="boss-hud hidden" id="bossHud">
     <div class="boss-head"><span id="bossNameTxt">區王</span><span id="bossPctTxt">100%</span></div>
     <div class="boss-bg"><div class="boss-fill" id="bossFill"></div></div>
+    <div class="boss-timer" id="bossTimer"><span class="bt-time" id="bossTimerTxt">⏱ 00:00.0</span><span class="bt-sub" id="bossTimerSub">🔮 本場耗彈 0 顆</span></div>
   </div>
+  <div id="bossResult" class="hidden" title="點一下關閉"></div>
 
   <!-- Top-Right Minimap -->
   <div class="tr-hud">
@@ -2878,6 +2905,65 @@
     return d;
   }
 
+  // ---- ⏱ 王戰計時與結算（2027-01-02：手機不好看秒數，遊戲自己記）----
+  // 小王/區域王/大王/四王開戰（索敵或被打）自動計時；擊殺/戰敗跳結算卡：秒數・本場靈魂彈消耗・最低血量%，截圖就能回報。
+  // 只記錄不改平衡；開面板暫停戰鬥時計時同步暫停；離開地圖/脫戰滿血拉遠自動歸零不跳卡。
+  const BOSS_TIMER_RANKS=['miniBoss','zoneBoss','majorBoss','dayBoss','weekBoss','monthBoss','yearBoss'];
+  let bossFight=null, _bossResultTimer=null;
+  function bossFightPrio(rank){ return {yearBoss:7,monthBoss:6,weekBoss:5,dayBoss:4,majorBoss:3,zoneBoss:2,miniBoss:1}[rank]||0; }
+  function bossFightFmt(sec){ sec=Math.max(0,sec||0); const m=Math.floor(sec/60), s=sec-m*60;
+    return `${String(m).padStart(2,'0')}:${s<10?'0':''}${s.toFixed(1)}`; }
+  function bossFightSecTxt(sec){ sec=Math.max(0,sec||0); return sec>=60?`${Math.floor(sec/60)}分${(sec%60).toFixed(1)}秒`:`${sec.toFixed(1)}秒`; }
+  function bossFightSoulTotal(f){ return f.soul.phys+f.soul.physBless+f.soul.magic+f.soul.magicBless; }
+  function bossFightSoulDetail(f){ const parts=[];
+    if(f.soul.phys)parts.push(`物理 ${f.soul.phys}`); if(f.soul.physBless)parts.push(`祝福物理 ${f.soul.physBless}`);
+    if(f.soul.magic)parts.push(`魔靈 ${f.soul.magic}`); if(f.soul.magicBless)parts.push(`祝福魔靈 ${f.soul.magicBless}`);
+    return parts.length?parts.join('＋'):'未開彈或未消耗'; }
+  function bossFightNoteHp(s){ if(!bossFight)return; const max=(s&&s.maxHp)||player.maxHpCache||1;
+    const pct=Math.max(0,Math.min(100,player.hp/Math.max(1,max)*100));
+    if(pct<bossFight.minHpPct)bossFight.minHpPct=pct; }
+  function bossFightEngage(e){ if(!e||e.hp<=0||!BOSS_TIMER_RANKS.includes(e.rank))return;
+    if(bossFight&&bossFight.enemy===e)return;
+    if(bossFight&&bossFight.enemy&&bossFight.enemy.hp>0&&bossFightPrio(bossFight.rank)>=bossFightPrio(e.rank))return; // 同時多王先記階級高的
+    const s=(typeof getStats==='function')?getStats():null;
+    bossFight={enemy:e,rank:e.rank,name:e.name||'',elapsed:0,minHpPct:100,soul:{phys:0,physBless:0,magic:0,magicBless:0}};
+    bossFightNoteHp(s); }
+  function bossFightSoul(kind,blessed,use){ if(!bossFight||!(use>0))return;
+    const key=(kind==='magic'?'magic':'phys')+(blessed?'Bless':''); bossFight.soul[key]+=use; }
+  function bossFightReset(){ bossFight=null; }
+  function bossFightTick(dt,s){ if(state!=='playing')return;
+    if(bossFight){ const e=bossFight.enemy;
+      if(!e||!enemies.includes(e)){ bossFight=null; }
+      else if(e.hp>0&&!e.aggro&&e.hp>=e.maxHp&&Math.hypot(e.x-player.x,e.y-player.y)>1000){ bossFight=null; } // 脫戰滿血拉遠歸零
+      else { bossFight.elapsed+=dt; bossFightNoteHp(s); } }
+    if(!bossFight){ let best=null;
+      for(const e of enemies){ if(e.hp<=0||!BOSS_TIMER_RANKS.includes(e.rank))continue;
+        if(!(e.aggro||e.hp<e.maxHp))continue;
+        if(Math.hypot(e.x-player.x,e.y-player.y)>1100)continue;
+        if(!best||bossFightPrio(e.rank)>bossFightPrio(best.rank))best=e; }
+      if(best)bossFightEngage(best); } }
+  function bossFightHideResult(){ const el=document.getElementById('bossResult'); if(!el)return;
+    clearTimeout(_bossResultTimer); el.classList.add('fade');
+    setTimeout(()=>{ el.classList.add('hidden'); el.classList.remove('fade'); },460); }
+  function bossFightFinish(e,result){ if(!bossFight)return;
+    if(result==='win'&&e&&bossFight.enemy!==e)return;
+    const f=bossFight; bossFight=null;
+    if(result==='dead')f.minHpPct=0;
+    const sec=f.elapsed, shots=bossFightSoulTotal(f), minHp=f.minHpPct;
+    const label=(typeof RANK_CFG!=='undefined'&&RANK_CFG[f.rank])?RANK_CFG[f.rank].label:'王';
+    const el=document.getElementById('bossResult'); if(!el)return;
+    el.innerHTML=`<div class="br-title">${result==='win'?'🏆 王戰結算・擊敗':'💀 王戰結算・戰敗'}</div>`
+      +`<div class="br-name">${label}・${f.name}</div>`
+      +`<div class="br-grid">`
+      +`<div class="br-cell"><div class="br-num">${bossFightSecTxt(sec)}</div><div class="br-lbl">⏱ 戰鬥秒數</div></div>`
+      +`<div class="br-cell"><div class="br-num">${shots} 顆</div><div class="br-lbl">🔮 靈魂彈消耗</div></div>`
+      +`<div class="br-cell"><div class="br-num">${minHp.toFixed(1)}%</div><div class="br-lbl">❤️ 最低血量</div></div>`
+      +`</div><div class="br-detail">靈魂彈明細：${bossFightSoulDetail(f)}</div>`
+      +`<div class="br-hint">截圖就能回報這三個數字・點卡片關閉（12秒自動消失）</div>`;
+    el.classList.remove('hidden','fade'); el.onclick=()=>bossFightHideResult();
+    clearTimeout(_bossResultTimer); _bossResultTimer=setTimeout(()=>bossFightHideResult(),12000);
+    document.body.dataset.bossResult=`${result} ${f.rank} sec=${sec.toFixed(1)} shots=${shots} minHp=${minHp.toFixed(1)} detail=${bossFightSoulDetail(f)}`; }
+
   // 遊戲內確認/輸入對話框（橫版適配、不退出全螢幕）
   let dialogCb = null;
   function gameDialog({title, msg, ok='確定', cancel='取消', input=false, onOk, onCancel}) {
@@ -3014,7 +3100,7 @@
     if(player.sh>0){ through=Math.round(inc*pierce); const absorbable=inc-through, ab=Math.min(player.sh,absorbable);
       player.sh-=ab; inc=through+(absorbable-ab); }
     if(opts.aPlan!==false)applyAPlanDebuff(e);
-    if(inc>0){ player.hp=Math.max(0,player.hp-inc); player.recentDmg=(player.recentDmg||0)+inc; player.lastHitDmg=inc;
+    if(inc>0){ player.hp=Math.max(0,player.hp-inc); bossFightNoteHp(s); player.recentDmg=(player.recentDmg||0)+inc; player.lastHitDmg=inc;
       gainBehavior('vit',Math.min(4,.8+inc/220)); if(player.sh>0)gainBehavior('spi',.35);
       addText({x:player.x,y:player.y-84,vy:-45,txt:`${opts.label||''}${critM>1?'💥爆擊 ':''}-${inc}`,col:critM>1?'#ff3838':'#ff6b6b',sz:critM>1?16:14,life:.75,max:.75});
       if(player.hp>0)smartHealTick(s);
@@ -3025,7 +3111,7 @@
           { const out=causalSettle(_lr.rank,'loss'); saveNow();
             const _nxt={dayBoss:'能量累積明日日王',weekBoss:'能量累積下週王',monthBoss:'能量累積下個月王',yearBoss:'能量累積下一年王'}[_lr.rank];
             toast(`☯ ${RANK_CFG[_lr.rank].label}戰敗：陰能量+${out.add.yin}，${_nxt}・遇弱則弱`,'#ffd042'); } }
-        applyDeathPenalty(); state='dead'; document.getElementById('deadModal').classList.remove('hidden'); } }
+        bossFightFinish(null,'dead'); applyDeathPenalty(); state='dead'; document.getElementById('deadModal').classList.remove('hidden'); } }
     return inc; }
   function behaviorLabel(e){ return e.variant?'【變異】':''; }
   function monLabel(e){ const b={split:'【分裂型】',charge:'【衝鋒型】',ranged:'【遠程型】'}[e.behavior]||'';
@@ -3105,6 +3191,7 @@
     if(bd<minD){ const a=Math.atan2(by-player.y,bx-player.x); bx=player.x+Math.cos(a)*minD; by=player.y+Math.sin(a)*minD; }
     return {x:Math.max(BOUNDS.x1+40,Math.min(BOUNDS.x2-40,bx)),y:Math.max(BOUNDS.y1+40,Math.min(BOUNDS.y2-40,by))}; }
   function enterMap(mapId, riftTier = 0) {
+    bossFightReset(); // 離開地圖王戰計時歸零（不跳結算卡）
     profile.map = mapId; activeRiftTier = riftTier;
     const m = getMap(mapId), s = getStats();
     player = {
@@ -3137,6 +3224,7 @@
 
   function dmgEnemy(e, amt, crit, opts) {
     if (!e || e.hp<=0) return;
+    bossFightEngage(e); // 打到王即開戰計時（遠程先手也算）
     const adaptRed = e.adaptEl===CLASSES[profile.classId].element ? 1-(e.adaptLv||0)*0.04 : 1;
     const _pType=(opts&&opts.type)?opts.type:((profile.classId==='mage'||profile.classId==='priest')?'magic':'phys');
     const _typedRaw = (1-(_pType==='magic'?(e.magicDef||0):(e.physDef||0))) * (1-(_pType==='magic'?(e.magicRed||0):(e.physRed||0))); const _hitPen=Math.min(.5,(getStats().hit||0)/100); const typedRed=1-(1-_typedRaw)*(1-_hitPen); // 物理/魔法防禦＋減傷兩層；🔯鬥志命中每點削弱怪物防禦減傷1%
@@ -3164,7 +3252,7 @@
     if (e.hp <= 0) onKill(e);
   }
 
-  function onKill(e) { spawnVfx('explosion',e.x,e.y-24,{r:BOSS_RANKS.includes(e.rank)?130:e.rank==='elite'?92:64,col:e.rank==='mage'?'#c97aff':'#ffb36b'});
+  function onKill(e) { bossFightFinish(e,'win'); spawnVfx('explosion',e.x,e.y-24,{r:BOSS_RANKS.includes(e.rank)?130:e.rank==='elite'?92:64,col:e.rank==='mage'?'#c97aff':'#ffb36b'});
     // 反演化壓力：殺越快漲越快（連殺間隔短加成），高壓掉演化核心
     { const now=gTime, gap=now-(MONSYS.lastKillAt||0); MONSYS.lastKillAt=now;
       const gain=(BOSS_RANKS.includes(e.rank)?3:1.2)*(gap<2?1.8:gap<5?1.2:.7);
@@ -3346,7 +3434,9 @@
     const rank=list.some(t=>t.rank!=='elite')?list.find(t=>t.rank!=='elite').rank:'elite';
     const tier=soulPickTier(rank,kind); if(!tier)return false;
     const blessed=tier==='bless', key=kind+(blessed?'Bless':'');
-    const use=Math.min(cost,so[key]); so[key]-=use; soulEnsureData();
+    { const _bfT=list.filter(t=>BOSS_TIMER_RANKS.includes(t.rank)).sort((a,b)=>bossFightPrio(b.rank)-bossFightPrio(a.rank))[0];
+      if(_bfT)bossFightEngage(_bfT); } // 先開戰再扣彈，第一顆也記進本場
+    const use=Math.min(cost,so[key]); so[key]-=use; bossFightSoul(kind,blessed,use); soulEnsureData();
     const _impLv=(typeof imprintSoulLv==='function'?imprintSoulLv():0); const fx={kind,blessed,use,dmg:(blessed?1.50:1.30)+.02*_impLv,cast:(blessed?1.40:1.20)+.01*_impLv,heal:1.20,col:blessed?'#ffe394':SOULSHOT_CFG[kind].col};
     player._soulShotFxT=0.9; player._soulFxUntil=Date.now()+900; player._soulFxCol=fx.col; player._soulFxBless=blessed;
     addText({x:player.x,y:player.y-104,vy:-42,txt:`🔮${soulShotLabel(kind,blessed)}-${use}（剩${so[key]}）`,col:fx.col,sz:13,life:.85,max:.85});
@@ -3480,6 +3570,7 @@
     gTime += dt; shake = Math.max(0, shake - dt * 16);
     if (state !== 'playing' || isPanelOpen()) return; // 開面板暫停戰鬥
     const s = getStats(), m = getMap(profile.map); player.maxHpCache=s.maxHp;
+    bossFightTick(dt,s); // 王戰計時（開面板已在上方 return，計時同步暫停）
     player.atkCd = Math.max(0, player.atkCd - dt); player.atkAnim = Math.max(0, (player.atkAnim || 0) - dt); player.dashCd = Math.max(0, player.dashCd - dt);
     player.shCd = Math.max(0, player.shCd - dt); player.ultCd = Math.max(0, player.ultCd - dt);
     player.inv = Math.max(0, player.inv - dt); player.hpPotCd=Math.max(0,(player.hpPotCd||0)-dt); player.mpPotCd=Math.max(0,(player.mpPotCd||0)-dt); player.manualPotCd=Math.max(0,(player.manualPotCd||0)-dt); player.healCd=Math.max(0,(player.healCd||0)-dt); player.recentDmg=Math.max(0,(player.recentDmg||0)-s.maxHp*0.06*dt); if(!m.isSafe){smartHealTick(s);smartMpTick(s);} tickExtra(dt,s,m); // 流場/王多招/特殊怪/隊友/拖尾/市場 player.maxMp=s.maxMp; player.mp = Math.min(player.maxMp, player.mp + s.mpRegen * dt); if(s.regen)player.hp=Math.min(s.maxHp,player.hp+s.regen*dt); if(s.barrier)player.sh=Math.min(s.maxShield,player.sh+s.barrier*dt);
@@ -4096,9 +4187,14 @@
     sw.textContent = profile.stance==='1h' ? '🛡️ 劍盾' : '⚔️ 大劍';
     const setCd = (id, v) => { const el = elById(id); if (v>0.05) { el.classList.remove('hidden'); el.textContent = v.toFixed(1); } else el.classList.add('hidden'); };
     setCd('cdAtk', player.atkCd); setCd('cdDash', player.dashCd); setCd('cdShield', player.shCd); setCd('cdUlt', player.ultCd);
-    const boss = enemies.find(e => (LADDER_RANKS.includes(e.rank)||e.rank==='zoneBoss'||e.rank==='majorBoss') && (e.aggro||Math.hypot(e.x-player.x,e.y-player.y)<760)); // 王血條接近/開戰才跳，不進圖就壓畫面
+    const _bossCands = enemies.filter(e => e.hp>0 && BOSS_TIMER_RANKS.includes(e.rank) && (e.aggro||e.hp<e.maxHp||Math.hypot(e.x-player.x,e.y-player.y)<760)); // 王血條接近/開戰才跳，不進圖就壓畫面
+    const boss = (bossFight&&bossFight.enemy&&bossFight.enemy.hp>0)?bossFight.enemy
+      : _bossCands.sort((a,b)=>bossFightPrio(b.rank)-bossFightPrio(a.rank))[0];
     const bh = elById('bossHud');
-    if (boss) { bh.classList.remove('hidden'); setText(elById('bossNameTxt'),`${RANK_CFG[boss.rank].label}・${boss.name}`); const pct = Math.max(0, Math.min(100,boss.hp/boss.maxHp*100)); setText(elById('bossPctTxt'),`${Math.max(0,Math.ceil(boss.hp)).toLocaleString()}/${boss.maxHp.toLocaleString()}・${pct.toFixed(1)}%`); setWidth(elById('bossFill'),pct.toFixed(2)+'%'); }
+    if (boss) { bh.classList.remove('hidden'); setText(elById('bossNameTxt'),`${RANK_CFG[boss.rank].label}・${boss.name}`); const pct = Math.max(0, Math.min(100,boss.hp/boss.maxHp*100)); setText(elById('bossPctTxt'),`${Math.max(0,Math.ceil(boss.hp)).toLocaleString()}/${boss.maxHp.toLocaleString()}・${pct.toFixed(1)}%`); setWidth(elById('bossFill'),pct.toFixed(2)+'%');
+      const _bt=elById('bossTimerTxt'), _bs=elById('bossTimerSub');
+      if(_bt)setText(_bt, bossFight&&bossFight.enemy===boss?`⏱ ${bossFightFmt(bossFight.elapsed)}`:'⏱ 開戰自動計時');
+      if(_bs)setText(_bs, bossFight&&bossFight.enemy===boss?`🔮 本場耗彈 ${bossFightSoulTotal(bossFight)} 顆・最低血 ${bossFight.minHpPct.toFixed(0)}%`:'打王自動記秒數/耗彈/最低血'); }
     else bh.classList.add('hidden');
   }
 
@@ -6980,7 +7076,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.02-undecember-1';
+  const GAME_VERSION='2027.01.02-bosstimer-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
@@ -7367,6 +7463,15 @@
       out.push('presetFarmSoul='+profile.soulShotOn,'presetFarmAuto='+profile.auto,'presetFarmTrig='+profile.sys.trigLinks.length);
       out.push('capPreset='+!!document.querySelector('.sw-cap[data-btn="btnOpenPreset"]'),'caps='+document.querySelectorAll('.sw-cap').length);
       document.body.dataset.undecemberTest=out.join(' '); console.log(document.body.dataset.undecemberTest); }
+    if(new URLSearchParams(location.search).get('autotest')==='bosstimer'){ // 王戰計時實打驗證：55級祭司自動打區域王，看計時/耗彈/最低血結算
+      profile.classId='priest'; profile.level=55; profile.stage=11; profile.stageLv=53; profile.unlockedStage=20;
+      profile.soul={phys:0,magic:500,physBless:0,magicBless:60,blessedShards:0}; profile.soulShotOn=true; profile.auto=true;
+      enterMap('crypt'); state='playing'; enemies=[]; loots=[]; spawnT=9999;
+      const _s=getStats(); player.hp=_s.maxHp; player.sh=_s.maxShield; player.inv=0; player.hpPot=100; player.mpPot=100;
+      spawnEnemy('zoneBoss',player.x+260,player.y,{force:true});
+      const _b=enemies[enemies.length-1]; if(_b){_b.aggro=true;_b.spawnGrace=0;}
+      document.body.dataset.bossTimerSetup=`boss=${_b?_b.rank+':'+_b.maxHp:'none'} soul=${profile.soul.magic}+${profile.soul.magicBless}祝 hp=${Math.round(player.hp)}/${_s.maxHp}`;
+      console.log(document.body.dataset.bossTimerSetup); }
     if(new URLSearchParams(location.search).get('autotest')==='gems'){ profile.diff='hell';profile.stage=17;profile.stageLv=83;profile.souls=9;profile.bag=normalizeStacks([...profile.bag,...GEM_TYPE_LIST.map(t=>makeGem(t.cat,t.cat==='core'||t.cat==='drill'?1:2,t.id==='str'?3:2,t.id))]); GEM_TYPE_LIST.forEach(t=>recordCodex(t.cat,t.id,2,1)); profile.equipped.weapon.sockets=3; synthesizeGem('attr',2,'str'); socketGem('aura',2,'weapon',true,'auPower'); socketGem('summon',2,'weapon',false,'sumHoly'); useDrill('armor','drillDivine'); renderGem(); document.getElementById('gemModal').classList.remove('hidden'); announce('🏆 區域王擊敗！','公告自動消失・不用按確定・保持橫版',{}); }
     if(new URLSearchParams(location.search).get('autotest')==='gemcolors'){ profile.diff='normal'; profile.bag=normalizeStacks([...GEM_COLORS.map((c,i)=>makeGem('attr',2,i===0?3:1,'str',c.id)),makeGem('support',3,3,'sChain','orange'),makeGem('ability',3,1,'abStr','blue')]); const drops={}; ['normal','hard','chaos'].forEach(d=>{profile.diff=d;drops[d]={};for(let i=0;i<4000;i++){const col=rollGemColor('zoneBoss',300);drops[d][col]=(drops[d][col]||0)+1;}}); profile.diff='normal'; synthesizeGem('attr',2,'str','white'); synthesizeGem('support',3,'sChain','orange'); profile.equipped.weapon.sockets=3; profile.equipped.weapon.socketed=[]; socketGem('ability',3,'weapon',false,'abStr','blue'); selectedBagIdx=profile.bag.findIndex(x=>x.kind==='gem'&&x.gemColor==='gold'); npcTab='cube'; renderTri(); document.getElementById('triModal').classList.remove('hidden'); document.body.dataset.gemColorTest=`bag=${profile.bag.map(x=>x.gemColor+'T'+x.tier+'x'+x.count).join(',')} socketed=${profile.equipped.weapon.socketed.map(g=>g.gemColor).join(',')} drops=${JSON.stringify(drops)} statsPower=${getStats().power}`; console.log(document.body.dataset.gemColorTest); }
     if(new URLSearchParams(location.search).get('autotest')==='attrs'){ profile.level=20;profile.attrPts=8;profile.attrsAlloc={str:10,vit:6,agi:4,int:8,spi:6,cha:4};profile.attrGrow={str:5,vit:3,agi:4,int:6,spi:4,cha:2};profile.behavior={str:72,vit:40,agi:88,int:65,spi:52,cha:30};profile.bag=normalizeStacks([...profile.bag,makeItem('weapon',5,5),makeItem('amulet',4,4),makeGem('ability',3,3,'abCha'),makeGem('memory',2,1,'memSkill')]);selectedBagIdx=profile.bag.findIndex(x=>x.kind!=='gem'&&x.tier>=5);renderTri();document.getElementById('triModal').classList.remove('hidden'); }
