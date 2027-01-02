@@ -2776,7 +2776,10 @@
     profile.gold-=pr; profile.souls-=2; const it=makeItem(null,5); it.crafted='cube'; profile.bag.push(it); Snd.shield();
     toast(`🔷 金幣靈魂石合成：消耗 ${pr} 金＋2 靈魂石 → 合成出【${getRar(it.rarity).name}】${it.name}。🔒 產出未自動列入材料，要再合成請手動點選`,getRar(it.rarity).color);
     saveNow(); renderTri(); return it; }
-  function getStats() {
+  let _statsCache=null,_statsCacheAt=0;
+  function getStats(){ const now=performance.now(); if(_statsCache&&now-_statsCacheAt<50)return _statsCache;
+    _statsCache=getStatsRaw(); _statsCacheAt=now; return _statsCache; } // 50ms 快取：同幀 update/render/HUD 多次呼叫只算一次（修卡頓）
+  function getStatsRaw() {
     const lv = Math.max(1, profile.level || 1);
     let dmg = 56 + (lv - 1) * 16, hp = 420 + (lv - 1) * 82, shield = 90 + (lv - 1) * 15;
     let crit = 6, leech = 0, chain = 2, split = 0, atkSpd = 1.0, spd = 250, dmgMult = 1.0, dmgRed = 0, manaMult = 1.0;
@@ -3940,7 +3943,7 @@
     bossFightTick(dt,s); // 王戰計時（開面板已在上方 return，計時同步暫停）
     player.atkCd = Math.max(0, player.atkCd - dt); player.atkAnim = Math.max(0, (player.atkAnim || 0) - dt); player.dashCd = Math.max(0, player.dashCd - dt);
     player.shCd = Math.max(0, player.shCd - dt); player.ultCd = Math.max(0, player.ultCd - dt);
-    player.inv = Math.max(0, player.inv - dt); player.hpPotCd=Math.max(0,(player.hpPotCd||0)-dt); player.mpPotCd=Math.max(0,(player.mpPotCd||0)-dt); player.manualPotCd=Math.max(0,(player.manualPotCd||0)-dt); player.healCd=Math.max(0,(player.healCd||0)-dt); player.recentDmg=Math.max(0,(player.recentDmg||0)-s.maxHp*0.06*dt); if(!m.isSafe){smartHealTick(s);smartMpTick(s);} tickExtra(dt,s,m); // 流場/王多招/特殊怪/隊友/拖尾/市場 player.maxMp=s.maxMp; player.mp = Math.min(player.maxMp, player.mp + s.mpRegen * dt); if(s.regen)player.hp=Math.min(s.maxHp,player.hp+s.regen*dt); if(s.barrier)player.sh=Math.min(s.maxShield,player.sh+s.barrier*dt);
+    player.inv = Math.max(0, player.inv - dt); player.hpPotCd=Math.max(0,(player.hpPotCd||0)-dt); player.mpPotCd=Math.max(0,(player.mpPotCd||0)-dt); player.manualPotCd=Math.max(0,(player.manualPotCd||0)-dt); player.healCd=Math.max(0,(player.healCd||0)-dt); player.recentDmg=Math.max(0,(player.recentDmg||0)-s.maxHp*0.06*dt); if(!m.isSafe){smartHealTick(s);smartMpTick(s);} // tickExtra 只在 update 結尾呼叫一次（2027-01-02 修卡頓：此前每幀呼叫兩次，王招/隊友/預警雙倍運算） player.maxMp=s.maxMp; player.mp = Math.min(player.maxMp, player.mp + s.mpRegen * dt); if(s.regen)player.hp=Math.min(s.maxHp,player.hp+s.regen*dt); if(s.barrier)player.sh=Math.min(s.maxShield,player.sh+s.barrier*dt);
 
     if (player.whirlT > 0) {
       player.whirlT -= dt; player.whirlA += dt * 24; player.whirlTick += dt;
@@ -4449,7 +4452,7 @@
     sparks.forEach(p=>{if(Math.abs(p.x-player.x)>950||Math.abs(p.y-player.y)>650)return;ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.sz*1.8,0,Math.PI*2);ctx.fill();});
     const mCol=BIOME_MOTE[m.id]||'#ffe394'; embers.forEach(em=>{ctx.globalAlpha=0.28+0.3*Math.sin(gTime*2.4+em.ph);ctx.fillStyle=mCol;ctx.beginPath();ctx.arc(em.x,em.y,em.sz*1.2,0,Math.PI*2);ctx.fill();});
     ctx.restore(); ctx.globalAlpha=1;
-    mistBanks.forEach(mb=>{const mx=mb.x+(player.x-ARENA_W*0.5)*-0.18,my=mb.y+Math.sin(gTime*0.4+mb.ph)*28;const mg=ctx.createRadialGradient(mx,my,10,mx,my,mb.r);mg.addColorStop(0,'rgba(195,205,225,0.06)');mg.addColorStop(1,'rgba(195,205,225,0)');ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,mb.r,0,Math.PI*2);ctx.fill();});
+    mistBanks.forEach(mb=>{const mx=mb.x+(player.x-ARENA_W*0.5)*-0.18,my=mb.y+Math.sin(gTime*0.4+mb.ph)*28;if(mx+mb.r<player.x-1150||mx-mb.r>player.x+1150||my+mb.r<player.y-820||my-mb.r>player.y+820)return;const mg=ctx.createRadialGradient(mx,my,10,mx,my,mb.r);mg.addColorStop(0,'rgba(195,205,225,0.06)');mg.addColorStop(1,'rgba(195,205,225,0)');ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,mb.r,0,Math.PI*2);ctx.fill();});
     ctx.restore();
     // Dynamic dark-field lantern lightmap
     const lw=lightCanvas.width,lh=lightCanvas.height,rx=lw/vw,ry=lh/vh;
@@ -4459,14 +4462,14 @@
     const flick=1+Math.sin(gTime*9.5)*0.05+Math.cos(gTime*15)*0.03;
     punch(player.x,player.y-40,310*flick,0.96);
     if(m.isSafe)TOWN_NPCS.forEach(n=>punch(n.x,n.y-16,n.id==='wp'?230:175,0.9));
-    loots.forEach(l=>{if(l.item)punch(l.x,l.y-30,125,0.72);});
+    loots.forEach(l=>{if(l.item&&Math.abs(l.x-player.x)<1100&&Math.abs(l.y-player.y)<800)punch(l.x,l.y-30,125,0.72);});
     enemies.forEach(e=>{if(e.rank==='mage'||e.rank==='zoneBoss'||e.rank==='majorBoss')punch(e.x,e.y-45,165,0.65);});
     slashes.forEach(sl=>punch(sl.x,sl.y,175,Math.min(1,sl.life/sl.max)));
     beams.forEach(bm=>punch(bm.x,bm.y-60,260,Math.min(1,bm.life/bm.max)));
     ctx.drawImage(lightCanvas,0,0,vw,vh);
     // God-Rays
     ctx.save();ctx.globalCompositeOperation='lighter';const rayCol=BIOME_RAY[m.id]||'rgba(180,190,255,0.07)';
-    for(let i=0;i<4;i++){const rxPos=((i*vw*0.34)+gTime*(8+i*2))%(vw*1.35)-vw*0.2;const rg=ctx.createLinearGradient(rxPos,0,rxPos+140,vh);rg.addColorStop(0,rayCol);rg.addColorStop(0.7,'rgba(0,0,0,0)');ctx.fillStyle=rg;ctx.beginPath();ctx.moveTo(rxPos,0);ctx.lineTo(rxPos+110,0);ctx.lineTo(rxPos+310,vh);ctx.lineTo(rxPos+170,vh);ctx.closePath();ctx.fill();}
+    for(let i=0;i<2;i++){const rxPos=((i*vw*0.62)+gTime*(8+i*2))%(vw*1.35)-vw*0.2;const rg=ctx.createLinearGradient(rxPos,0,rxPos+140,vh);rg.addColorStop(0,rayCol);rg.addColorStop(0.7,'rgba(0,0,0,0)');ctx.fillStyle=rg;ctx.beginPath();ctx.moveTo(rxPos,0);ctx.lineTo(rxPos+110,0);ctx.lineTo(rxPos+310,vh);ctx.lineTo(rxPos+170,vh);ctx.closePath();ctx.fill();}
     ctx.restore();
     // Vignette + low HP pulse
     const hpRatio=player.hp/Math.max(1,player.maxHpCache||getStats().maxHp);const lowPulse=hpRatio<0.3?(0.28+0.16*Math.sin(gTime*7)):0;
@@ -7290,7 +7293,7 @@
     for(let i=SYS.trail.length-1;i>=0;i--){ SYS.trail[i].life-=dt; if(SYS.trail[i].life<=0)SYS.trail.splice(i,1); }
     // Gleaming Blade Trail：開靈魂彈攻擊時武器拖尾取樣（點數封頂18、低畫質10）
     SYS.bladeTrail=SYS.bladeTrail||[];
-    if(!m.isSafe&&player.atkAnim>0&&profile.soulShotOn){
+    if(!m.isSafe&&player.atkAnim>0&&profile.soulShotOn&&gTime-(SYS._bladeAt||0)>0.033){ SYS._bladeAt=gTime;
       const _cap=(typeof qualityScale!=='undefined'&&qualityScale<0.8)?10:18;
       SYS.bladeTrail.push({x:player.x+(player.right===false?-48:48),y:player.y-80+Math.sin(gTime*22)*16,life:.3,max:.3,
         col:player._soulFxCol||'#c77dff'});
@@ -7522,7 +7525,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.02-telegraph-1';
+  const GAME_VERSION='2027.01.02-perffix-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
