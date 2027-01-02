@@ -4533,7 +4533,7 @@
       rotor.appendChild(b); return b; });
     const capActivate=SW_CAPS.map(([id,keep])=>()=>{ if(id[0]==='@'){ closeMenu(); const f=SW_FN[id.slice(1)]; if(f)f(); return; }
         const t=document.getElementById(id); if(!t)return;
-        if(keep)window.__swKeepOpen=true; t.click(); refreshCaps(); });
+        if(keep)window.__swKeepOpen=true; t.click(); refreshCaps(); setTimeout(refreshCaps,180); }); // HUD節流更新後再刷一次標籤（打法膠囊切換後標籤曾停在舊值）
     const capEls=SW_CAPS.map(([id,keep,label],k)=>{
       const b=document.createElement('button'); b.type='button'; b.className='sw-cap'; b.dataset.btn=id;
       if(label)b.textContent=label;
@@ -4602,6 +4602,9 @@
     press(document.getElementById('swCenter'),()=>closeMenu());
     press(document.getElementById('swCloseX'),()=>closeMenu());
     press(document.getElementById('swEnter'),()=>swOpenNode(swSel));
+    // 點面板空白處＝點背景關閉（面板佔97vw，真正背景只剩17px邊，拇指點不到；2027-01-02逐顆實點抓到）
+    document.getElementById('shipWheel').addEventListener('click',e=>{
+      if(e.target.closest('button,#swStage,#swCaps,input,select,a'))return; closeMenu(); });
     // 拖曳轉舵：放開吸附45°；幾乎沒移動的點按節點＝直接進入
     let drag=null;
     const angOf=e=>{ const r=stage.getBoundingClientRect();
@@ -4650,7 +4653,8 @@
   function toggleMiniBig(){ miniBig=!miniBig;
     const bw=Math.min(300,Math.round(Math.min(vw,vh)*0.72));
     mCanvas.width=miniBig?bw*2:236; mCanvas.height=miniBig?bw*2:236;
-    mCanvas.style.width=miniBig?bw+'px':''; mCanvas.style.height=miniBig?bw+'px':'';
+    if(miniBig){ mCanvas.style.setProperty('width',bw+'px','important'); mCanvas.style.setProperty('height',bw+'px','important'); }
+    else { mCanvas.style.removeProperty('width'); mCanvas.style.removeProperty('height'); } // CSS clamp帶!important，inline需important才蓋得過（2027-01-02逐顆實點抓到點圖放大沒變大）
     toast(miniBig?'圓形小地圖放大（商人名稱顯示，點圖縮小，＋－/雙指縮放）':'小地圖縮小'); }
   document.getElementById('btnMiniZoom').onclick=()=>{ setMiniZoom(miniZoom<1?1:miniZoom<1.8?1.8:miniZoom<2.8?2.8:0.65); toast('小地圖縮放 x'+miniZoom); };
   document.getElementById('btnMiniPlus').onclick=()=>{ setMiniZoom(miniZoom+0.3); toast('小地圖放大 x'+miniZoom); };
@@ -6654,7 +6658,7 @@
   // 背景偵測新版→只在切到背景/登入畫面/回村莊且無面板時靜默套用→自動存檔→
   // 記住人物欄/地圖/位置/血魔藥水→清快取重載→直接回到原人物原地圖，不回登入、不跳 toast。
   // 練功地圖/王戰/面板開啟/死亡時絕不重載；一直不回村就等切背景或下次開啟（SW 導航 network-first 本來就拿新版）。
-  const GAME_VERSION='2027.01.02-splitpanels-1';
+  const GAME_VERSION='2027.01.02-shortcutfix-1';
   SYS.version=GAME_VERSION; { const _lv=document.getElementById('loginVer'); if(_lv)_lv.textContent='版本 '+GAME_VERSION+'・進遊戲後點傳送石柱選練功地圖'; }
   let _hotPending=null,_hotApplying=false;
   function hotTried(v){ try{return sessionStorage.getItem('hotUpdateTried')===v;}catch(e){return false;} }
